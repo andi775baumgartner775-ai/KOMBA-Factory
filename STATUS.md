@@ -58,7 +58,8 @@ Abschlussbericht: [`docs/ABNAHMEBERICHT.md`](docs/ABNAHMEBERICHT.md) · Start: [
 - Prüfbericht mit pass/warn/fail/unknown/error, Drucklagen, Export STL/STEP + Manifest, Referenzkörper,
   Spieltest (5 STL), Favoriten mit abhängigen Werten, Druckraumprüfung, Drucknotizen, Varianten.
 - Browsertest M4-UI (A08, A12 in der Oberfläche) und pytest A08, A09, A12 grün.
-- Slicerprüfung: **offen** (kein Slicer verfügbar); Ersatz: unabhängige STL-Prüfung mit trimesh.
+- Slicerprüfung: PrusaSlicer 2.7.2 **bestanden** (Nachtrag, Details im Abnahmebericht); Bambu Studio/OrcaSlicer
+  auf dem Ziel-PC weiter offen.
 
 ## M5 · Auslieferung
 

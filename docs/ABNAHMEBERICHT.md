@@ -32,7 +32,7 @@ geprüft werden · **fehlgeschlagen** = keiner.
 | A06 | **bestanden** | `test_a06_errors_leave_file_intact`: zu große Wand (`OUT_OF_RANGE`), Zyklus (`REF_CYCLE`), mehrdeutige Kante (`REFERENCE_UNRESOLVED` mit Kandidaten), zu großer Radius (`GEOMETRY_ERROR`); jeweils Einzelfehler, Datei bytegleich | – |
 | A07 | **bestanden** | `test_a07_collision_and_reset`: Deckel +1 mm in X → Kollision `fail`, gemeinsames Volumen 109,44 mm³ (= 0,8 × 45,6 × 3, rechnerisch bestätigt); zurück → nur Kontakt, keine Kollision; Drucklage unverändert | – |
 | A08 | **bestanden** | `test_a08_reference_excluded_from_export` + Browser `M4-UI`: Referenzkörper bleibt in Kollisionsprüfung, fehlt im Export und steht als „ausgeschlossen“ im Manifest; ausgeblendetes Druckteil `case` wird trotzdem exportiert | – |
-| A09 | **bestanden (Software) / offen (Slicer)** | `test_a09_export_dims`: STEP 2 Solids, Gesamthöhe 27 mm; STL Gehäuse 80 × 50 × 25, Deckel 80 × 50 × 5, Deckelplatte liegt unten (Aufstandsfläche 80 × 50 mm gemessen). Unabhängig mit trimesh: beide STL wasserdicht, konsistente Orientierung, Volumen 19 592,0 / 9 132,8 mm³, z_min = 0 | **Import in Bambu Studio/OrcaSlicer nicht geprüft** (kein Slicer). Bitte manuell: beide STL als getrennte Objekte laden, Höhen 25 und 5 mm ablesen |
+| A09 | **bestanden (Software) / offen (Slicer)** | `test_a09_export_dims`: STEP 2 Solids, Gesamthöhe 27 mm; STL Gehäuse 80 × 50 × 25, Deckel 80 × 50 × 5, Deckelplatte liegt unten (Aufstandsfläche 80 × 50 mm gemessen). Unabhängig mit trimesh: beide STL wasserdicht, konsistente Orientierung, Volumen 19 592,0 / 9 132,8 mm³, z_min = 0 | Nachtrag 2026-12-19: **PrusaSlicer 2.7.2 (CLI, Linux) bestanden**, siehe Abschnitt „Slicerprüfung“. **Bambu Studio/OrcaSlicer auf dem Ziel-PC weiter offen** |
 | A10 | **bestanden** | `test_a10_worker_kill_timeout_and_rapid_changes`, `test_a10_write_failure_keeps_last_state`, `test_simulated_write_error_via_service`, Browser `A10-UI`: Worker per Debug-Endpunkt beendet, UI bleibt bedienbar, automatischer Neustart; Zeitlimit bricht ab und startet neu; zehn schnelle Änderungen → angezeigt wird die neueste Revision, kein älteres Ergebnis überschreibt sie; simulierter Schreibfehler → `WRITE_FAILED`, Datei unverändert, letzter Stand wiederherstellbar | Echte Abstürze des nativen Kerns unter Windows |
 | A11 | **bestanden** | `test_a11_batch_undo_redo_restart`: Stapel mit zwei Befehlen, ein Undo nimmt beide zurück, Redo und Neuöffnen liefern das richtige Modell | – |
 | A12 | **bestanden** | `test_a12_testfit` + Browser `M4-UI`: fünf STL, Innenmaße im Kern gemessen 10,30 × 6,30 / 10,40 × 6,40 / 10,50 × 6,50 / 10,60 × 6,60 mm, Steckstück 10 × 6 × 5, Revision unverändert | Druck des Prüfsatzes |
@@ -116,6 +116,20 @@ selbst geprüft), Verhalten von Windows PowerShell 5.1.
 - **Hinweis zum Speicherort** beim Öffnen: Cloud-Sync-Ordner, Netzlaufwerk, sehr langer Pfad. Browsertest `START`.
 - **Prüfbericht nennt bei jedem Status den Messwert**, auch bei `pass`; Körperfehler nennen die konkrete Ursache.
 
+## Slicerprüfung (Nachtrag 2026-12-19)
+
+PrusaSlicer 2.7.2 im Linux-Container, Export von `examples/enclosure` über `cad-cli export`
+(Revision `rabf0f871b0359af7`, Projektordner mit Leerzeichen und Umlaut):
+
+- `--info`: `case.stl` 80 × 50 × 25 mm, `lid.stl` 80 × 50 × 5 mm, beide `manifold = yes`, je 1 Teil,
+  z_min = 0, Volumen 19 592,0 / 9 132,8 mm³.
+- Deckel allein gesliced (0,2 mm, 25 Schichten): erste Schicht voll 79,6 × 49,6 mm mit 334 mm Filament,
+  oberste Schicht nur Zentrierrand mit 31 mm → **Deckelplatte liegt unten**.
+- Beide STL auf einer Platte (`--merge`): in Schicht 2 zwei getrennte 80 × 50-Grundflächen
+  nebeneinander, in Schicht 11 nur noch Gehäusewände und Deckelrand; max. Z 25 mm; Druckzeit-Schätzung
+  2 h 50 min (Standardprofil).
+- Nicht geprüft: Bambu Studio/OrcaSlicer selbst und das Druckerprofil des Ziel-PCs.
+
 ## Manuelle Nachprüfung auf dem Ziel-PC (offen)
 
 1. `windows\install.cmd` doppelklicken; Verknüpfung „CAD Workbench“ starten; Startseite erscheint.
@@ -124,7 +138,7 @@ selbst geprüft), Verhalten von Windows PowerShell 5.1.
    Maus; Orbit/Pan/Zoom flüssig? Bildrate in der Statuszeile ablesen.
 3. Junction (`mklink /J`) im Projektordner, die nach außen zeigt, als Exportziel bzw. Projektdatei
    verwenden → muss mit `INVALID_PATH` abgewiesen werden.
-4. Export öffnen in Bambu Studio/OrcaSlicer: zwei getrennte Objekte, Höhe 25 bzw. 5 mm, Deckelplatte
+4. Export öffnen in Bambu Studio/OrcaSlicer (PrusaSlicer bereits bestanden, siehe oben): zwei getrennte Objekte, Höhe 25 bzw. 5 mm, Deckelplatte
    liegt unten (A09). `assembly.step` in einem CAD öffnen: zwei Körper, 27 mm.
 5. Spieltest drucken (nur nach Ihrer Freigabe am Drucker), Ergebnis als Drucknotiz erfassen.
 6. Claude Code oder Codex im Projektordner starten, `AGENTS.md` lesen lassen, Pin-Auftrag A04 real
