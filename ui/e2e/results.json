@@ -1,15 +1,109 @@
 [
  {
+  "id": "NAV",
+  "name": "Maus: Verschieben, Orbit, Zoom, Einpassen ohne Kernelaufruf",
+  "status": "pass",
+  "ms": 1272,
+  "detail": {
+   "fps_headless_swiftshader": 49,
+   "api_requests_during_navigation": 0
+  }
+ },
+ {
+  "id": "A02",
+  "name": "Gehaeusebreite in UI von 80 auf 90",
+  "status": "pass",
+  "ms": 514,
+  "detail": {
+   "inner_w": 86,
+   "rim_out_w": 85.6,
+   "lid_size": "90 × 50 × 5 mm",
+   "ui_roundtrip_ms": 439
+  }
+ },
+ {
+  "id": "PERF",
+  "name": "20 warme Massaenderungen ueber die UI (Median, P95)",
+  "status": "pass",
+  "ms": 7744,
+  "detail": {
+   "median_ms": 384,
+   "p95_ms": 400,
+   "max_ms": 403,
+   "note": "inkl. Commit, Rebuild, Tessellierung, Pruefbericht-Anstoss und Neuzeichnen; Container ohne GPU"
+  }
+ },
+ {
+  "id": "A10-UI",
+  "name": "Worker beenden, zehn schnelle Aenderungen, UI bleibt bedienbar",
+  "status": "pass",
+  "ms": 4716,
+  "detail": {
+   "depth_after_rapid": 51
+  }
+ },
+ {
+  "id": "A03",
+  "name": "Gleiche Aenderung als CLI-Vorschlag, Annahme in der UI",
+  "status": "pass",
+  "ms": 8161,
+  "detail": {
+   "revision": "r397b1eb5510890c8"
+  }
+ },
+ {
+  "id": "A04",
+  "name": "Deckel pinnen, Spiel 0,25 vorschlagen, pruefen, verwerfen",
+  "status": "pass",
+  "ms": 3438,
+  "detail": {
+   "rim_new": [
+    75.5,
+    45.5
+   ],
+   "proposal": "p-20261219-005725-85c2"
+  }
+ },
+ {
+  "id": "A05",
+  "name": "Waehrend offener Vorschau anderes Mass aendern -> Konflikt",
+  "status": "pass",
+  "ms": 2259,
+  "detail": {
+   "error": "REVISION_CONFLICT Modell hat sich seit dem Vorschlag geaendertAbhilfe: Vorschlag auf dem aktuellen Stand neu berechnen l"
+  }
+ },
+ {
+  "id": "A14",
+  "name": "Ohne Agent und Vorlage: Platte, Bohrung, Fase, zweites Teil per Maus; messen, exportieren",
+  "status": "pass",
+  "ms": 6357,
+  "detail": {
+   "measured_mm": 80,
+   "files": [
+    "assembly.step",
+    "manifest.json",
+    "platte.stl",
+    "stift.stl"
+   ]
+  }
+ },
+ {
   "id": "M4-UI",
   "name": "Favoriten, Druckraum, Referenzkoerper + ausgeblendetes Druckteil im Export (A08), Spieltest (A12), Drucknotiz, Variante",
   "status": "pass",
-  "ms": 5393,
+  "ms": 5571,
   "detail": {
    "bed": [
     "pass",
     "pass"
    ],
-   "excluded": [],
+   "excluded": [
+    {
+     "id": "platine",
+     "reason": "Referenzkoerper (role=reference) wird nicht gefertigt"
+    }
+   ],
    "files": [
     "assembly.step",
     "case.stl",
