@@ -76,6 +76,39 @@ def test_cli_token_cannot_accept_or_commit(svc):
     assert r.json()["revision"] == prop["result_revision"]
 
 
+def test_changes_token_for_live_ui(svc):
+    """0.1.1: /api/changes meldet neue Agentenvorschlaege und Pins ohne Geometrie; Revision nur bei Modellaenderung."""
+    st, c = svc
+    cli = TestClient(c.app, base_url=BASE, headers={"X-CAD-Token": st.cli_token})
+    s0 = c.get("/api/state").json()
+    t0 = c.get("/api/changes").json()["data"]
+    assert t0 == s0["data"]["changes"] and t0["revision"] == s0["revision"]
+    assert c.get("/api/changes").json()["data"] == t0, "ohne Aenderung stabil"
+    assert cli.get("/api/changes").status_code == 200, "auch fuer Agenten lesbar"
+    r = cli.post("/api/proposals", json={"base_revision": t0["revision"], "summary": "Spiel",
+                                         "commands": [{"op": "set_parameter", "id": "clearance", "value": 0.25}]})
+    assert r.status_code == 200, r.text
+    t1 = c.get("/api/changes").json()["data"]
+    assert t1["proposals"] != t0["proposals"] and t1["revision"] == t0["revision"] and t1["annotations"] == t0["annotations"]
+    r = c.post("/api/annotations", json={"action": "add_pin", "pin": {"comment": "Test", "part": "lid", "point": [1, 2, 3], "normal": [0, 0, 1]}})
+    assert r.status_code == 200, r.text
+    t2 = c.get("/api/changes").json()["data"]
+    assert t2["annotations"] != t1["annotations"] and t2["revision"] == t0["revision"], "Pin aendert Anmerkungen, nicht das Modell"
+    r = c.post("/api/commands", json={"base_revision": t0["revision"], "commands": [{"op": "set_parameter", "id": "width", "value": 90}]})
+    assert r.status_code == 200, r.text
+    t3 = c.get("/api/changes").json()["data"]
+    assert t3["revision"] == r.json()["revision"] != t0["revision"]
+    calls = []
+    orig = st.engine.call
+    st.engine.call = lambda *a, **k: calls.append(a) or orig(*a, **k)
+    try:
+        for _ in range(5):
+            assert c.get("/api/changes").status_code == 200
+    finally:
+        st.engine.call = orig
+    assert calls == [], f"/api/changes darf den CAD-Kern nicht aufrufen: {calls}"
+
+
 def test_strict_body(svc):
     st, c = svc
     r = c.post("/api/commands", content=b'{"base_revision": "a", "base_revision": "b"}',
@@ -214,7 +247,12 @@ def test_location_warnings_and_recent(tmp_path, monkeypatch):
     assert any("Cloud-Ordner" in w for w in paths.location_warnings(local))
     monkeypatch.delenv("OneDrive")
     monkeypatch.setenv("CADWB_CHECK_PATH_LENGTH", "1")
-    deep = create_project(tmp_path / ("x" * 100) / ("y" * 100), "plate")
+    # Hinweis ab 181 Zeichen; der Ordner bleibt unter der Windows-Grenze fuer Ordner (248), damit er auch ohne
+    # aktivierte Langpfade angelegt werden kann (vorher 200 Zeichen zusaetzlich -> scheiterte unter Windows).
+    rest = 200 - len(str(tmp_path)) - 2
+    assert rest >= 2, "tmp_path zu lang fuer diesen Test"
+    deep = create_project(tmp_path / ("x" * (rest // 2)) / ("y" * (rest - rest // 2)), "plate")
+    assert 180 < len(str(paths.canonical(deep))) < 248
     assert any("Zeichen lang" in w for w in paths.location_warnings(deep))
     # zuletzt geoeffnet: neueste zuerst, ohne Doppelte, geloeschte Projekte fallen heraus
     paths.add_recent(local)

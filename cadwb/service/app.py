@@ -201,8 +201,17 @@ def create_app(state: State) -> FastAPI:
                 "history": p.history_info(),
                 "annotations": p.annotations(),
                 "proposals": p.list_proposals(),
+                "changes": p.change_token(),
                 "worker": state.engine.status(),
             }
+        return handle(request, fn)
+
+    @app.get("/api/changes")
+    def get_changes(request: Request) -> JSONResponse:
+        """Leichte Abfrage fuer die Oberflaeche (neue Agentenvorschlaege, Pins) ohne Geometrieberechnung."""
+        def fn() -> Any:
+            p = state.project
+            return {"project": None} if p is None else p.change_token()
         return handle(request, fn)
 
     @app.get("/api/schema")

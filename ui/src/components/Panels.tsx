@@ -66,7 +66,7 @@ export function ParamList(props: { model: any; build: BuildData | null; favorite
               ) : (
                 <NumField value={p.value} min={p.min} max={p.max} disabled={p.locked} testid={`param-input-${id}`} width={64}
                   onPreview={(v) => props.preview(v == null ? null : [{ op: "set_parameter", id, value: v }])}
-                  onCommit={(v) => { props.preview(null); props.commit([{ op: "set_parameter", id, value: v }], `${id} = ${fmt(v)}`); }} />
+                  onCommit={(v) => { props.preview(null); return props.commit([{ op: "set_parameter", id, value: v }], `${id} = ${fmt(v)}`); }} />
               )}
               {p.locked && <span title="Gesperrt" className="lock">🔒</span>}
             </div>
@@ -122,7 +122,7 @@ export function Properties(props: {
           <>
             <Row label="Wert"><NumField value={p.value} min={p.min} max={p.max} disabled={p.locked} testid="prop-param-value"
               onPreview={(v) => props.preview(v == null ? null : [{ op: "set_parameter", id, value: v }])}
-              onCommit={(v) => { props.preview(null); props.commit([{ op: "set_parameter", id, value: v }], `${id} = ${fmt(v)}`); }} unit="mm" /></Row>
+              onCommit={(v) => { props.preview(null); return props.commit([{ op: "set_parameter", id, value: v }], `${id} = ${fmt(v)}`); }} unit="mm" /></Row>
             <Row label="Minimum"><NumField value={p.min} onCommit={(v) => props.commit([{ op: "set_parameter_meta", id, min: v }], `Grenze ${id}`)} /> <button className="mini" onClick={() => props.commit([{ op: "set_parameter_meta", id, clear_min: true }], `Grenze ${id}`)}>×</button></Row>
             <Row label="Maximum"><NumField value={p.max} onCommit={(v) => props.commit([{ op: "set_parameter_meta", id, max: v }], `Grenze ${id}`)} /> <button className="mini" onClick={() => props.commit([{ op: "set_parameter_meta", id, clear_max: true }], `Grenze ${id}`)}>×</button></Row>
             <Row label="Sperre"><label><input type="checkbox" data-testid="param-lock" checked={!!p.locked} onChange={(e) => props.commit([{ op: "set_parameter_meta", id, locked: e.target.checked }], `${e.target.checked ? "Sperre" : "Freigabe"} ${id}`)} /> gesperrt (Agenten duerfen nicht aendern)</label></Row>

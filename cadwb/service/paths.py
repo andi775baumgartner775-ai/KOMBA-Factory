@@ -10,6 +10,9 @@ from pathlib import Path
 from typing import Any
 
 from ..core.errors import CadError
+from ..core.outputs import SHORTER_HINT, TMP_EXTRA, canonical, check_within, is_within, os_error_to_cad, unique_dir
+
+__all__ = ["canonical", "check_within", "is_within"]  # Pfadhilfen liegen in core.outputs (auch fuer den Worker)
 
 APP = "cad-workbench"
 WIN_RESERVED = {"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10)), *(f"LPT{i}" for i in range(1, 10))}
@@ -33,25 +36,8 @@ def state_dir() -> Path:
     return d
 
 
-def canonical(path: str | Path) -> Path:
-    """Kanonischer Pfad: absolut, Symlinks/Junctions aufgeloest."""
-    return Path(os.path.realpath(os.path.abspath(str(path))))
-
-
 def path_key(path: Path) -> str:
     return hashlib.sha256(os.path.normcase(str(canonical(path))).encode("utf-8")).hexdigest()[:24]
-
-
-def is_within(root: Path, p: Path) -> bool:
-    r = os.path.normcase(str(canonical(root)))
-    q = os.path.normcase(str(canonical(p)))
-    return q == r or q.startswith(r.rstrip(os.sep) + os.sep)
-
-
-def check_within(root: Path, p: Path) -> Path:
-    if not is_within(root, p):
-        raise CadError("INVALID_PATH", "Zugriff ausserhalb des geoeffneten Projektordners abgewiesen", path=str(p.name))
-    return canonical(p)
 
 
 def valid_filename(name: str) -> bool:
@@ -76,21 +62,54 @@ WIN_MAX_PATH = 259  # MAX_PATH ohne abschliessende Null
 
 
 def check_output_path_length(out_dir: Path, file_names: list[str]) -> None:
-    """Unter Windows vor dem Schreiben pruefen, ob alle Ausgabedateien unter MAX_PATH bleiben.
+    """Vor dem Schreiben pruefen, ob jede Ausgabedatei unter MAX_PATH bleibt.
 
-    Python koennte laengere Pfade bei aktivierten LongPaths schreiben, der CAD-Kern (STEP/STL) aber nicht
-    zuverlaessig. Statt eines unverstaendlichen Kernel-Fehlers eine klare Meldung. Reserve fuer '-NN'.
+    `out_dir` ist der endgueltige Ausgabeordner (ein Suffix '-N' ist schon enthalten), `file_names` sind die
+    tatsaechlichen Dateinamen. Eingerechnet wird auch der laengere temporaere Name beim Schreiben.
+    Python koennte laengere Pfade bei aktivierten LongPaths schreiben, der CAD-Kern (STEP) aber nicht
+    zuverlaessig. Statt eines unverstaendlichen Kernel-Fehlers eine klare Meldung.
     CADWB_CHECK_PATH_LENGTH=1 aktiviert die Pruefung auf anderen Systemen (Tests).
     """
     if sys.platform != "win32" and os.environ.get("CADWB_CHECK_PATH_LENGTH") != "1":
         return
-    base = len(str(canonical(out_dir))) + 3  # Platz fuer Suffix '-NN'
-    longest = max((len(n) for n in file_names), default=0)
+    parent = Path(out_dir).parent
+    base = len(str(canonical(parent) if os.path.lexists(parent) else Path(os.path.abspath(parent)))) + 1 + len(Path(out_dir).name)
+    longest = max((len(n) + TMP_EXTRA for n in file_names), default=0)
     total = base + 1 + longest
     if total > WIN_MAX_PATH:
         raise CadError("INVALID_PATH", f"Ausgabepfad waere {total} Zeichen lang (Windows-Grenze {WIN_MAX_PATH})",
-                       path=str(out_dir.name),
-                       hint="Projektordner an einen kuerzeren Ort verschieben, z. B. C:\\CAD\\<Projekt>")
+                       path=str(Path(out_dir).name), hint=SHORTER_HINT)
+
+
+def prepare_output_dir(root: Path, base: Path, file_names: list[str]) -> Path:
+    """Freien Ausgabeordner unter `root` festlegen, pruefen und anlegen.
+
+    Reihenfolge: vorhandene Zwischenordner gegen Junctions/Symlinks nach aussen pruefen -> freien Zielnamen
+    bestimmen -> Pfadlaenge mit den tatsaechlichen Dateinamen pruefen -> fehlende Ordner einzeln anlegen und
+    jeweils erneut pruefen. Ausserhalb des Projekts wird nichts angelegt, Vorhandenes nie wiederverwendet.
+    """
+    root = Path(root)
+    base = Path(base)
+    rel = base.parent.relative_to(root)
+    for i in range(len(rel.parts) + 1):
+        cur = root.joinpath(*rel.parts[:i])
+        if os.path.lexists(cur):
+            check_within(root, cur)
+            if not cur.is_dir():
+                raise CadError("INVALID_PATH", f"'{cur.name}' ist kein Ordner", path=cur.name)
+    target = unique_dir(base)
+    check_output_path_length(target, file_names)
+    try:
+        for i in range(1, len(rel.parts) + 1):
+            cur = root.joinpath(*rel.parts[:i])
+            if not os.path.lexists(cur):
+                cur.mkdir()
+            check_within(root, cur)
+        target.mkdir()
+    except OSError as e:
+        raise os_error_to_cad(e, target, "Ausgabeordner anlegen", is_dir=True) from None
+    check_within(root, target)
+    return target
 
 
 class FileLock:

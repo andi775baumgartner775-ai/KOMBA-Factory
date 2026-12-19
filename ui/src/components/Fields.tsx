@@ -3,14 +3,22 @@ import { exprText, fmt, isNum, parseNum } from "../util";
 
 /** Zahleneingabe: akzeptiert Komma oder Punkt, speichert Zahlen. Bestaetigen mit Enter oder Verlassen. */
 export function NumField(props: {
-  value: number | null | undefined; onCommit: (v: number) => void; onPreview?: (v: number | null) => void;
+  /** Liefert onCommit `false` (auch als Promise), wurde nicht uebernommen: das Feld zeigt wieder den Modellwert. */
+  value: number | null | undefined; onCommit: (v: number) => void | boolean | Promise<boolean | void>; onPreview?: (v: number | null) => void;
   min?: number | null; max?: number | null; disabled?: boolean; width?: number; testid?: string; unit?: string; autoFocus?: boolean;
 }) {
   const [text, setText] = useState(props.value == null ? "" : fmt(props.value, 6));
   const [err, setErr] = useState<string | null>(null);
   const focused = useRef(false);
+  const cancelled = useRef(false); // Esc: das folgende Verlassen des Feldes uebernimmt nichts
   const timer = useRef<number | undefined>(undefined);
-  useEffect(() => { if (!focused.current) setText(props.value == null ? "" : fmt(props.value, 6)); }, [props.value]);
+  const valueRef = useRef(props.value);
+  valueRef.current = props.value;
+  const showModel = () => setText(valueRef.current == null ? "" : fmt(valueRef.current, 6));
+  useEffect(() => { if (!focused.current) showModel(); }, [props.value]);
+  // ausstehende Vorschau nie nach Uebernahme, Abbruch oder Abbau nachfeuern
+  const cancelPending = () => { window.clearTimeout(timer.current); timer.current = undefined; };
+  useEffect(() => cancelPending, []);
   const check = (t: string): number | null => {
     const v = parseNum(t);
     if (v == null) { setErr("Zahl erwartet"); return null; }
@@ -20,29 +28,43 @@ export function NumField(props: {
     return v;
   };
   const commit = () => {
+    cancelPending();
     const v = check(text);
-    if (v != null && v !== props.value) props.onCommit(v);
-    else if (v == null) { setText(props.value == null ? "" : fmt(props.value, 6)); setErr(null); props.onPreview?.(null); }
+    if (v != null && v !== props.value) {
+      // abgelehnte Uebernahme (Konflikt, Worker-Neustart, Pruefung): keinen nicht uebernommenen Wert stehen lassen
+      Promise.resolve(props.onCommit(v)).then((ok) => { if (ok === false && !focused.current) showModel(); }, () => { if (!focused.current) showModel(); });
+    } else if (v == null) { setText(props.value == null ? "" : fmt(props.value, 6)); setErr(null); props.onPreview?.(null); }
+    else props.onPreview?.(null); // unveraendert: Vorschau verwerfen
   };
   return (
     <span className="numfield">
       <input
         data-testid={props.testid} type="text" inputMode="decimal" value={text} disabled={props.disabled} autoFocus={props.autoFocus}
         style={{ width: props.width ?? 72 }} className={err ? "invalid" : ""} title={err ?? ""}
-        onFocus={(e) => { focused.current = true; e.target.select(); }}
-        onBlur={() => { focused.current = false; commit(); }}
+        onFocus={(e) => { focused.current = true; cancelled.current = false; e.target.select(); }}
+        onBlur={() => { focused.current = false; if (cancelled.current) { cancelled.current = false; return; } commit(); }}
         onChange={(e) => {
           setText(e.target.value);
           if (props.onPreview) {
-            window.clearTimeout(timer.current);
+            cancelPending();
             const t = e.target.value;
+            const onPreview = props.onPreview;
             // Eingaben ~150 ms buendeln, nur den neuesten Folgeauftrag behalten
-            timer.current = window.setTimeout(() => { const v = parseNum(t); props.onPreview!(v != null && (props.min == null || v >= props.min) && (props.max == null || v <= props.max) ? v : null); }, 150);
+            timer.current = window.setTimeout(() => {
+              timer.current = undefined;
+              if (!focused.current) return; // inzwischen uebernommen oder abgebrochen
+              const v = parseNum(t);
+              onPreview(v != null && (props.min == null || v >= props.min) && (props.max == null || v <= props.max) ? v : null);
+            }, 150);
           }
         }}
         onKeyDown={(e) => {
-          if (e.key === "Enter") { (e.target as HTMLInputElement).blur(); }
-          if (e.key === "Escape") { setText(props.value == null ? "" : fmt(props.value, 6)); setErr(null); props.onPreview?.(null); (e.target as HTMLInputElement).blur(); e.stopPropagation(); }
+          if (e.key === "Enter") { cancelPending(); (e.target as HTMLInputElement).blur(); }
+          if (e.key === "Escape") {
+            cancelPending(); focused.current = false; cancelled.current = true;
+            setText(props.value == null ? "" : fmt(props.value, 6)); setErr(null); props.onPreview?.(null);
+            (e.target as HTMLInputElement).blur(); e.stopPropagation();
+          }
         }}
       />
       {props.unit && <span className="unit">{props.unit}</span>}

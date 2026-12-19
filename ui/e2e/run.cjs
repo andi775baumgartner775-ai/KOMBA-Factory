@@ -1,12 +1,15 @@
 // Bedienungstests im echten Browser (Playwright, vorinstalliert) gegen den echten Dienst.
 // Aufruf: node e2e/run.cjs   (aus ui/, Frontend vorher bauen)
-// Deckt A02, A03, A04, A05, A10 (UI-Teil), A14 und Maus-Navigation ab. Ergebnis: e2e/results.json
+// Deckt A02, A03, A04, A05, A10 (UI-Teil), A14 und Maus-Navigation ab; ab 0.1.1 zusaetzlich LIVE (externe
+// Vorschlaege ohne F5) und PREVIEW (keine alte Vorschau nach Uebernahme/Abbruch). Ergebnis: e2e/results.json
+// Windows: PW_CHANNEL=chrome nutzt das installierte Google Chrome (eigenes Temp-Profil), ONLY=ID,ID waehlt Tests.
 const path = require("node:path");
 const fs = require("node:fs");
 const os = require("node:os");
 const { spawn, execFileSync } = require("node:child_process");
 let pw;
 try { pw = require("playwright"); } catch { pw = require("/opt/node-tools/node_modules/playwright"); }
+const WIN = process.platform === "win32";
 
 const ROOT = path.resolve(__dirname, "..", "..");
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), "cadwb-e2e-"));
@@ -38,6 +41,13 @@ function start(dir) {
     p.stderr.on("data", (d) => process.stderr.write(d));
     setTimeout(() => reject(new Error("Start-Zeitlimit")), 60000);
   });
+}
+
+// Windows: uv startet Python und den CAD-Worker als Kindprozesse; nur der ganze Prozessbaum wird sicher beendet.
+function stopServer(p) {
+  if (p.exitCode != null) return;
+  if (WIN) { try { execFileSync("taskkill", ["/pid", String(p.pid), "/T", "/F"], { stdio: "ignore" }); } catch { /* schon beendet */ } }
+  else p.kill();
 }
 
 const ONLY = process.env.ONLY ? process.env.ONLY.split(",") : null;
@@ -80,8 +90,9 @@ async function screen(page, p) { return page.evaluate((pt) => window.__cad.viewe
 async function clickWorld(page, p, opts = {}) { const s = await screen(page, p); await page.mouse.click(s.x, s.y, opts); await page.waitForTimeout(150); return s; }
 
 (async () => {
-  execFileSync("npx", ["vite", "build"], { cwd: path.join(ROOT, "ui"), stdio: "ignore" });
-  const browser = await pw.chromium.launch({ args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader"] });
+  execFileSync(process.execPath, [path.join(ROOT, "ui", "node_modules", "vite", "bin", "vite.js"), "build"], { cwd: path.join(ROOT, "ui"), stdio: "ignore" });
+  const browser = await pw.chromium.launch({ args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader"],
+    ...(process.env.PW_CHANNEL ? { channel: process.env.PW_CHANNEL } : {}) });
   try {
     // ---------------------------------------------------------------- A02 + Navigation
     const dirA = init("A Gehäuse", "enclosure");
@@ -93,7 +104,9 @@ async function clickWorld(page, p, opts = {}) { const s = await screen(page, p);
       const cx = v.x + v.width / 2, cy = v.y + v.height / 2;
       const c0 = await pa.evaluate(() => window.__cad.viewer.cameraState());
       let reqs = 0;
-      const onReq = (r) => { if (r.url().includes("/api/")) reqs++; };
+      // /api/changes ist die zeitgesteuerte Abfrage nach externen Aenderungen (nur Dateistempel, kein Kernel);
+      // sie ist unabhaengig von der Navigation und zaehlt hier nicht.
+      const onReq = (r) => { if (r.url().includes("/api/") && !r.url().includes("/api/changes")) reqs++; };
       pa.on("request", onReq);
       await pa.mouse.move(cx, cy);
       await pa.mouse.down({ button: "middle" });
@@ -157,16 +170,25 @@ async function clickWorld(page, p, opts = {}) { const s = await screen(page, p);
         await inp.click(); await inp.fill(String(51 + i)); await inp.press("Enter");
         await pa.waitForTimeout(30);
       }
-      await pa.waitForTimeout(3500);
+      // Der Worker-Neustart dauert unter Windows 4,5-6,5 s (Python + OCCT kalt, gemessen 0.1.1); bis dahin ist die erste
+      // Uebernahme noch unterwegs. Statt fester 3,5 s: bis 20 s auf einen stimmigen Stand warten, Dauer protokollieren.
+      const t0 = Date.now();
+      let model, shown;
+      for (;;) {
+        await pa.waitForTimeout(250);
+        model = JSON.parse(fs.readFileSync(path.join(dirA, "model.json"), "utf8"));
+        shown = await pa.inputValue("[data-testid=param-input-depth]");
+        const idle = !(await pa.locator("text=Berechne…").count());
+        if ((idle && num(shown) === model.parameters.depth.value) || Date.now() - t0 > 20000) break;
+      }
       // Fehlermeldung (Worker-Neustart) darf angezeigt werden, UI muss bedienbar bleiben und das Modell konsistent sein
       if (await pa.locator("[data-testid=toast-close]").count()) await pa.click("[data-testid=toast-close]");
-      const model = JSON.parse(fs.readFileSync(path.join(dirA, "model.json"), "utf8"));
-      const shown = await pa.inputValue("[data-testid=param-input-depth]");
       assert(num(shown) === model.parameters.depth.value, `UI ${shown} vs Datei ${model.parameters.depth.value}`);
+      const settle_ms = Date.now() - t0;
       await setParam(pa, "depth", "60");
       const m2 = JSON.parse(fs.readFileSync(path.join(dirA, "model.json"), "utf8"));
       assert(m2.parameters.depth.value === 60, "Aenderung nach Neustart");
-      return { depth_after_rapid: model.parameters.depth.value };
+      return { depth_after_rapid: model.parameters.depth.value, settle_ms };
     });
 
     // ---------------------------------------------------------------- A03
@@ -248,13 +270,24 @@ async function clickWorld(page, p, opts = {}) { const s = await screen(page, p);
       await other.goto(urlC); await other.waitForSelector("[data-testid=param-input-height]");
       await setParam(other, "height", "30");
       await other.close();
-      await pc.click("[data-testid=proposal-accept]");
-      await pc.waitForSelector("[data-testid=errors]");
-      const err = await pc.textContent("[data-testid=errors]");
-      assert(err.includes("REVISION_CONFLICT"), err);
+      // Ab 0.1.1 folgt die UI dem neuen Stand ohne F5; je nach Zeitpunkt scheitert die Annahme am Server
+      // (REVISION_CONFLICT) oder ist schon gesperrt ("veraltet"). Beide Wege werden geprueft.
+      const acc = pc.locator("[data-testid=proposal-accept]");
+      let err = "";
+      if (await acc.isEnabled()) {
+        await acc.click();
+        await pc.waitForSelector("[data-testid=errors]");
+        err = await pc.textContent("[data-testid=errors]");
+      }
+      await pc.waitForFunction(() => document.querySelector("[data-testid=proposal-accept]")?.disabled === true, null, { timeout: 10000 });
+      // serverseitig, unabhaengig von der UI-Sperre: gleiche Route wie der Knopf
+      const hash = cli(["proposals"], dirC).data.find((x) => x.id === pr.data.id)?.content_hash ?? "";
+      const srvErr = await pc.evaluate(async ([id, h]) => (await fetch(`/api/proposals/${id}/accept`, { method: "POST", headers: { "X-CAD-UI": "1", "Content-Type": "application/json" }, body: JSON.stringify({ content_hash: h }) }).then((r) => r.json())).errors, [pr.data.id, hash]);
+      assert(srvErr && srvErr.some((e) => e.code === "REVISION_CONFLICT"), JSON.stringify(srvErr));
+      if (err) assert(err.includes("REVISION_CONFLICT"), err);
       const m = JSON.parse(fs.readFileSync(path.join(dirC, "model.json"), "utf8"));
       assert(m.parameters.height.value === 30 && m.parameters.clearance.value === 0.2, "Benutzeraenderung bleibt");
-      return { error: err.slice(0, 120) };
+      return { ui: err ? "REVISION_CONFLICT angezeigt" : "Uebernehmen gesperrt (veraltet)", server: srvErr.map((e) => e.code).join(",") };
     });
 
     // ---------------------------------------------------------------- A14
@@ -419,6 +452,148 @@ async function clickWorld(page, p, opts = {}) { const s = await screen(page, p);
       return { bed: bed.map((c) => c.status), excluded: man.excluded, files, testfit: tf.slice(0, 160), variant: path.basename(vdir) };
     });
 
+    // ---------------------------------------------------------------- 0.1.1: externe Vorschlaege ohne F5
+    await test("LIVE", "Externe Vorschlaege erscheinen ohne F5 (<= 5 s); Eingabe, Kamera, Auswahl, Vergleich bleiben; keine Annahme; Konflikt greift", async () => {
+      const dir = init("LIVE Gehäuse ü", "enclosure");
+      const url = await start(dir);
+      const p = await open(browser, url);
+      const modelFile = path.join(dir, "model.json");
+      const before = fs.readFileSync(modelFile, "utf8");
+      let builds = 0, previews = 0;
+      const onReq = (r) => { if (r.url().includes("/api/build")) builds++; if (r.url().includes("/api/preview")) previews++; };
+      const propose = (summary, value) => {
+        const ctx = cli(["context"], dir);
+        fs.writeFileSync(path.join(dir, "change.json"), JSON.stringify({ base_revision: ctx.revision, summary, commands: [{ op: "set_parameter", id: "clearance", value }] }));
+        const pr = cli(["propose", "--file", "change.json"], dir);
+        assert(pr.ok, JSON.stringify(pr.errors));
+        return pr.data.id;
+      };
+      const appear = async (id) => { const t0 = Date.now(); await p.waitForSelector(`[data-testid=proposal-${id}]`, { timeout: 5000 }); return Date.now() - t0; };
+      // Auswahl und Kamera festhalten
+      await p.click("[data-testid=tree-lid] .grow");
+      await p.waitForSelector("[data-testid=part-size]");
+      const cam0 = await p.evaluate(() => window.__cad.viewer.cameraState());
+      // 1) Vorschlag erscheint ohne Neuladen, ohne Geometrieberechnung
+      p.on("request", onReq);
+      const id1 = propose("Spiel 0,25", 0.25);
+      const ms1 = await appear(id1);
+      await p.waitForTimeout(400);
+      assert(builds === 0 && previews === 0, `keine Geometrie fuer neue Vorschlaege (build ${builds}, preview ${previews})`);
+      assert(await p.locator("[data-testid=part-size]").count() === 1, "Auswahl bleibt");
+      // 2) offener Vergleich bleibt bei weiterem externen Vorschlag
+      await p.click(`[data-testid=proposal-${id1}]`);
+      await p.waitForSelector("[data-testid=diff]");
+      await p.click("[data-testid=toggle-after]");
+      await p.waitForTimeout(400);
+      builds = 0;
+      const id2 = propose("Spiel 0,3", 0.3);
+      const ms2 = await appear(id2);
+      await p.waitForTimeout(400);
+      assert(await p.locator("[data-testid=diff]").count() === 1, "Vergleich bleibt offen");
+      assert(builds === 0, `kein Neuaufbau durch neuen Vorschlag (${builds})`);
+      // 3) laufende Eingabe bleibt erhalten (Text, Fokus), Esc uebernimmt nichts
+      await p.click("[data-testid=toggle-before]");
+      const inp = p.locator("[data-testid=param-input-depth]");
+      await inp.click(); await inp.fill("55");
+      const id3 = propose("Spiel 0,35", 0.35);
+      const ms3 = await appear(id3);
+      assert((await inp.inputValue()) === "55", "Eingabetext bleibt");
+      assert(await p.evaluate(() => document.activeElement?.getAttribute("data-testid")) === "param-input-depth", "Fokus bleibt");
+      await inp.press("Escape");
+      await p.waitForTimeout(600);
+      assert(num(await inp.inputValue()) === 50, "Esc stellt den Wert wieder her");
+      assert(await p.locator("[data-testid=preview-badge]").count() === 0, "keine Vorschau nach Esc");
+      const cam1 = await p.evaluate(() => window.__cad.viewer.cameraState());
+      assert(JSON.stringify(cam0) === JSON.stringify(cam1), "Kamera bleibt");
+      // 4) nichts wurde angenommen
+      assert(fs.readFileSync(modelFile, "utf8") === before, "keine automatische Annahme, Esc ohne Uebernahme");
+      p.off("request", onReq);
+      // 5) Konflikt: Aenderung in einem zweiten Tab. Sofortige Annahme hier scheitert serverseitig mit
+      //    REVISION_CONFLICT (Abfrage noch nicht gelaufen) oder ist gesperrt (Abfrage hat den Stand schon geholt).
+      if (!(await p.locator("[data-testid=diff]").count())) await p.click(`[data-testid=proposal-${id1}]`);
+      await p.waitForSelector("[data-testid=diff]");
+      const oldRev = await rev(p);
+      const other = await p.context().newPage();
+      await other.goto(url); await other.waitForSelector("[data-testid=param-input-height]");
+      await setParam(other, "height", "30");
+      const tChanged = Date.now();
+      await other.close();
+      const acc = p.locator("[data-testid=proposal-accept]");
+      let conflict;
+      if (await acc.isEnabled()) {
+        await acc.click();
+        await p.waitForSelector("[data-testid=errors]", { timeout: 5000 });
+        const err = await p.textContent("[data-testid=errors]");
+        assert(err.includes("REVISION_CONFLICT"), err);
+        conflict = "server: REVISION_CONFLICT";
+      } else conflict = "UI: Uebernehmen gesperrt (veraltet)";
+      // ohne F5 dem neuen Stand folgen
+      await waitRevChange(p, oldRev);
+      const msRev = Date.now() - tChanged;
+      assert(msRev <= 5300, `Revisionswechsel erst nach ${msRev} ms sichtbar`);
+      if (!(await p.locator("[data-testid=diff]").count())) await p.click(`[data-testid=proposal-${id1}]`);
+      await p.waitForFunction(() => document.querySelector("[data-testid=proposal-accept]")?.disabled === true, null, { timeout: 10000 });
+      const m = JSON.parse(fs.readFileSync(modelFile, "utf8"));
+      assert(m.parameters.height.value === 30 && m.parameters.clearance.value === 0.2, "Benutzeraenderung bleibt, Vorschlag nicht uebernommen");
+      await p.close();
+      return { appear_ms: [ms1, ms2, ms3], revision_follow_ms: msRev, conflict, poll_ms: 1500 };
+    });
+
+    // ---------------------------------------------------------------- 0.1.1: keine alte Vorschau nach Uebernahme/Abbruch
+    await test("PREVIEW", "Ungueltige Eingabe -> Korrektur -> Enter sowie Esc; verspaetete Antworten erscheinen nicht wieder", async () => {
+      const dir = init("PREVIEW Gehäuse", "enclosure");
+      const p = await open(browser, await start(dir));
+      const badge = "[data-testid=preview-badge]";
+      const inp = p.locator("[data-testid=param-input-rim_t]");
+      const modelFile = path.join(dir, "model.json");
+      await setParam(p, "depth", "20"); // danach ergibt rim_t = 10 eine negative Innentiefe (NOT_POSITIVE)
+      // a) ungueltig (Feld nimmt 10 an, der Kern lehnt die Geometrie ab) -> Fehler sichtbar und bleibt sichtbar
+      await inp.click(); await inp.fill("10");
+      await p.waitForFunction((s) => document.querySelector(s)?.textContent?.includes("ungueltig"), badge, { timeout: 10000 });
+      const invalidText = await p.textContent(badge);
+      await p.waitForTimeout(3500); // mehrere Abfragezyklen: aktueller Fehler bleibt
+      assert((await p.textContent(badge))?.includes("ungueltig"), "aktueller Fehler bleibt sichtbar");
+      // b) Korrektur -> gueltige Vorschau ersetzt den Fehler
+      await inp.fill("2");
+      await p.waitForFunction((s) => { const t = document.querySelector(s)?.textContent; return t && !t.includes("ungueltig"); }, badge, { timeout: 10000 });
+      // c) Enter, waehrend eine verzoegerte Vorschau-Antwort unterwegs ist
+      await p.route("**/api/preview", async (route) => { await new Promise((r) => setTimeout(r, 1500)); await route.continue(); });
+      await inp.fill("2,2");
+      await p.waitForTimeout(300); // Vorschau-Auftrag ist abgeschickt, Antwort kommt erst nach der Uebernahme
+      const old = await rev(p);
+      await inp.press("Enter");
+      await waitRevChange(p, old);
+      await p.waitForTimeout(2500);
+      assert(await p.locator(badge).count() === 0, "nach Uebernahme keine alte Vorschau / kein alter Fehler: " + (await p.locator(badge).textContent().catch(() => "")));
+      assert(JSON.parse(fs.readFileSync(modelFile, "utf8")).parameters.rim_t.value === 2.2, "Wert uebernommen");
+      // d) Esc, waehrend eine verzoegerte ungueltige Vorschau unterwegs ist
+      const before = fs.readFileSync(modelFile, "utf8");
+      await inp.click(); await inp.fill("10");
+      await p.waitForTimeout(300);
+      await inp.press("Escape");
+      await p.waitForTimeout(2500);
+      assert(await p.locator(badge).count() === 0, "nach Esc keine alte Vorschau / kein alter Fehler");
+      assert(num(await inp.inputValue()) === 2.2, "Esc stellt den Wert wieder her");
+      assert(fs.readFileSync(modelFile, "utf8") === before, "Esc uebernimmt nichts");
+      // e) Enter direkt nach dem Tippen (Timer noch nicht abgelaufen): keine nachlaufende Vorschau
+      await p.unroute("**/api/preview");
+      const old2 = await rev(p);
+      await inp.click(); await inp.fill("1,8"); await inp.press("Enter");
+      await waitRevChange(p, old2);
+      await p.waitForTimeout(1000);
+      assert(await p.locator(badge).count() === 0, "keine nachlaufende Vorschau nach schnellem Enter");
+      // f) abgelehnte Uebernahme (hier: simulierter Konflikt): das Feld zeigt danach wieder den Modellwert, Fehler bleibt sichtbar
+      await p.route("**/api/commands", (route) => route.fulfill({ status: 409, contentType: "application/json",
+        body: JSON.stringify({ ok: false, revision: null, data: null, warnings: [], errors: [{ code: "REVISION_CONFLICT", path: "", message: "Basisrevision ist nicht mehr aktuell (Test)" }] }) }));
+      await inp.click(); await inp.fill("3"); await inp.press("Enter");
+      await p.waitForSelector("[data-testid=errors]", { timeout: 5000 });
+      await p.waitForFunction(() => document.querySelector("[data-testid=param-input-rim_t]")?.value === "1,8", null, { timeout: 5000 });
+      await p.unroute("**/api/commands");
+      assert(JSON.parse(fs.readFileSync(modelFile, "utf8")).parameters.rim_t.value === 1.8, "abgelehnte Uebernahme aendert nichts");
+      await p.close();
+      return { invalid_badge: invalidText.slice(0, 120) };
+    });
+
     // ---------------------------------------------------------------- Startseite: zuletzt geoeffnet + Speicherort-Hinweis
     await test("START", "Startseite listet zuletzt geoeffnete Projekte, Oeffnen per Klick, Hinweis bei Cloud-Ordner", async () => {
       fs.mkdirSync(path.join(TMP, "OneDrive - Firma"), { recursive: true });
@@ -443,7 +618,7 @@ async function clickWorld(page, p, opts = {}) { const s = await screen(page, p);
     });
   } finally {
     await browser.close();
-    for (const s of servers) s.kill();
+    for (const s of servers) stopServer(s);
     fs.writeFileSync(path.join(__dirname, "results.json"), JSON.stringify(results, null, 1));
     const failed = results.filter((r) => r.status !== "pass").length;
     console.log(`\n${results.length - failed}/${results.length} bestanden. Temp: ${TMP}`);

@@ -3,125 +3,20 @@
   "id": "NAV",
   "name": "Maus: Verschieben, Orbit, Zoom, Einpassen ohne Kernelaufruf",
   "status": "pass",
-  "ms": 1439,
+  "ms": 2571,
   "detail": {
-   "fps_headless_swiftshader": 41,
+   "fps_headless_swiftshader": 23,
    "api_requests_during_navigation": 0
-  }
- },
- {
-  "id": "A02",
-  "name": "Gehaeusebreite in UI von 80 auf 90",
-  "status": "pass",
-  "ms": 578,
-  "detail": {
-   "inner_w": 86,
-   "rim_out_w": 85.6,
-   "lid_size": "90 × 50 × 5 mm",
-   "ui_roundtrip_ms": 472
-  }
- },
- {
-  "id": "PERF",
-  "name": "20 warme Massaenderungen ueber die UI (Median, P95)",
-  "status": "pass",
-  "ms": 7943,
-  "detail": {
-   "median_ms": 400,
-   "p95_ms": 417,
-   "max_ms": 427,
-   "note": "inkl. Commit, Rebuild, Tessellierung, Pruefbericht-Anstoss und Neuzeichnen; Container ohne GPU"
   }
  },
  {
   "id": "A10-UI",
   "name": "Worker beenden, zehn schnelle Aenderungen, UI bleibt bedienbar",
   "status": "pass",
-  "ms": 4817,
+  "ms": 10102,
   "detail": {
-   "depth_after_rapid": 51
-  }
- },
- {
-  "id": "A03",
-  "name": "Gleiche Aenderung als CLI-Vorschlag, Annahme in der UI",
-  "status": "pass",
-  "ms": 8936,
-  "detail": {
-   "revision": "r397b1eb5510890c8"
-  }
- },
- {
-  "id": "A04",
-  "name": "Deckel pinnen, Spiel 0,25 vorschlagen, pruefen, verwerfen",
-  "status": "pass",
-  "ms": 3562,
-  "detail": {
-   "rim_new": [
-    75.5,
-    45.5
-   ],
-   "proposal": "p-20261219-122637-2042"
-  }
- },
- {
-  "id": "A05",
-  "name": "Waehrend offener Vorschau anderes Mass aendern -> Konflikt",
-  "status": "pass",
-  "ms": 2308,
-  "detail": {
-   "error": "REVISION_CONFLICT Modell hat sich seit dem Vorschlag geaendertAbhilfe: Vorschlag auf dem aktuellen Stand neu berechnen l"
-  }
- },
- {
-  "id": "A14",
-  "name": "Ohne Agent und Vorlage: Platte, Bohrung, Fase, zweites Teil per Maus; messen, exportieren",
-  "status": "pass",
-  "ms": 6648,
-  "detail": {
-   "measured_mm": 80,
-   "files": [
-    "assembly.step",
-    "manifest.json",
-    "platte.stl",
-    "stift.stl"
-   ]
-  }
- },
- {
-  "id": "M4-UI",
-  "name": "Favoriten, Druckraum, Referenzkoerper + ausgeblendetes Druckteil im Export (A08), Spieltest (A12), Drucknotiz, Variante",
-  "status": "pass",
-  "ms": 5695,
-  "detail": {
-   "bed": [
-    "pass",
-    "pass"
-   ],
-   "excluded": [
-    {
-     "id": "platine",
-     "reason": "Referenzkoerper (role=reference) wird nicht gefertigt"
-    }
-   ],
-   "files": [
-    "assembly.step",
-    "case.stl",
-    "lid.stl",
-    "manifest.json"
-   ],
-   "testfit": "DateiSpiel pro SeiteInnenmass X × Y (gemessen)Aussenmasstestfit_plug.stlSteckstueck–10 × 6 × 5testfit_ring_015.stl0,15 mm10,3 × 6,3 mm14,3 × 10,3 × 4testfit_rin",
-   "variant": "M4 Variante ü"
-  }
- },
- {
-  "id": "START",
-  "name": "Startseite listet zuletzt geoeffnete Projekte, Oeffnen per Klick, Hinweis bei Cloud-Ordner",
-  "status": "pass",
-  "ms": 5898,
-  "detail": {
-   "recent_first": "Halter/tmp/cadwb-e2e-75mHly/OneDrive - Firma/Halter2026-12-1",
-   "warning": "Projekt liegt in einem synchronisierten Cloud-Ordner. Der Sync kann Dateien kurz"
+   "depth_after_rapid": 51,
+   "settle_ms": 7901
   }
  }
 ]

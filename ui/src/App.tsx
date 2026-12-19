@@ -14,6 +14,9 @@ type DialogState =
 
 declare global { interface Window { __cad?: any } }
 
+/** Abfrageabstand fuer externe Aenderungen im aktiven Fenster (Ziel: neue Vorschlaege nach hoechstens 5 s). */
+const POLL_MS = 1500;
+
 export default function App() {
   const [srv, setSrv] = useState<any>(null);
   const [build, setBuild] = useState<BuildData | null>(null);
@@ -49,6 +52,11 @@ export default function App() {
 
   const model = srv?.model ?? null;
   const revision: string | null = model ? srv?.revision ?? build?.revision ?? null : null;
+  // immer die aktuelle Revision, auch fuer verzoegerte Aufrufe (Timer, spaete Antworten)
+  const revisionRef = useRef<string | null>(null);
+  revisionRef.current = revision;
+  const changesRef = useRef<{ revision?: string; proposals?: string; annotations?: string } | null>(null);
+  const activity = useRef(0); // laufende eigene Uebernahme/Neuladen: Abfrage setzt aus (kein doppelter Neuaufbau)
 
   // ------------------------------------------------------------ Laden
   const loadReport = useCallback(async () => {
@@ -59,9 +67,12 @@ export default function App() {
   }, []);
 
   const refresh = useCallback(async () => {
+    activity.current++;
     try {
       const env = await fetch("/api/state", { credentials: "same-origin" }).then((r) => r.json());
       if (!env.ok) { setErrors(env.errors); return; }
+      changesRef.current = env.data.changes ?? null;
+      revisionRef.current = env.data.model ? env.revision ?? null : null;
       setSrv({ ...env.data, revision: env.revision });
       if (!env.data.model) { setBuild(null); return; }
       const my = ++seq.current.build;
@@ -74,36 +85,80 @@ export default function App() {
       api.get("/api/pins/status").then((r) => setPinStatus(r.pins ?? {})).catch(() => undefined);
     } catch (e) {
       if (e instanceof ApiFailure) setErrors(e.errors);
-    }
+    } finally { activity.current--; }
   }, [loadReport]);
 
   useEffect(() => { refresh(); }, [refresh]);
 
+  // Jede Uebernahme und jeder Abbruch macht laufende Vorschauen ungueltig: eine spaete Antwort (auch ein Fehler)
+  // darf danach nicht mehr erscheinen.
+  const dropPreview = useCallback(() => {
+    ++seq.current.preview;
+    setPreviewBuild(null);
+    setPreviewErr([]);
+  }, []);
+
   const commit = useCallback(async (cmds: any[], summary: string): Promise<boolean> => {
-    if (!revision) return false;
+    const base = revisionRef.current;
+    if (!base) return false;
+    dropPreview();
     setBusy(true);
     setErrors([]);
+    activity.current++;
     try {
-      await api.post("/api/commands", { base_revision: revision, commands: cmds, summary });
-      setPreviewBuild(null);
+      await api.post("/api/commands", { base_revision: base, commands: cmds, summary });
+      dropPreview();
       await refresh();
       return true;
     } catch (e) {
       if (e instanceof ApiFailure) setErrors(e.errors);
       return false;
-    } finally { setBusy(false); }
-  }, [revision, refresh]);
+    } finally { activity.current--; setBusy(false); }
+  }, [refresh, dropPreview]);
 
   const preview = useCallback(async (cmds: any[] | null) => {
     const my = ++seq.current.preview;
-    if (!cmds || !revision) { setPreviewBuild(null); setPreviewErr([]); return; }
+    const base = revisionRef.current;
+    if (!cmds || !base) { setPreviewBuild(null); setPreviewErr([]); return; }
+    // nur das Ergebnis des neuesten Auftrags auf der noch aktuellen Revision zaehlt
+    const current = () => my === seq.current.preview && base === revisionRef.current;
     try {
-      const b = await api.post<BuildData>("/api/preview", { base_revision: revision, commands: cmds, quality: "preview" });
-      if (my === seq.current.preview) { setPreviewBuild(b); setPreviewErr([]); }
+      const b = await api.post<BuildData>("/api/preview", { base_revision: base, commands: cmds, quality: "preview" });
+      if (current()) { setPreviewBuild(b); setPreviewErr([]); }
     } catch (e) {
-      if (e instanceof ApiFailure && my === seq.current.preview && !e.errors.some((x) => x.code === "SUPERSEDED")) { setPreviewBuild(null); setPreviewErr(e.errors); }
+      if (!(e instanceof ApiFailure) || !current()) return;
+      if (e.errors.some((x) => x.code === "SUPERSEDED" || x.code === "REVISION_CONFLICT")) return; // ueberholt, kein aktueller Fehler
+      setPreviewBuild(null); setPreviewErr(e.errors);
     }
-  }, [revision]);
+  }, []);
+
+  // ------------------------------------------------------------ Externe Aenderungen (cad-cli) ohne F5
+  // Schlanke Abfrage im aktiven Fenster: nur Dateistempel. Neue Vorschlaege/Pins -> nur diese Listen laden
+  // (keine Geometrie). Andere Revision (z. B. zweiter Tab) -> normaler Neuaufbau. Nichts wird angenommen.
+  const pollChanges = useCallback(async () => {
+    if (document.visibilityState !== "visible" || !changesRef.current || activity.current > 0) return;
+    let c: any;
+    try { c = await api.get("/api/changes"); } catch { return; }
+    const known = changesRef.current;
+    if (!known || !c || c.project === null || activity.current > 0) return;
+    if (c.revision !== known.revision) { changesRef.current = c; await refresh(); return; }
+    if (c.proposals === known.proposals && c.annotations === known.annotations) return;
+    try {
+      const env = await fetch("/api/state", { credentials: "same-origin" }).then((r) => r.json());
+      if (!env.ok || env.revision !== revisionRef.current) { await refresh(); return; }
+      changesRef.current = env.data.changes ?? c;
+      setSrv((s: any) => (s ? { ...s, proposals: env.data.proposals, annotations: env.data.annotations, history: env.data.history } : s));
+    } catch { /* naechste Abfrage versucht es erneut */ }
+  }, [refresh]);
+
+  useEffect(() => {
+    if (!model) return;
+    const id = window.setInterval(pollChanges, POLL_MS);
+    const now = () => { if (document.visibilityState === "visible") pollChanges(); };
+    document.addEventListener("visibilitychange", now);
+    window.addEventListener("focus", now);
+    return () => { window.clearInterval(id); document.removeEventListener("visibilitychange", now); window.removeEventListener("focus", now); };
+  }, [model != null, pollChanges]);
 
   // Vorschlag pruefen
   useEffect(() => {

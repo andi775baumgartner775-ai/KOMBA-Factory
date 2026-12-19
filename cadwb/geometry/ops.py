@@ -78,15 +78,17 @@ def op_metrics(model_data: dict[str, Any]) -> dict[str, Any]:
 
 
 def op_export(model_data: dict[str, Any], out_dir: str, parts: list[str] | None, formats: list[str],
-              step_per_part: bool = False) -> dict[str, Any]:
+              step_per_part: bool = False, root: str | None = None) -> dict[str, Any]:
+    """`root`: Projektordner; jede Ausgabedatei wird vor der Freigabe erneut dagegen geprueft."""
     model, mb = _get(model_data)
     rep = full_report(model, mb)
-    return {"manifest": export_model(model, mb, Path(out_dir), parts, tuple(formats), step_per_part, rep["checks"]),
+    return {"manifest": export_model(model, mb, Path(out_dir), parts, tuple(formats), step_per_part, rep["checks"],
+                                     root=Path(root) if root else None),
             "report": rep}
 
 
-def op_testfit(out_dir: str, revision: str) -> dict[str, Any]:
-    return export_testfit(Path(out_dir), revision)
+def op_testfit(out_dir: str, revision: str, root: str | None = None) -> dict[str, Any]:
+    return export_testfit(Path(out_dir), revision, root=Path(root) if root else None)
 
 
 def op_selector(model_data: dict[str, Any], part: str, edge: int) -> dict[str, Any]:
@@ -195,4 +197,11 @@ def dispatch(kind: str, kwargs: dict[str, Any]) -> dict[str, Any]:
     fn = OPS.get(kind)
     if fn is None:
         raise CadError("INTERNAL", f"Unbekannter Geometrieauftrag {kind}")
-    return fn(**kwargs)
+    try:
+        return fn(**kwargs)
+    except OSError as e:  # Dateizugriff: pfadbedingt -> INVALID_PATH, sonst WRITE_FAILED (nicht INTERNAL)
+        import os
+
+        from ..core.outputs import os_error_to_cad
+        fn_ = e.filename if isinstance(e.filename, (str, bytes)) else (kwargs.get("out_dir") or "")
+        raise os_error_to_cad(e, Path(os.fsdecode(fn_)), "Dateizugriff") from None

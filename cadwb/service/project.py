@@ -15,8 +15,18 @@ from ..core.commands import apply_commands, parse_batch, parse_commands, revisio
 from ..core.errors import CadError
 from ..core.jsonio import atomic_write_json, atomic_write_text, content_hash, load_file
 from ..core.model import Model, dump_model, parse_model
+from ..core.outputs import TESTFIT_FILES, export_file_names, os_error_to_cad
 from ..core.templates import TEMPLATES
-from .paths import FileLock, canonical, check_filename, check_output_path_length, check_within
+from .paths import FileLock, canonical, check_filename, check_within, prepare_output_dir
+
+
+def _remove_if_empty(d: Path) -> None:
+    """Nach einem gescheiterten Export den eben angelegten Ordner entfernen, aber nur wenn er leer ist."""
+    try:
+        d.rmdir()
+    except OSError:
+        pass
+
 
 HISTORY_MAX = 30
 AGENTS_TEXT = """# Projektregeln fuer Agenten (Claude Code, Codex)
@@ -368,6 +378,24 @@ class Project:
             atomic_write_json(self._proposal_path(pid), prop)
             return prop
 
+    def change_token(self) -> dict[str, Any]:
+        """Schlanker Aenderungsstempel fuer die Oberflaeche: nur Dateiattribute, kein Lesen, kein Rebuild.
+
+        Aendert sich `proposals` oder `annotations`, laedt die Oberflaeche nur diese Listen nach; aendert sich
+        `revision`, den ganzen Stand.
+        """
+        def sig(files: list[Path]) -> str:
+            parts = []
+            for f in files:
+                try:
+                    st = f.stat()
+                    parts.append(f"{f.name}:{st.st_mtime_ns}:{st.st_size}")
+                except OSError:
+                    continue
+            return content_hash(parts)[:16]
+        props = sorted(self.proposals_dir.glob("p-*.json")) if self.proposals_dir.is_dir() else []
+        return {"revision": self.revision, "proposals": sig(props), "annotations": sig([self.annotations_path])}
+
     def list_proposals(self) -> list[dict[str, Any]]:
         out = []
         if not self.proposals_dir.is_dir():
@@ -481,20 +509,32 @@ class Project:
             if warn and not confirm_warnings:
                 raise CadError("CHECK_FAILED", "Vor dem Export offene Pruefhinweise: " + "; ".join(c["message"] for c in warn),
                                ids=[c["id"] for c in warn], hint="Bewusst trotz Hinweisen exportieren (confirm)")
-            out = self.root / "exports" / self.revision  # type: ignore[operator]
-            ids = [p.id for p in m.parts if parts is None or p.id in parts]
-            # Dateiname = sicherer Name aus der ID (max. 60 Zeichen) + Endung
-            check_output_path_length(out, ["assembly.step", "manifest.json"] + ["x" * min(len(i), 60) + ".step" for i in ids])
-            res = self.engine.call("export", timeout=120, model_data=dump_model(m), out_dir=str(out), parts=parts,
-                                   formats=formats, step_per_part=step_per_part)
+            if parts:
+                unknown = set(parts) - {p.id for p in m.parts}
+                if unknown:
+                    raise CadError("NOT_FOUND", f"Unbekannte Teile: {', '.join(sorted(unknown))}", ids=sorted(unknown))
+            print_ids = [p.id for p in m.parts if p.role == "print" and (parts is None or p.id in parts)]
+            # tatsaechliche Dateinamen (gleiche Regel wie im Worker) fuer Ziel- und Laengenpruefung
+            names = export_file_names(print_ids, formats, step_per_part)
+            out = prepare_output_dir(self.root, self.root / "exports" / self.revision, names)  # type: ignore[operator]
+            try:
+                res = self.engine.call("export", timeout=120, model_data=dump_model(m), out_dir=str(out), parts=parts,
+                                       formats=formats, step_per_part=step_per_part, root=str(self.root))
+            except BaseException:
+                _remove_if_empty(out)
+                raise
             res["warnings"] = [c["message"] for c in warn] + [
                 f"Ungeprueft: {c.get('message') or c.get('label')}" for c in relevant if c["status"] == "unknown"]
             return res
 
     def testfit(self) -> dict[str, Any]:
-        out = self.root / "exports" / "testfit"
-        check_output_path_length(out, ["testfit_ring_030.stl", "manifest.json"])
-        return self.engine.call("testfit", out_dir=str(out), revision=self.revision or "")
+        with self._mutex:
+            out = prepare_output_dir(self.root, self.root / "exports" / "testfit", ["manifest.json", *TESTFIT_FILES])
+            try:
+                return self.engine.call("testfit", out_dir=str(out), revision=self.revision or "", root=str(self.root))
+            except BaseException:
+                _remove_if_empty(out)
+                raise
 
     def save_variant(self, name: str) -> dict[str, Any]:
         with self._mutex:
@@ -523,7 +563,10 @@ def create_project(root: Path, template: str = "empty") -> Path:
             raise CadError("TARGET_EXISTS", "Ziel ist eine Datei")
         if (root / "model.json").exists():
             raise CadError("TARGET_EXISTS", "In diesem Ordner liegt bereits ein Projekt (model.json)")
-    root.mkdir(parents=True, exist_ok=True)
+    try:
+        root.mkdir(parents=True, exist_ok=True)
+    except OSError as e:
+        raise os_error_to_cad(e, root, "Projektordner anlegen", is_dir=True) from None
     data = TEMPLATES[template]()
     m = parse_model(data)
     from ..core.validate import validate_semantics

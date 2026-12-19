@@ -1,46 +1,55 @@
 """Fertigungsexport: binaere STL je Druckteil in Drucklage, STEP-Baugruppe in Montagelage, Manifest.
 
-Nach dem Schreiben wird jede Datei erneut eingelesen und geprueft. Masse werden nie automatisch veraendert.
+Jede Datei wird unter einem temporaeren Namen im Zielordner geschrieben, dort erneut eingelesen und geprueft
+und erst dann unter ihrem endgueltigen Namen freigegeben (core.outputs). Nichts wird ueberschrieben.
+Masse werden nie automatisch veraendert.
+
+STL wird nicht mehr ueber OCCTs StlAPI_Writer geschrieben: der nimmt den Pfad als 8-Bit-Zeichenkette und
+scheitert unter Windows still an Pfaden mit Umlauten. Vernetzt wird weiterhin von OCCT (BRepMesh, gleiche
+Toleranzen wie build123d.export_stl), geschrieben von Python (Unicode-sicher).
 """
 from __future__ import annotations
 
-import re
 import struct
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 import numpy as np
-from build123d import Align, Box, Compound, Pos, export_step, export_stl, import_step
+from build123d import Align, Box, Compound, Pos, export_step, import_step
 
 from ..core.errors import CadError
-from ..core.jsonio import atomic_write_json
+from ..core.jsonio import pretty_dumps
 from ..core.model import Model
+from ..core.outputs import part_file_stems, safe_name, staged_file, unique_dir, write_new_bytes
 from .build import ModelBuild, _bbox, apply_matrix, kernel_versions
 
 STL_TOL = 0.05     # mm lineare Abweichung
 STL_ANG = 0.15     # rad Winkelabweichung
-SAFE_RE = re.compile(r"[^a-z0-9_-]")
+STL_HEADER = b"CAD Workbench binary STL, mm".ljust(80, b" ")
+STL_DTYPE = np.dtype([("n", "<f4", 3), ("v", "<f4", (3, 3)), ("a", "<u2")])
+
+__all__ = ["safe_name", "unique_dir", "read_binary_stl", "verify_stl", "verify_step", "stl_bytes", "export_model",
+           "export_testfit", "testfit_parts"]
 
 
-def safe_name(s: str) -> str:
-    n = SAFE_RE.sub("_", s.lower())[:60]
-    return n or "teil"
-
-
-def read_binary_stl(path: Path) -> np.ndarray:
+def read_binary_stl(path: Path) -> tuple[np.ndarray, np.ndarray]:
     data = Path(path).read_bytes()
     if len(data) < 84:
-        raise CadError("GEOMETRY_INVALID", f"{path.name}: STL zu kurz")
+        raise CadError("GEOMETRY_INVALID", f"{Path(path).name}: STL zu kurz")
     n = struct.unpack("<I", data[80:84])[0]
     if len(data) != 84 + 50 * n:
-        raise CadError("GEOMETRY_INVALID", f"{path.name}: STL-Laenge passt nicht zur Dreieckszahl")
-    rec = np.frombuffer(data, dtype=np.dtype([("n", "<f4", 3), ("v", "<f4", (3, 3)), ("a", "<u2")]), count=n, offset=84)
+        raise CadError("GEOMETRY_INVALID", f"{Path(path).name}: STL-Laenge passt nicht zur Dreieckszahl")
+    if n == 0:
+        raise CadError("GEOMETRY_INVALID", f"{Path(path).name}: STL enthaelt keine Dreiecke")
+    rec = np.frombuffer(data, dtype=STL_DTYPE, count=n, offset=84)
     return np.array(rec["n"]), np.array(rec["v"])
 
 
 def verify_stl(path: Path) -> dict[str, Any]:
     normals, tris = read_binary_stl(path)
     pts = tris.reshape(-1, 3)
+    if not np.all(np.isfinite(pts)):
+        raise CadError("GEOMETRY_INVALID", f"{Path(path).name}: STL enthaelt ungueltige Koordinaten")
     lo, hi = pts.min(axis=0), pts.max(axis=0)
     # Punkte verschweissen, dann jede Kante muss genau zweimal (gegenlaeufig) vorkommen -> geschlossen
     q = np.round(pts / 1e-4).astype(np.int64)
@@ -73,19 +82,84 @@ def verify_step(path: Path) -> dict[str, Any]:
             "solid_sizes": [[round(float(x), 4) for x in (_bbox(s)[1] - _bbox(s)[0])] for s in solids]}
 
 
-def unique_dir(base: Path) -> Path:
-    """Vorhandene Ausgaben werden nie ersetzt: naechsten freien Ordnernamen waehlen."""
-    if not base.exists():
-        return base
-    i = 2
-    while (base.parent / f"{base.name}-{i}").exists():
-        i += 1
-    return base.parent / f"{base.name}-{i}"
+# ---------------------------------------------------------------- Schreiben
+
+def stl_bytes(shape: Any, tolerance: float = STL_TOL, angular_tolerance: float = STL_ANG) -> bytes:
+    """Binaere STL aus der OCCT-Vernetzung (BRepMesh, relativ, wie build123d.export_stl).
+
+    Dreiecke reversierter Flaechen sind bereits umgedreht (Shape.tessellate), die Facettennormale folgt der
+    Wicklung (Gegenuhrzeigersinn von aussen gesehen), wie im STL-Format gefordert.
+    """
+    verts, tris = shape.tessellate(tolerance, angular_tolerance)
+    t = np.asarray(tris, dtype=np.int64).reshape(-1, 3)
+    if len(t) == 0:
+        raise CadError("GEOMETRY_INVALID", "Vernetzung ergab keine Dreiecke, STL wird nicht geschrieben")
+    v = np.array([[p.X, p.Y, p.Z] for p in verts], dtype=np.float64)
+    corners = v[t]  # (n, 3, 3)
+    n = np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0])
+    ln = np.linalg.norm(n, axis=1, keepdims=True)
+    n = np.divide(n, ln, out=np.zeros_like(n), where=ln > 0)
+    rec = np.zeros(len(t), dtype=STL_DTYPE)
+    rec["n"] = n
+    rec["v"] = corners
+    return STL_HEADER + struct.pack("<I", len(t)) + rec.tobytes()
+
+
+class _Run:
+    """Merkt sich die in diesem Lauf freigegebenen Dateien, um sie bei einem spaeteren Fehler zu entfernen."""
+
+    def __init__(self, out_dir: Path, root: Path | None):
+        self.out_dir = out_dir
+        self.root = root
+        self.files: list[Path] = []
+
+    def stl(self, shape: Any, name: str, what: str) -> dict[str, Any]:
+        fp = self.out_dir / name
+        result: dict[str, Any] = {}
+        write_new_bytes(fp, stl_bytes(shape), self.root, what, verify=lambda tmp: result.update(verify_stl(tmp)))
+        self.files.append(fp)
+        return result
+
+    def step(self, shape: Any, name: str, what: str, verify: Callable[[Path], dict[str, Any]] | None = None) -> dict[str, Any]:
+        fp = self.out_dir / name
+        result: dict[str, Any] = {}
+        with staged_file(fp, self.root, what) as tmp:
+            if not export_step(shape, str(tmp)):
+                raise CadError("WRITE_FAILED", f"{what}: CAD-Kern konnte '{name}' nicht schreiben", path=name)
+            if verify is not None:
+                result.update(verify(tmp))
+        self.files.append(fp)
+        return result
+
+    def json(self, obj: Any, name: str) -> None:
+        fp = self.out_dir / name
+        write_new_bytes(fp, pretty_dumps(obj).encode("utf-8"), self.root, "Manifest")
+        self.files.append(fp)
+
+    def rollback(self) -> None:
+        for fp in reversed(self.files):
+            try:
+                fp.unlink()
+            except OSError:
+                pass
+
+
+def _open_out_dir(out_dir: Path) -> Path:
+    """Vom Dienst vorbereiteten (leeren) Ordner verwenden; ohne Dienst (direkter Aufruf) neuen anlegen."""
+    out_dir = Path(out_dir)
+    if out_dir.exists():
+        if any(out_dir.iterdir()):
+            raise CadError("TARGET_EXISTS", f"Ausgabeordner '{out_dir.name}' ist nicht leer und wird nicht beschrieben",
+                           path=out_dir.name)
+        return out_dir
+    out_dir = unique_dir(out_dir)
+    out_dir.mkdir(parents=True)
+    return out_dir
 
 
 def export_model(model: Model, mb: ModelBuild, out_dir: Path, parts: list[str] | None = None,
                  formats: tuple[str, ...] = ("stl", "step"), step_per_part: bool = False,
-                 checks: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+                 checks: list[dict[str, Any]] | None = None, root: Path | None = None) -> dict[str, Any]:
     if mb.errors:
         raise CadError("GEOMETRY_INVALID", "Ungueltige Geometrie wird nicht exportiert", hint="Pruefbericht ansehen")
     selected = [p for p in model.parts if parts is None or p.id in parts]
@@ -93,69 +167,65 @@ def export_model(model: Model, mb: ModelBuild, out_dir: Path, parts: list[str] |
         unknown = set(parts) - {p.id for p in model.parts}
         if unknown:
             raise CadError("NOT_FOUND", f"Unbekannte Teile: {', '.join(sorted(unknown))}", ids=sorted(unknown))
-    out_dir = unique_dir(out_dir)
-    out_dir.mkdir(parents=True)
+    out_dir = _open_out_dir(out_dir)
+    run = _Run(out_dir, root)
     exported, excluded, files = [], [], []
-    used_names: set[str] = set()
+    stems = part_file_stems([p.id for p in model.parts if p.role == "print" and p in selected])
     step_solids = []
-    for p in model.parts:
-        if p.role != "print":
-            excluded.append({"id": p.id, "reason": "Referenzkoerper (role=reference) wird nicht gefertigt"})
-            continue
-        if p not in selected:
-            continue
-        pb = mb.parts[p.id]
-        name = safe_name(p.id)
-        while name in used_names:
-            name += "_"
-        used_names.add(name)
-        asm = mb.matrices[p.id]["assembly"]
-        prn = mb.matrices[p.id]["print"]
-        entry: dict[str, Any] = {"id": p.id, "label": p.label, "assembly_matrix": asm.round(9).tolist(),
-                                 "print_matrix": prn.round(9).tolist()}
-        if "stl" in formats:
-            fp = out_dir / f"{name}.stl"
-            ps = apply_matrix(pb.solid, prn)
-            export_stl(ps, str(fp), tolerance=STL_TOL, angular_tolerance=STL_ANG)
-            v = verify_stl(fp)
-            lo, hi = _bbox(ps)
-            cad_size = hi - lo
-            dev = float(np.max(np.abs(np.array(v["bbox"]["size"]) - cad_size)))
-            v["cad_size"] = [round(float(x), 6) for x in cad_size]
-            v["max_size_deviation"] = round(dev, 5)
-            v["ok"] = v["closed"] and v["oriented"] and v["normals_agree"] > 0.99 and dev <= STL_TOL + 1e-3
-            entry["stl"] = {"file": fp.name, **v}
-            files.append(fp.name)
-        if "step" in formats:
-            ws = apply_matrix(pb.solid, asm)
-            ws.label = p.label
-            step_solids.append(ws)
-            if step_per_part:
-                fp = out_dir / f"{name}.step"
-                export_step(apply_matrix(pb.solid, prn), str(fp))
-                entry["step_file"] = fp.name
-                files.append(fp.name)
-        exported.append(entry)
-    for p in model.parts:
-        if parts is not None and p.id not in parts and p.role == "print":
-            excluded.append({"id": p.id, "reason": "Nicht ausgewaehlt"})
-    asm_info = None
-    if "step" in formats and step_solids:
-        fp = out_dir / "assembly.step"
-        comp = Compound(children=step_solids)
-        comp.label = "assembly"
-        export_step(comp, str(fp))
-        asm_info = {"file": fp.name, **verify_step(fp)}
-        asm_info["ok"] = asm_info["solids"] == len(step_solids)
-        files.append(fp.name)
-    manifest = {
-        "revision": mb.revision, "units": "mm", "kernel": kernel_versions(),
-        "tessellation": {"linear_mm": STL_TOL, "angular_rad": STL_ANG},
-        "exported": exported, "excluded": excluded, "assembly_step": asm_info, "files": files,
-        "checks": [{k: c[k] for k in ("id", "status", "message") if k in c} for c in (checks or [])],
-        "note": "Geometrie-Export. Profil, Plattenanordnung, Support und Druckfreigabe erfolgen im Slicer.",
-    }
-    atomic_write_json(out_dir / "manifest.json", manifest)
+    try:
+        for p in model.parts:
+            if p.role != "print":
+                excluded.append({"id": p.id, "reason": "Referenzkoerper (role=reference) wird nicht gefertigt"})
+                continue
+            if p not in selected:
+                continue
+            pb = mb.parts[p.id]
+            name = stems[p.id]
+            asm = mb.matrices[p.id]["assembly"]
+            prn = mb.matrices[p.id]["print"]
+            entry: dict[str, Any] = {"id": p.id, "label": p.label, "assembly_matrix": asm.round(9).tolist(),
+                                     "print_matrix": prn.round(9).tolist()}
+            if "stl" in formats:
+                ps = apply_matrix(pb.solid, prn)
+                v = run.stl(ps, f"{name}.stl", f"STL '{p.id}'")
+                lo, hi = _bbox(ps)
+                cad_size = hi - lo
+                dev = float(np.max(np.abs(np.array(v["bbox"]["size"]) - cad_size)))
+                v["cad_size"] = [round(float(x), 6) for x in cad_size]
+                v["max_size_deviation"] = round(dev, 5)
+                v["ok"] = v["closed"] and v["oriented"] and v["normals_agree"] > 0.99 and dev <= STL_TOL + 1e-3
+                entry["stl"] = {"file": f"{name}.stl", **v}
+                files.append(f"{name}.stl")
+            if "step" in formats:
+                ws = apply_matrix(pb.solid, asm)
+                ws.label = p.label
+                step_solids.append(ws)
+                if step_per_part:
+                    run.step(apply_matrix(pb.solid, prn), f"{name}.step", f"STEP '{p.id}'")
+                    entry["step_file"] = f"{name}.step"
+                    files.append(f"{name}.step")
+            exported.append(entry)
+        for p in model.parts:
+            if parts is not None and p.id not in parts and p.role == "print":
+                excluded.append({"id": p.id, "reason": "Nicht ausgewaehlt"})
+        asm_info = None
+        if "step" in formats and step_solids:
+            comp = Compound(children=step_solids)
+            comp.label = "assembly"
+            asm_info = {"file": "assembly.step", **run.step(comp, "assembly.step", "STEP-Baugruppe", verify_step)}
+            asm_info["ok"] = asm_info["solids"] == len(step_solids)
+            files.append("assembly.step")
+        manifest = {
+            "revision": mb.revision, "units": "mm", "kernel": kernel_versions(),
+            "tessellation": {"linear_mm": STL_TOL, "angular_rad": STL_ANG},
+            "exported": exported, "excluded": excluded, "assembly_step": asm_info, "files": files,
+            "checks": [{k: c[k] for k in ("id", "status", "message") if k in c} for c in (checks or [])],
+            "note": "Geometrie-Export. Profil, Plattenanordnung, Support und Druckfreigabe erfolgen im Slicer.",
+        }
+        run.json(manifest, "manifest.json")
+    except BaseException:
+        run.rollback()  # keine halben Exporte: nur die in diesem Lauf freigegebenen Dateien entfernen
+        raise
     manifest["dir"] = out_dir.name
     return manifest
 
@@ -194,27 +264,30 @@ def _inner_opening(solid: Any) -> list[float]:
     raise CadError("GEOMETRY_INVALID", "Innenoeffnung des Pruefrings nicht eindeutig messbar")
 
 
-def export_testfit(out_dir: Path, revision: str) -> dict[str, Any]:
-    out_dir = unique_dir(out_dir)
-    out_dir.mkdir(parents=True)
+def export_testfit(out_dir: Path, revision: str, root: Path | None = None) -> dict[str, Any]:
+    out_dir = _open_out_dir(out_dir)
+    run = _Run(out_dir, root)
     table = []
     x = 0.0
-    for t in testfit_parts():
-        fp = out_dir / f"testfit_{t['id']}.stl"
-        s = t["solid"]
-        lo, hi = _bbox(s)
-        export_stl(s, str(fp), tolerance=STL_TOL, angular_tolerance=STL_ANG)
-        v = verify_stl(fp)
-        row = {"file": fp.name, "id": t["id"], "label": t["label"], "clearance_per_side": t["clearance"],
-               "inner_xy": t["inner"], "outer": [round(float(a), 4) for a in hi - lo], "bed_position_hint_x": x,
-               "print_direction": "+Z, Unterseite auf der Druckflaeche", "stl": v}
-        if t["inner"]:
-            row["inner_measured"] = _inner_opening(s)
-        table.append(row)
-        x += float(hi[0] - lo[0]) + 5
-    manifest = {"model_revision": revision, "kind": "testfit", "units": "mm", "parts": table,
-                "rule": "Innenmass je Achse = Steckmass + 2 x Spiel pro Seite",
-                "note": "Ein gutes Ergebnis liefert einen Startwert. Lange Waende, Ecken und Verzug koennen sich im Original anders verhalten. Keine Druckdauerangabe."}
-    atomic_write_json(out_dir / "manifest.json", manifest)
+    try:
+        for t in testfit_parts():
+            name = f"testfit_{t['id']}.stl"
+            s = t["solid"]
+            lo, hi = _bbox(s)
+            v = run.stl(s, name, f"Spieltest '{t['id']}'")
+            row = {"file": name, "id": t["id"], "label": t["label"], "clearance_per_side": t["clearance"],
+                   "inner_xy": t["inner"], "outer": [round(float(a), 4) for a in hi - lo], "bed_position_hint_x": x,
+                   "print_direction": "+Z, Unterseite auf der Druckflaeche", "stl": v}
+            if t["inner"]:
+                row["inner_measured"] = _inner_opening(s)
+            table.append(row)
+            x += float(hi[0] - lo[0]) + 5
+        manifest = {"model_revision": revision, "kind": "testfit", "units": "mm", "parts": table,
+                    "rule": "Innenmass je Achse = Steckmass + 2 x Spiel pro Seite",
+                    "note": "Ein gutes Ergebnis liefert einen Startwert. Lange Waende, Ecken und Verzug koennen sich im Original anders verhalten. Keine Druckdauerangabe."}
+        run.json(manifest, "manifest.json")
+    except BaseException:
+        run.rollback()
+        raise
     manifest["dir"] = out_dir.name
     return manifest
