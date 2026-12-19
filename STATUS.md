@@ -69,13 +69,28 @@ Abschlussbericht: [`docs/ABNAHMEBERICHT.md`](docs/ABNAHMEBERICHT.md) · Start: [
 - Doku: `docs/START.md`, `docs/BEDIENUNG.md`, `docs/SCHEMA.md`, `docs/TROUBLESHOOTING.md`,
   `docs/ABNAHMEBERICHT.md`, `THIRD_PARTY.md`, Lizenztexte `licenses/npm/`.
 
+## Nachprüfung Windows-Tauglichkeit und Ergänzungen (nach M5)
+
+Gezielte Durchsicht auf Windows-Fehler, Funde wo möglich unter Linux reproduziert und behoben (Details mit
+Nachweisen in `docs/ABNAHMEBERICHT.md`):
+
+- CLI umgeht Proxys für die Loopback-Verbindung (vorher: mit Firmenproxy falsches `LOCK_BUSY`).
+- CLI schreibt immer UTF-8 (vorher: Absturz bei Zeichen außerhalb der Windows-Codepage).
+- Atomares Speichern wiederholt kurz bei Sperren durch Virenscanner/OneDrive.
+- Vorabprüfung der Exportpfadlänge (260 Zeichen).
+- `install.ps1` korrigiert (leerer PATH, `Join-Path`, stderr von `uv`, Schreibrechte), `install.cmd` für
+  Doppelklick, mit PowerShell 7.7.1 durchgespielt.
+- `cad-cli` auch für Git Bash; `.gitattributes` für stabile Zeilenenden; Starter setzen `PYTHONPATH`.
+- Eigene Ergänzungen: zuletzt geöffnete Projekte, Hinweis bei Cloud-/Netz-/Langpfad, Messwerte bei
+  bestandenen Prüfungen.
+
 ## Ausgeführte Befehle (Auswahl)
 
 ```
 uv lock && uv sync
-uv run pytest -q                                   # 50 bestanden
+uv run pytest -q                                   # 55 bestanden
 cd ui && npm ci && npm run gen-types && npm run build
-node ui/e2e/run.cjs                                # 9/9 bestanden
+node ui/e2e/run.cjs                                # 10/10 bestanden
 unshare -rn …                                      # pytest + Browsertests ohne Netzwerk: grün
 git clone … && uv sync --frozen --no-dev           # frischer Klon, danach Offline-Ablauf
 ```
@@ -84,9 +99,9 @@ git clone … && uv sync --frozen --no-dev           # frischer Klon, danach Off
 
 | Messung | Wert |
 |---|---|
-| Warme Maßänderung über die UI, 20× | Median 384 ms, P95 400 ms |
+| Warme Maßänderung über die UI, 20× | Median 384–400 ms, P95 400–419 ms (mehrere Läufe) |
 | Kaltstart bis Startlink | 1,62 s; erster Build 82 ms |
-| Orbit, Software-Rendering | ca. 50 FPS (60 FPS auf GPU nicht messbar) |
+| Orbit, Software-Rendering | 41–50 FPS (60 FPS auf GPU nicht messbar) |
 
 ## Bekannte Grenzen und Fehler
 

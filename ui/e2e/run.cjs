@@ -31,7 +31,7 @@ function init(name, template) {
 
 function start(dir) {
   return new Promise((resolve, reject) => {
-    const p = spawn("uv", ["run", "--project", ROOT, "cad-workbench", dir, "--no-browser", "--print-url"], { env });
+    const p = spawn("uv", ["run", "--project", ROOT, "cad-workbench", ...(dir ? [dir] : []), "--no-browser", "--print-url"], { env });
     servers.push(p);
     let buf = "";
     p.stdout.on("data", (d) => { buf += d; const l = buf.split("\n")[0]; if (l.startsWith("http")) resolve(l.trim()); });
@@ -51,11 +51,12 @@ async function test(id, name, fn) {
 function assert(c, msg) { if (!c) throw new Error(msg); }
 const num = (s) => Number(String(s).replace(/[^0-9,.\-]/g, "").replace(/\./g, "").replace(",", "."));
 
-async function open(browser, url) {
+async function open(browser, url, ready) {
   const context = await browser.newContext({ viewport: { width: 1500, height: 900 } });
   const page = await context.newPage();
   page.on("pageerror", (e) => console.log("pageerror", e.message));
   await page.goto(url);
+  if (ready) { await page.waitForSelector(ready); return page; }
   await page.waitForSelector("[data-testid=revision]");
   await page.waitForFunction(() => document.querySelector("[data-testid=revision]")?.textContent?.startsWith("r"));
   await page.waitForTimeout(400);
@@ -416,6 +417,29 @@ async function clickWorld(page, p, opts = {}) { const s = await screen(page, p);
       const vm = fs.readFileSync(path.join(vdir, "model.json"), "utf8");
       assert(vm === fs.readFileSync(path.join(dirE, "model.json"), "utf8"), "Variante identisch, Quelle unberuehrt");
       return { bed: bed.map((c) => c.status), excluded: man.excluded, files, testfit: tf.slice(0, 160), variant: path.basename(vdir) };
+    });
+
+    // ---------------------------------------------------------------- Startseite: zuletzt geoeffnet + Speicherort-Hinweis
+    await test("START", "Startseite listet zuletzt geoeffnete Projekte, Oeffnen per Klick, Hinweis bei Cloud-Ordner", async () => {
+      fs.mkdirSync(path.join(TMP, "OneDrive - Firma"), { recursive: true });
+      const dirF = init(path.join("OneDrive - Firma", "Halter"), "plate");
+      const p1 = await open(browser, await start(dirF));
+      await p1.waitForSelector("[data-testid=location-warning]");
+      const warn = await p1.textContent("[data-testid=location-warning]");
+      assert(warn.includes("Cloud-Ordner"), warn);
+      const proc = servers[servers.length - 1];
+      const exited = new Promise((r) => proc.on("exit", r));
+      await p1.evaluate(() => fetch("/api/shutdown", { method: "POST", headers: { "X-CAD-UI": "1", "Content-Type": "application/json" }, body: "{}" }));
+      await exited;
+      const p2 = await open(browser, await start(null), "[data-testid=start]");
+      await p2.waitForSelector("[data-testid=recent-0]");
+      const first = await p2.textContent("[data-testid=recent-0]");
+      assert(first.startsWith("Halter"), first);
+      await p2.screenshot({ path: path.join(__dirname, "start.png") });
+      await p2.click("[data-testid=recent-0]");
+      await p2.waitForFunction(() => document.querySelector("[data-testid=revision]")?.textContent?.startsWith("r"), null, { timeout: 30000 });
+      await p2.waitForSelector("[data-testid=location-warning]");
+      return { recent_first: first.slice(0, 60), warning: warn.slice(0, 80) };
     });
   } finally {
     await browser.close();

@@ -55,7 +55,14 @@ export function ProjectDialog(props: { mode: "open" | "new"; template?: string; 
   );
 }
 
-export function StartScreen(props: { onPick: (mode: "open" | "new", template?: string) => void; loadError?: ApiError[] | null; restore?: () => void; reload?: () => void }) {
+export function StartScreen(props: { onPick: (mode: "open" | "new", template?: string) => void; loadError?: ApiError[] | null; restore?: () => void; reload?: () => void; onOpened?: () => void }) {
+  const [recent, setRecent] = useState<{ path: string; name: string; opened: string }[]>([]);
+  const [errors, setErrors] = useState<ApiError[]>([]);
+  useEffect(() => { api.get("/api/project/recent").then((r) => setRecent(r.recent)).catch(() => undefined); }, []);
+  const openRecent = async (path: string) => {
+    setErrors([]);
+    try { await api.post("/api/project/open", { path }); props.onOpened?.(); } catch (e) { if (e instanceof ApiFailure) setErrors(e.errors); }
+  };
   return (
     <div className="start" data-testid="start">
       <h1>CAD Workbench</h1>
@@ -76,6 +83,17 @@ export function StartScreen(props: { onPick: (mode: "open" | "new", template?: s
         <button className="card big" data-testid="start-plate" onClick={() => props.onPick("new", "plate")}><b>Grundplatte</b><span>Kleinstes Beispiel mit Bohrung</span></button>
         <button className="card big" data-testid="start-open" onClick={() => props.onPick("open")}><b>Oeffnen…</b><span>Vorhandenen Projektordner</span></button>
       </div>
+      {recent.length > 0 && (
+        <div className="recent" data-testid="recent">
+          <h3>Zuletzt geoeffnet</h3>
+          {recent.map((r, i) => (
+            <button key={r.path} className="recent-item" data-testid={`recent-${i}`} title={r.path} onClick={() => openRecent(r.path)}>
+              <b>{r.name}</b><span className="muted small">{r.path}</span><span className="muted small">{r.opened}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      <Errors errors={errors} />
     </div>
   );
 }

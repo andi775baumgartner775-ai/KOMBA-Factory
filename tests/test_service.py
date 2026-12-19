@@ -170,6 +170,12 @@ def test_launcher_and_cli_roundtrip(tmp_path):
         assert "Verbunden mit laufender App" in out.stderr
         d = json.loads(out.stdout)
         assert d["ok"] and d["data"]["parts"][0]["id"] == "plate"
+        # Systemproxy (Firmennetz) darf den Loopback-Aufruf samt CLI-Schluessel nie umleiten
+        penv = {k: v for k, v in env.items() if k.lower() != "no_proxy"}
+        penv.update({"HTTP_PROXY": "http://127.0.0.1:9", "http_proxy": "http://127.0.0.1:9"})
+        out = subprocess.run([sys.executable, "-m", "cadwb.cli.main", "--json", "-C", str(root), "context"],
+                             capture_output=True, text=True, env=penv, timeout=120)
+        assert out.returncode == 0 and "Verbunden mit laufender App" in out.stderr, out.stdout + out.stderr
         # Sperre wird von der App gehalten
         from cadwb.core.errors import CadError
         from cadwb.service.project import Project
@@ -196,3 +202,38 @@ def test_launcher_and_cli_roundtrip(tmp_path):
     finally:
         if proc.poll() is None:
             proc.kill()
+
+
+def test_location_warnings_and_recent(tmp_path, monkeypatch):
+    from cadwb.service import paths
+    cloud = create_project(tmp_path / "OneDrive - Firma" / "Halter", "plate")
+    local = create_project(tmp_path / "lokal", "plate")
+    assert any("Cloud-Ordner" in w for w in paths.location_warnings(cloud))
+    assert paths.location_warnings(local) == []
+    monkeypatch.setenv("OneDrive", str(tmp_path / "lokal"))  # Windows-Umgebungsvariable des Sync-Ordners
+    assert any("Cloud-Ordner" in w for w in paths.location_warnings(local))
+    monkeypatch.delenv("OneDrive")
+    monkeypatch.setenv("CADWB_CHECK_PATH_LENGTH", "1")
+    deep = create_project(tmp_path / ("x" * 100) / ("y" * 100), "plate")
+    assert any("Zeichen lang" in w for w in paths.location_warnings(deep))
+    # zuletzt geoeffnet: neueste zuerst, ohne Doppelte, geloeschte Projekte fallen heraus
+    paths.add_recent(local)
+    paths.add_recent(cloud)
+    paths.add_recent(local)
+    assert [e["name"] for e in paths.list_recent()] == ["lokal", "Halter"]
+    (cloud / "model.json").unlink()
+    assert [e["name"] for e in paths.list_recent()] == ["lokal"]
+    # kaputte Datei verhindert nichts
+    paths.recent_file().write_text("{kaputt", encoding="utf-8")
+    assert paths.list_recent() == []
+    paths.add_recent(local)
+    assert [e["name"] for e in paths.list_recent()] == ["lokal"]
+
+
+def test_cli_does_not_fill_recent_list(tmp_path):
+    from cadwb.service import paths
+    root = create_project(tmp_path / "Nur CLI", "plate")
+    out = subprocess.run([sys.executable, "-m", "cadwb.cli.main", "--json", "-C", str(root), "context"],
+                         capture_output=True, text=True, timeout=120)
+    assert out.returncode == 0
+    assert paths.list_recent() == []

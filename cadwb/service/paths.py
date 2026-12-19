@@ -72,6 +72,27 @@ def check_filename(name: str) -> str:
     return name
 
 
+WIN_MAX_PATH = 259  # MAX_PATH ohne abschliessende Null
+
+
+def check_output_path_length(out_dir: Path, file_names: list[str]) -> None:
+    """Unter Windows vor dem Schreiben pruefen, ob alle Ausgabedateien unter MAX_PATH bleiben.
+
+    Python koennte laengere Pfade bei aktivierten LongPaths schreiben, der CAD-Kern (STEP/STL) aber nicht
+    zuverlaessig. Statt eines unverstaendlichen Kernel-Fehlers eine klare Meldung. Reserve fuer '-NN'.
+    CADWB_CHECK_PATH_LENGTH=1 aktiviert die Pruefung auf anderen Systemen (Tests).
+    """
+    if sys.platform != "win32" and os.environ.get("CADWB_CHECK_PATH_LENGTH") != "1":
+        return
+    base = len(str(canonical(out_dir))) + 3  # Platz fuer Suffix '-NN'
+    longest = max((len(n) for n in file_names), default=0)
+    total = base + 1 + longest
+    if total > WIN_MAX_PATH:
+        raise CadError("INVALID_PATH", f"Ausgabepfad waere {total} Zeichen lang (Windows-Grenze {WIN_MAX_PATH})",
+                       path=str(out_dir.name),
+                       hint="Projektordner an einen kuerzeren Ort verschieben, z. B. C:\\CAD\\<Projekt>")
+
+
 class FileLock:
     """Exklusive OS-Dateisperre je kanonischem Projektpfad (im benutzerprivaten Verzeichnis)."""
 
@@ -83,7 +104,7 @@ class FileLock:
         self._fd: int | None = None
 
     def acquire(self) -> None:
-        fd = os.open(str(self.path), os.O_RDWR | os.O_CREAT, 0o600)
+        fd = os.open(str(self.path), os.O_RDWR | os.O_CREAT | getattr(os, "O_BINARY", 0), 0o600)
         try:
             if sys.platform == "win32":
                 import msvcrt
@@ -134,6 +155,72 @@ class FileLock:
         self.release()
 
 
+# ---------------------------------------------------------------- Speicherort und zuletzt geoeffnete Projekte
+
+CLOUD_MARKERS = ("onedrive", "dropbox", "google drive", "googledrive", "icloud drive", "iclouddrive", "nextcloud", "owncloud")
+
+
+def location_warnings(root: Path) -> list[str]:
+    """Hinweise zum Speicherort, keine Sperre. Cloud-Sync und Netzlaufwerke halten Dateien kurz offen
+    oder liefern verzoegerte Aenderungen; sehr lange Pfade scheitern unter Windows beim Export."""
+    out: list[str] = []
+    r = canonical(root)
+    low = os.path.normcase(str(r))
+    sync_roots = [os.environ.get(k) for k in ("OneDrive", "OneDriveConsumer", "OneDriveCommercial")]
+    in_sync = any(s and is_within(Path(s), r) for s in sync_roots)
+    in_sync = in_sync or any(part.lower().startswith(CLOUD_MARKERS) for part in r.parts)
+    if in_sync:
+        out.append("Projekt liegt in einem synchronisierten Cloud-Ordner. Der Sync kann Dateien kurz sperren oder "
+                   "aeltere Staende zurueckspielen. Fuer die Arbeit besser einen lokalen Ordner verwenden.")
+    if sys.platform == "win32":
+        if low.startswith("\\\\"):
+            out.append("Projekt liegt auf einem Netzwerkpfad. Dateisperre und atomares Speichern sind dort nicht garantiert.")
+        else:
+            try:
+                import ctypes
+                if ctypes.windll.kernel32.GetDriveTypeW(str(r)[:3]) == 4:  # DRIVE_REMOTE
+                    out.append("Projekt liegt auf einem Netzlaufwerk. Dateisperre und atomares Speichern sind dort nicht garantiert.")
+            except (AttributeError, OSError):
+                pass
+    if (sys.platform == "win32" or os.environ.get("CADWB_CHECK_PATH_LENGTH") == "1") and len(str(r)) > 180:
+        out.append(f"Projektpfad ist {len(str(r))} Zeichen lang. Exporte koennen die Windows-Grenze von 260 Zeichen "
+                   "ueberschreiten; ein kuerzerer Ort ist sicherer.")
+    return out
+
+
+RECENT_MAX = 8
+
+
+def recent_file() -> Path:
+    return state_dir() / "recent.json"
+
+
+def _read_recent() -> list[dict[str, Any]]:
+    try:
+        data = json.loads(recent_file().read_text(encoding="utf-8"))
+        return [e for e in data if isinstance(e, dict) and isinstance(e.get("path"), str)][:50]
+    except (OSError, ValueError, TypeError):
+        return []
+
+
+def add_recent(root: Path) -> None:
+    """Benutzerprivat (nicht im Projekt) merken, welche Projekte zuletzt geoeffnet wurden."""
+    import time
+    r = str(canonical(root))
+    key = os.path.normcase(r)
+    entries = [e for e in _read_recent() if os.path.normcase(e["path"]) != key]
+    entries.insert(0, {"path": r, "name": Path(r).name, "opened": time.strftime("%Y-%m-%d %H:%M")})
+    try:
+        _write_private(recent_file(), json.dumps(entries[:RECENT_MAX], ensure_ascii=False, indent=1))
+    except OSError:
+        pass  # Komfortfunktion, darf das Oeffnen nie verhindern
+
+
+def list_recent() -> list[dict[str, Any]]:
+    """Nur Eintraege, deren Ordner noch ein Projekt enthaelt."""
+    return [e for e in _read_recent()[:RECENT_MAX] if (Path(e["path"]) / "model.json").is_file()]
+
+
 # ---------------------------------------------------------------- Laufzeitdatei
 
 def runtime_file() -> Path:
@@ -142,10 +229,11 @@ def runtime_file() -> Path:
 
 def _write_private(path: Path, text: str) -> None:
     tmp = path.with_suffix(".tmp")
-    fd = os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    fd = os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_BINARY", 0), 0o600)
     with os.fdopen(fd, "w", encoding="utf-8") as f:
         f.write(text)
-    os.replace(tmp, path)
+    from ..core.jsonio import replace_with_retry
+    replace_with_retry(tmp, path)
 
 
 def read_instances() -> dict[str, Any]:

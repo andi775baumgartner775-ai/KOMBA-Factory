@@ -5,22 +5,29 @@
 1. **uv** installieren, falls noch nicht vorhanden: `winget install --id=astral-sh.uv -e`
    (oder nach https://docs.astral.sh/uv/getting-started/installation/). Neues Terminal öffnen.
 2. App-Ordner an einen festen Ort legen, z. B. `%LOCALAPPDATA%\CAD Workbench` (Leerzeichen und Umlaute sind erlaubt).
-3. Im App-Ordner ausführen:
-   ```
-   powershell -ExecutionPolicy Bypass -File windows\install.ps1
-   ```
-   Das Skript
+3. `windows\install.cmd` doppelklicken (oder im Terminal:
+   `powershell -ExecutionPolicy Bypass -File windows\install.ps1`). Der Ordner muss beschreibbar sein,
+   also nicht unter `C:\Program Files`; das Skript prüft das zuerst. Das Skript
    - installiert Python 3.12 über uv und genau die Paketversionen aus `uv.lock` (`uv sync --frozen --no-dev`),
    - prüft, dass der CAD-Kern lädt, und rechnet offline eine Testplatte,
-   - trägt `windows\bin` (enthält `cad-cli.cmd`) in den **Benutzer**-PATH ein (`-NoPath` verhindert das),
+   - trägt `windows\bin` in den **Benutzer**-PATH ein (`-NoPath` verhindert das). Dort liegen `cad-cli.cmd`
+     für cmd/PowerShell (Codex) und `cad-cli` für Git Bash (die Shell von Claude Code unter Windows),
    - legt die Verknüpfung **CAD Workbench** auf dem Desktop und im Startmenü an (`-NoShortcut` verhindert das).
 
 Node.js ist für die Nutzung nicht nötig: das Frontend liegt fertig gebaut in `cadwb\service\static`.
+Wird der App-Ordner später verschoben, funktionieren Starter und `cad-cli` weiter (sie laden den Code
+immer aus ihrem eigenen Ordner); nur Verknüpfungen und PATH-Eintrag zeigen dann noch auf den alten Ort –
+`install.cmd` einfach erneut ausführen.
 
 ## Normaler Start (offline)
 
 - Verknüpfung **CAD Workbench** doppelklicken, oder
-- `windows\start.cmd` bzw. `windows\start.cmd "D:\Projekte\Gehäuse"` für einen bestimmten Projektordner.
+- `windows\start.cmd` bzw. `windows\start.cmd "D:\Projekte\Gehäuse"` für einen bestimmten Projektordner, oder
+- einen Projektordner per Drag & Drop auf die Verknüpfung ziehen.
+
+Die Startseite zeigt die zuletzt in der App geöffneten Projekte (gespeichert nur im benutzerprivaten
+Laufzeitordner, nicht im Projekt). Liegt ein Projekt in OneDrive/Dropbox, auf einem Netzlaufwerk oder in
+einem sehr langen Pfad, erscheint ein Hinweis über dem Modell.
 
 Ein minimiertes Konsolenfenster startet Dienst und CAD-Worker und öffnet die App im Standardbrowser
 (`http://127.0.0.1:<zufälliger Port>`). Ohne Projektordner erscheint die Startseite mit

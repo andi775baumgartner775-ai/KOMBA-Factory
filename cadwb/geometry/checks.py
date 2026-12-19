@@ -43,9 +43,20 @@ def body_checks(model: Model, mb: ModelBuild) -> list[dict[str, Any]]:
         lo, hi = _bbox(s)
         finite = bool(np.all(np.isfinite(lo)) and np.all(np.isfinite(hi)))
         ok = s.is_valid and n == 1 and vol > 0 and finite
+        size = hi - lo if finite else None
+        if ok:
+            msg = (f"1 gueltiges Solid, {size[0]:.2f} x {size[1]:.2f} x {size[2]:.2f} mm, "
+                   f"Volumen {vol:.2f} mm3").replace(".", ",")
+        else:
+            why = [t for c, t in ((not s.is_valid, "OCCT meldet ungueltige Topologie"),
+                                  (n != 1, f"{n} Solids statt 1"),
+                                  (vol <= 0, "Volumen nicht positiv"),
+                                  (not finite, "unendliche Ausdehnung")) if c]
+            msg = "Koerper ungueltig: " + "; ".join(why)
         out.append(_entry(f"body.{p.id}", "pass" if ok else "fail",
                           "Koerperpruefung (Gueltigkeit, Anzahl Solids, Volumen)", mb.revision, [p.id],
-                          "" if ok else "Koerper ungueltig", value=round(vol, 4), unit="mm3", limit="1 Solid, Volumen > 0",
+                          msg, value=round(vol, 4), unit="mm3", limit="1 Solid, Volumen > 0",
+                          remedy=None if ok else "Schritt in der Timeline pruefen, der die Teilung oder den Fehler verursacht",
                           blocking=not ok))
     return out
 
@@ -105,7 +116,7 @@ def fdm_checks(model: Model, mb: ModelBuild) -> list[dict[str, Any]]:
         else:
             ok = v >= mw - 1e-9
             out.append(_entry(f"fdm.wall.{pid}", "pass" if ok else "warn", "Explizite Wandstaerke gegen Mindestwert",
-                              mb.revision, [], "" if ok else f"{p.label or pid} {v:g} mm unter Mindestwert {mw:g} mm",
+                              mb.revision, [], f"{p.label or pid} {v:g} mm >= Mindestwert {mw:g} mm" if ok else f"{p.label or pid} {v:g} mm unter Mindestwert {mw:g} mm",
                               value=v, unit="mm", limit=f">= {mw:g}", remedy="" if ok else "Wandstaerke erhoehen"))
     return out
 
@@ -128,7 +139,9 @@ def bed_checks(model: Model, mb: ModelBuild) -> list[dict[str, Any]]:
         fits = bool(np.all(size <= np.array(bed) + 1e-9))
         fits_rot = bool(size[1] <= bed[0] + 1e-9 and size[0] <= bed[1] + 1e-9 and size[2] <= bed[2] + 1e-9)
         status = "pass" if fits else ("warn" if fits_rot else "fail")
-        msg = "" if fits else ("Passt nur um 90 Grad um Z gedreht" if fits_rot else "Groesser als der Druckraum")
+        dims = " x ".join(f"{x:.1f}" for x in size)
+        msg = (f"Drucklage {dims} mm passt in {' x '.join(f'{b:g}' for b in bed)} mm" if fits else
+               (f"Drucklage {dims} mm passt nur um 90 Grad um Z gedreht" if fits_rot else f"Drucklage {dims} mm groesser als der Druckraum"))
         out.append(_entry(f"bed.{p.id}", status, "Bounding-Box der Drucklage gegen Druckraum", mb.revision, [p.id], msg,
                           value=[round(float(x), 3) for x in size], unit="mm", limit=" x ".join(f"{b:g}" for b in bed),
                           note="Keine Aussage zu Sperrzonen oder Werkzeugwegen"))

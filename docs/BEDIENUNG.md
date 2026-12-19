@@ -59,7 +59,8 @@ Jede Übernahme erzeugt eine neue Revision. Rückgängig/Wiederholen arbeitet in
 - **Schnitt:** X/Y/Z, Versatz per Schieber, Blickseite umkehrbar. Auswahl ignoriert weggeschnittene Teile.
 - **Isolieren:** ◉ im Baum zeigt nur dieses Teil; zweiter Klick stellt die vorherige Sichtbarkeit her.
 - **Prüfbericht:** Status `pass`, `warn`, `fail`, `unknown` (= ungeprüft) oder `error` mit Verfahren,
-  Messwert, Grenzwert und Abhilfe. Nach einer Änderung als veraltet markiert, bis der neue Bericht da ist.
+  Messwert, Grenzwert und Abhilfe. Auch bestandene Prüfungen nennen ihren Messwert (z. B. „1 gültiges
+  Solid, 80,00 x 50,00 x 3,00 mm, Volumen 11962,30 mm3“). Nach einer Änderung als veraltet markiert, bis der neue Bericht da ist.
   - Körper: gültig, ein Solid, endlich, Volumen > 0.
   - Kollision in Montagelage: Bounding-Box-Vorauswahl, dann gemeinsames Volumen (OCCT); ab 0,001 mm³
     `fail`, darunter `warn`. Reine Berührung ist keine Kollision. Keine Aussage über Montagebewegung.

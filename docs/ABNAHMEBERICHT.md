@@ -49,11 +49,11 @@ nachgeholt werden (Checkliste unten).
 
 | Messung | Wert |
 |---|---|
-| Warme Maßänderung über die UI, 20 Wiederholungen (Commit, Rebuild, Tessellierung, Neuzeichnen) | Median 384 ms, P95 400 ms, Max 403 ms (Ziel < 500 ms) |
+| Warme Maßänderung über die UI, 20 Wiederholungen (Commit, Rebuild, Tessellierung, Neuzeichnen) | Median 384–400 ms, P95 400–419 ms über mehrere Läufe, Max 427 ms (Ziel < 500 ms) |
 | Einzelne UI-Änderung A02 (Eingabe bis neue Revision sichtbar) | 439 ms |
 | Kaltstart: Prozessstart bis Startlink erreichbar (inkl. Worker-Vorwärmen) | 1,62 s |
 | Erster Modell-Build nach Start | 82 ms |
-| Bildrate beim Orbit, Software-Rendering SwiftShader | ca. 49–50 FPS (Ziel 60 FPS auf echter GPU, hier nicht messbar) |
+| Bildrate beim Orbit, Software-Rendering SwiftShader | 41–50 FPS je nach Last (Ziel 60 FPS auf echter GPU, hier nicht messbar) |
 | Dienstaufrufe während Kamerabewegung | 0 |
 
 Median = 11. von 20 sortierten Werten, P95 = 19. von 20 (Nearest-Rank).
@@ -68,7 +68,7 @@ Median = 11. von 20 sortierten Werten, P95 = 19. von 20 (Nearest-Rank).
 - JSON ≤ 2 MiB, Tiefe ≤ 64, Ausdrücke ≤ 16, Stapel ≤ 200; unbekannte Felder/doppelte Schlüssel abgewiesen.
 - Worker-Zeitlimit 30 s, danach kontrollierter Abbruch und Neustart. Die Prozessgrenze ist **keine Sandbox**.
 - Kein Ausführen von Projektcode, keine Hooks, keine Paketinstallation zur Laufzeit, keine Agentenprozesse,
-  keine Nachrichten an externe Dienste. Nachweis Offline: komplette pytest- (50) und Browser-Suite (9)
+  keine Nachrichten an externe Dienste. Nachweis Offline: komplette pytest- (55) und Browser-Suite (10)
   in einem Netz-Namespace nur mit Loopback grün; Frontend-Bundle enthält keine externen Ladeadressen.
 - Exporte und Varianten überschreiben nie; `model.json` wird atomar ersetzt.
 
@@ -76,15 +76,50 @@ Median = 11. von 20 sortierten Werten, P95 = 19. von 20 (Nearest-Rank).
 
 | Lauf | Ergebnis |
 |---|---|
-| `uv run pytest -q` | 50 bestanden (Kern 18, Geometrie/Projekt 23, Dienst 7, Beispiele 2) |
-| `node ui/e2e/run.cjs` (Playwright, echter Dienst, echter Worker) | 9/9 bestanden: NAV, A02, PERF, A10-UI, A03, A04, A05, A14, M4-UI; Ergebnisse in `ui/e2e/results.json` |
-| Offline (Netz-Namespace, nur Loopback): pytest + Browser-Suite | 50 + 9 bestanden |
+| `uv run pytest -q` | 55 bestanden (Kern 18, Geometrie/Projekt 25, Dienst 9, Beispiele/CLI 3) |
+| `node ui/e2e/run.cjs` (Playwright, echter Dienst, echter Worker) | 10/10 bestanden: NAV, A02, PERF, A10-UI, A03, A04, A05, A14, M4-UI, START; Ergebnisse in `ui/e2e/results.json` |
+| Offline (Netz-Namespace, nur Loopback): pytest + Browser-Suite | 55 + 10 bestanden (nach der Windows-Nachprüfung wiederholt) |
+| `windows/install.ps1` mit PowerShell 7.7.1 (Parser + Komplettlauf mit simuliertem `uv`, App-Pfad mit Leerzeichen und Umlaut, umgeleitete Ausgabe; Fehlerfall `uv sync` → Abbruch mit Exitcode 1) | bestanden; Windows PowerShell 5.1 selbst nicht verfügbar |
 | Frischer Klon: `uv sync --frozen --no-dev`, danach offline `init`, `check`, `export`, `testfit`, App-Start, erster Build, Beenden | alles erfolgreich, Launcher-Exitcode 0 |
 | Zweitstart desselben Projekts | öffnet laufende Instanz, keine zweite Schreibinstanz |
 
+## Nachprüfung der Windows-Tauglichkeit (zweiter Durchgang)
+
+Ohne Windows-Rechner wurde der Code gezielt auf Windows-typische Fehler gelesen und jeder Fund, wo möglich,
+unter Linux nachgestellt. Gefunden und behoben:
+
+| Fund | Wirkung unter Windows | Nachweis / Korrektur |
+|---|---|---|
+| CLI nutzte Proxy-Einstellungen aus Umgebung/Registry auch für `127.0.0.1` | Mit Firmenproxy erreicht `cad-cli` die App nicht, fällt auf Direktzugriff zurück und meldet irreführend `LOCK_BUSY`; der CLI-Schlüssel ginge an den Proxy | Fehler mit `HTTP_PROXY` reproduziert; jetzt eigener Opener ohne Proxy; Regressionstest im Launcher-Test |
+| CLI-Ausgabe in Pipes mit ANSI-Codepage | Agenten erhalten kaputte Umlaute; bei Zeichen wie „→“ Absturz mit `UnicodeEncodeError` | Mit `PYTHONIOENCODING=cp1252` reproduziert (alter Stand: `INTERNAL`); jetzt immer UTF-8; Regressionstest |
+| `os.replace` ohne Wiederholung | Virenscanner, OneDrive, Indexdienst halten Dateien kurz offen → sporadisch `WRITE_FAILED` | Wiederholung bis ca. 2 s nur bei `PermissionError`; Test mit simulierten Sperren, dauerhaft gesperrt → `WRITE_FAILED`, alte Datei unverändert, keine Reste |
+| Exportpfade über 260 Zeichen | CAD-Kern scheitert mit unverständlichem Fehler | Vorabprüfung → `INVALID_PATH` mit Hinweis, nichts wird geschrieben; Test |
+| Ordnerdialog übergab Pfad in ANSI-Codepage | Ordnernamen außerhalb der Codepage gingen verloren | UTF-8 erzwungen |
+| `install.ps1`: `TrimEnd` auf leerem Benutzer-PATH, `Join-Path` mit leerem Teil (in PowerShell 5.1 ein Fehler), stderr von `uv` wird bei umgeleiteter Ausgabe zum Abbruch | Installation bricht nach erfolgreicher Einrichtung ab | Mit PowerShell 7.7.1 nachgestellt bzw. behoben; native Aufrufe prüfen nur noch den Exitcode; Schreibrechte werden vorab geprüft; `install.cmd` für Doppelklick |
+| `cad-cli` in Git Bash | Claude Code nutzt unter Windows Git Bash; dort ist `cad-cli.cmd` ohne Endung nicht aufrufbar | Shell-Wrapper `windows/bin/cad-cli`; `.gitattributes` hält CRLF/LF auch bei `core.autocrlf=true` |
+| Editable-Installation mit absolutem Pfad | Nach Verschieben des App-Ordners oder Start aus anderem Arbeitsverzeichnis falscher/fehlender Code | Starter und Wrapper setzen `PYTHONPATH` auf ihren App-Ordner |
+
+Als korrekt bestätigt (ohne Änderung): Groß/Kleinschreibung bei Pfadvergleichen (`normcase`), Junctions
+(`os.path.realpath` löst sie seit Python 3.8 auf), Windows-Dateisperre über `msvcrt` (nicht ausführbar hier),
+Worker-Start über `spawn` mit `python -m` (unter Windows der einzige Startweg, unter Linux bereits so getestet),
+`os.startfile` für den Exportordner, Bindung nur an 127.0.0.1 (keine Firewall-Abfrage), Dateizugriffe überall
+explizit UTF-8, Starter-Skripte reines ASCII mit CRLF.
+
+Restrisiken, die nur auf Windows zu klären sind: Laden der nativen OCCT-DLLs aus dem nanocct-Wheel,
+STEP/STL-Schreiben in Pfade mit Umlauten durch den CAD-Kern (OCCT nimmt UTF-8-Dateinamen an, nicht
+selbst geprüft), Verhalten von Windows PowerShell 5.1.
+
+## Ergänzungen im Rahmen von Phase 1 (eigene Vorschläge)
+
+- **Zuletzt geöffnete Projekte** auf der Startseite (benutzerprivat gespeichert, nur von der App, nicht von
+  kurzen CLI-Aufrufen; gelöschte Projekte verschwinden). Browsertest `START`.
+- **Hinweis zum Speicherort** beim Öffnen: Cloud-Sync-Ordner, Netzlaufwerk, sehr langer Pfad. Browsertest `START`.
+- **Prüfbericht nennt bei jedem Status den Messwert**, auch bei `pass`; Körperfehler nennen die konkrete Ursache.
+
 ## Manuelle Nachprüfung auf dem Ziel-PC (offen)
 
-1. `windows\install.ps1` ausführen; Verknüpfung „CAD Workbench“ starten; Startseite erscheint.
+1. `windows\install.cmd` doppelklicken; Verknüpfung „CAD Workbench“ starten; Startseite erscheint.
+   Danach in Git Bash und in PowerShell `cad-cli --json schema` aufrufen.
 2. Gehäusevorlage anlegen in einem Ordner mit Leerzeichen und Umlaut; Breite 80 → 90 (A02) mit echter
    Maus; Orbit/Pan/Zoom flüssig? Bildrate in der Statuszeile ablesen.
 3. Junction (`mklink /J`) im Projektordner, die nach außen zeigt, als Exportziel bzw. Projektdatei

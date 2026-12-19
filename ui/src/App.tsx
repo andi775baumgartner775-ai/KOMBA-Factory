@@ -29,6 +29,7 @@ export default function App() {
   const [mode, setMode] = useState<"assembly" | "print">("assembly");
   const [section, setSection] = useState<Section>({ enabled: false, axis: "Z", offset: 12, flip: false });
   const [tool, setTool] = useState<null | "measure" | "pin">(null);
+  const [locDismissed, setLocDismissed] = useState<string | null>(null);
   const [measure, setMeasure] = useState<{ picks: Pick[]; result?: any; error?: ApiError[] }>({ picks: [] });
   const [dialog, setDialog] = useState<DialogState>(null);
   const [errors, setErrors] = useState<ApiError[]>([]);
@@ -326,7 +327,7 @@ export default function App() {
   if (srv && !srv.project) {
     return (
       <div className="app">
-        <StartScreen onPick={(m, tpl) => setDialog({ t: "project", mode: m, template: tpl })} />
+        <StartScreen onPick={(m, tpl) => setDialog({ t: "project", mode: m, template: tpl })} onOpened={refresh} />
         {dialog?.t === "project" && <ProjectDialog mode={dialog.mode} template={dialog.template} onClose={() => setDialog(null)} onDone={() => { setDialog(null); refresh(); }} />}
         <Errors errors={errors} />
       </div>
@@ -420,6 +421,12 @@ export default function App() {
               {ctx.pick && <><div onClick={() => { setCtx(null); setSel({ part: ctx.pick!.part }); setDialog({ t: "move" }); }}>Teil verschieben</div><div onClick={() => { setCtx(null); isolate(ctx.pick!.part); }}>Isolieren</div><div onClick={() => { setCtx(null); toggleHidden(ctx.pick!.part); }}>Ausblenden</div></>}
               <div onClick={() => { setCtx(null); viewer.current?.fitAll(); }}>Alles einpassen</div>
               <div onClick={() => { setCtx(null); setDialog({ t: "palette" }); }}>Befehle… (S)</div>
+            </div>
+          )}
+          {srv?.project?.location_warnings?.length > 0 && locDismissed !== srv.project.path && (
+            <div className="locwarn" data-testid="location-warning">
+              {srv.project.location_warnings.map((w: string, i: number) => <div key={i}>{w}</div>)}
+              <button className="mini" onClick={() => setLocDismissed(srv.project.path)}>ausblenden</button>
             </div>
           )}
           {(errors.length > 0 || info) && (

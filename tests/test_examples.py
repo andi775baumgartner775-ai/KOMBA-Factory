@@ -56,3 +56,14 @@ def test_agent_task_from_example_file(tmp_path, engine):
         assert m["parameters"]["width"]["value"] == 80
     finally:
         p.close()
+
+
+def test_cli_json_is_utf8_even_with_windows_codepage(tmp_path):
+    """Unter Windows schreibt Python in Pipes mit der ANSI-Codepage; die CLI muss trotzdem UTF-8 liefern."""
+    import os
+    env = {**os.environ, "PYTHONIOENCODING": "cp1252"}
+    r = subprocess.run([sys.executable, "-m", "cadwb.cli.main", "--json", "init", "--template", "plate", "Halter Ø4 → Test"],
+                       cwd=tmp_path, capture_output=True, env=env)
+    assert r.returncode == 0, r.stdout + r.stderr
+    d = json.loads(r.stdout.decode("utf-8"))
+    assert d["ok"] and d["data"]["project"] == "Halter Ø4 → Test"

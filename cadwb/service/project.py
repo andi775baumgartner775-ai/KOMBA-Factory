@@ -16,7 +16,7 @@ from ..core.errors import CadError
 from ..core.jsonio import atomic_write_json, atomic_write_text, content_hash, load_file
 from ..core.model import Model, dump_model, parse_model
 from ..core.templates import TEMPLATES
-from .paths import FileLock, canonical, check_filename, check_within
+from .paths import FileLock, canonical, check_filename, check_output_path_length, check_within
 
 HISTORY_MAX = 30
 AGENTS_TEXT = """# Projektregeln fuer Agenten (Claude Code, Codex)
@@ -482,6 +482,9 @@ class Project:
                 raise CadError("CHECK_FAILED", "Vor dem Export offene Pruefhinweise: " + "; ".join(c["message"] for c in warn),
                                ids=[c["id"] for c in warn], hint="Bewusst trotz Hinweisen exportieren (confirm)")
             out = self.root / "exports" / self.revision  # type: ignore[operator]
+            ids = [p.id for p in m.parts if parts is None or p.id in parts]
+            # Dateiname = sicherer Name aus der ID (max. 60 Zeichen) + Endung
+            check_output_path_length(out, ["assembly.step", "manifest.json"] + ["x" * min(len(i), 60) + ".step" for i in ids])
             res = self.engine.call("export", timeout=120, model_data=dump_model(m), out_dir=str(out), parts=parts,
                                    formats=formats, step_per_part=step_per_part)
             res["warnings"] = [c["message"] for c in warn] + [
@@ -490,6 +493,7 @@ class Project:
 
     def testfit(self) -> dict[str, Any]:
         out = self.root / "exports" / "testfit"
+        check_output_path_length(out, ["testfit_ring_030.stl", "manifest.json"])
         return self.engine.call("testfit", out_dir=str(out), revision=self.revision or "")
 
     def save_variant(self, name: str) -> dict[str, Any]:

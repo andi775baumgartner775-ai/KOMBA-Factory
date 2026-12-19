@@ -400,3 +400,47 @@ def test_measure_exact(make_project):
     r = ops.op_measure(data, {"part": "plate", "kind": "face", "index": planes[0]},
                        {"part": "plate", "kind": "face", "index": planes[1]})
     assert r["kind"] == "parallel_planes" and r["distance"] == pytest.approx(3)
+
+
+def test_windows_path_length_guard(make_project, monkeypatch):
+    """Zu lange Ausgabepfade (Windows MAX_PATH) werden vor dem Schreiben klar abgewiesen, nichts entsteht."""
+    from cadwb.core.errors import CadError
+    from cadwb.service import paths
+    p = make_project("plate")
+    monkeypatch.setenv("CADWB_CHECK_PATH_LENGTH", "1")
+    monkeypatch.setattr(paths, "WIN_MAX_PATH", len(str(p.root)) + 20)
+    with pytest.raises(CadError) as e:
+        p.export(None, ["stl", "step"], False, True)
+    assert e.value.code == "INVALID_PATH" and "kuerzeren Ort" in e.value.issues[0].hint
+    with pytest.raises(CadError):
+        p.testfit()
+    assert not (p.root / "exports").exists() or not any((p.root / "exports").iterdir())
+    monkeypatch.setattr(paths, "WIN_MAX_PATH", 259)
+    assert p.export(None, ["stl"], False, True)["manifest"]["exported"]
+
+
+def test_replace_retries_on_transient_permission_error(tmp_path, monkeypatch):
+    """Windows: Virenscanner/Cloud-Sync halten die Zieldatei kurz offen -> Ersetzen wird wiederholt."""
+    import os as _os
+    from cadwb.core import jsonio
+    target = tmp_path / "model.json"
+    target.write_text("alt", encoding="utf-8")
+    real = _os.replace
+    calls = {"n": 0}
+
+    def flaky(src, dst):
+        calls["n"] += 1
+        if calls["n"] < 3:
+            raise PermissionError(13, "Zugriff verweigert")
+        return real(src, dst)
+
+    monkeypatch.setattr(jsonio.os, "replace", flaky)
+    jsonio.atomic_write_text(target, "neu")
+    assert target.read_text(encoding="utf-8") == "neu" and calls["n"] == 3
+    # dauerhaft gesperrt -> WRITE_FAILED, alte Datei bleibt, keine Temp-Reste
+    monkeypatch.setattr(jsonio.os, "replace", lambda s, d: (_ for _ in ()).throw(PermissionError(13, "gesperrt")))
+    monkeypatch.setattr(jsonio.time, "sleep", lambda s: None)
+    with pytest.raises(jsonio.CadError) as e:
+        jsonio.atomic_write_text(target, "x")
+    assert e.value.code == "WRITE_FAILED" and target.read_text(encoding="utf-8") == "neu"
+    assert [f.name for f in tmp_path.iterdir()] == ["model.json"]

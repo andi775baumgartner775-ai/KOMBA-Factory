@@ -124,6 +124,7 @@ Das Frontend lädt nichts aus dem Netz: keine CDN-Skripte, keine Webfonts (Syste
 | json-schema-to-typescript | 16.0.0 | MIT | TS-Typen aus dem JSON Schema |
 | @types/react, @types/react-dom, @types/three | siehe package-lock | MIT | Typen |
 | Playwright + Chromium | vorinstalliert in der Testumgebung | Apache-2.0 / BSD | Bedienungstests, nicht im Repository |
+| PowerShell (Linux-Paket von packages.microsoft.com) | 7.7.1 | MIT | Syntax- und Ablaufprüfung von `install.ps1`, nicht im Repository |
 | trimesh | 4.x | MIT | einmalige, unabhängige Gegenprüfung der STL-Dateien (`uv run --with`), keine Projektabhängigkeit |
 
 ## Laufzeitwerkzeuge auf dem Zielrechner

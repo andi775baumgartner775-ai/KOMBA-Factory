@@ -34,6 +34,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--port", type=int, default=0, help="Fester Port (Standard: zufaellig)")
     ap.add_argument("--print-url", action="store_true", help="Startlink auf stdout ausgeben")
     args = ap.parse_args(argv)
+    from ..cli.main import _utf8_streams
+    _utf8_streams()
 
     import uvicorn
 
@@ -45,6 +47,7 @@ def main(argv: list[str] | None = None) -> int:
     engine = WorkerEngine()
     port = args.port or free_port()
     state = State(engine, port)
+    state.remember_recent = True
     if args.project:
         try:
             state.open_project(Path(args.project))

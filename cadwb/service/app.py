@@ -23,7 +23,7 @@ from ..core.errors import EXIT_CONFLICT, EXIT_GEOMETRY, EXIT_INPUT, EXIT_CHECK, 
 from ..core.jsonio import loads_strict
 from ..core.model import Model, dump_model, json_schema, schema_for
 from . import insight
-from .paths import canonical, check_within, path_key, register_instance
+from .paths import add_recent, canonical, check_within, list_recent, location_warnings, path_key, register_instance
 from .project import Project, create_project
 
 STATIC_DIR = Path(__file__).parent / "static"
@@ -34,6 +34,7 @@ class State:
     def __init__(self, engine: Any, port: int = 0):
         self.engine = engine
         self.port = port
+        self.remember_recent = False  # nur der Launcher (echte App) setzt das
         self.project: Project | None = None
         self.cli_token = secrets.token_urlsafe(32)
         self.launch_key = secrets.token_urlsafe(24)
@@ -56,6 +57,8 @@ class State:
             if old is not None:
                 old.close()
             self._register()
+            if self.remember_recent:  # nur die laufende App merkt sich Projekte, nicht kurze CLI-Aufrufe
+                add_recent(newp.root)
             return newp
 
     def _register(self) -> None:
@@ -192,7 +195,8 @@ def create_app(state: State) -> FastAPI:
             return {
                 "role": request.state.role,
                 "project": {"name": p.root.name, "path": str(p.root) if request.state.role == "ui" else None,
-                            "read_only": p.read_only, "read_only_reason": p.read_only_reason, "load_error": p.load_error},
+                            "read_only": p.read_only, "read_only_reason": p.read_only_reason, "load_error": p.load_error,
+                            "location_warnings": location_warnings(p.root) if request.state.role == "ui" else []},
                 "model": dump_model(p.model) if p.model else None,
                 "history": p.history_info(),
                 "annotations": p.annotations(),
@@ -501,6 +505,10 @@ def create_app(state: State) -> FastAPI:
         return handle(request, lambda: state.require_project().save_variant(str(b.get("name", ""))), ui_only=True)
 
     # ------------------------------------------------------------ Projekte
+    @app.get("/api/project/recent")
+    def project_recent(request: Request) -> JSONResponse:
+        return handle(request, lambda: {"recent": list_recent()}, ui_only=True)
+
     @app.post("/api/project/open")
     async def project_open(request: Request) -> JSONResponse:
         b = await _safe_body(request)
@@ -604,7 +612,8 @@ def _native_folder_dialog() -> str | None:
     code = ("import tkinter as tk; from tkinter import filedialog; r=tk.Tk(); r.withdraw(); r.attributes('-topmost', True); "
             "print(filedialog.askdirectory(title='Projektordner waehlen') or '')")
     try:
-        out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=600)
+        out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=600,
+                             encoding="utf-8", env={**os.environ, "PYTHONIOENCODING": "utf-8"})
     except (OSError, subprocess.TimeoutExpired):
         raise CadError("SERVICE_UNAVAILABLE", "Native Ordnerauswahl nicht verfuegbar", hint="Pfad von Hand eingeben") from None
     if out.returncode != 0:

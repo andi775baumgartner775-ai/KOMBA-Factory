@@ -10,6 +10,7 @@ import json
 import math
 import os
 import tempfile
+import time
 from pathlib import Path
 from typing import Any
 
@@ -113,6 +114,24 @@ def simulate_write_failure(path_suffix: str) -> None:
     _FAIL_NEXT_WRITE.append(path_suffix)
 
 
+def replace_with_retry(src: str | Path, dst: str | Path, attempts: int = 12) -> None:
+    """os.replace mit kurzer Wiederholung bei PermissionError.
+
+    Unter Windows schlaegt das Ersetzen fehl, solange ein anderer Prozess (Virenscanner, Cloud-Sync,
+    Editor, Indexdienst) die Zieldatei ohne Loeschfreigabe geoeffnet hat. Gesamtwartezeit ca. 2 s.
+    """
+    delay = 0.02
+    for i in range(attempts):
+        try:
+            os.replace(src, dst)
+            return
+        except PermissionError:
+            if i == attempts - 1:
+                raise
+            time.sleep(delay)
+            delay = min(delay * 1.6, 0.4)
+
+
 def atomic_write_text(path: Path, text: str) -> None:
     """Im gleichen Verzeichnis schreiben, flushen, fsync und atomar ersetzen."""
     path = Path(path)
@@ -127,7 +146,7 @@ def atomic_write_text(path: Path, text: str) -> None:
             if str(path).endswith(suffix):
                 _FAIL_NEXT_WRITE.pop(i)
                 raise OSError("Simulierter Schreibfehler")
-        os.replace(tmp, path)
+        replace_with_retry(tmp, path)
     except OSError as e:
         try:
             os.unlink(tmp)

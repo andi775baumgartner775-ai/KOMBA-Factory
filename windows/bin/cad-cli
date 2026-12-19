@@ -1,0 +1,4 @@
+#!/bin/sh
+# cad-cli fuer Git Bash (Shell von Claude Code unter Windows): ruft die lokale Python-Umgebung der App auf.
+root=$(cd "$(dirname "$0")/../.." && pwd)
+PYTHONPATH="$root" exec "$root/.venv/Scripts/python.exe" -m cadwb.cli.main "$@"

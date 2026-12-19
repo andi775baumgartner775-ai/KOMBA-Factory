@@ -17,7 +17,11 @@
 | „model.json ungültig“ beim Öffnen | Datei extern beschädigt | Projekt öffnet nur lesend. „Letzten bestätigten Stand wiederherstellen“ legt die defekte Datei als `model.json.defekt-<zeit>` ab und schreibt den letzten Historienstand |
 | Extern geänderte `model.json` | Editor oder Git hat die Datei geändert | `S` → „Externen Stand neu laden“. Übernahmen auf veraltetem Stand werden abgewiesen |
 | `INVALID_PATH` | Pfad außerhalb des Projektordners, Verknüpfung/Junction nach außen, unzulässiger Windows-Dateiname (`CON`, `NUL`, `<>:"/\|?*`, Punkt/Leerzeichen am Ende) | Anderen Namen bzw. Ort wählen |
-| `cad-cli` nicht gefunden | PATH-Eintrag fehlt oder Terminal alt | Neues Terminal; sonst `"<App>\windows\bin\cad-cli.cmd"` direkt aufrufen |
+| `cad-cli` nicht gefunden | PATH-Eintrag fehlt oder Terminal alt | Neues Terminal; sonst `"<App>\windows\bin\cad-cli.cmd"` (cmd/PowerShell) bzw. `"<App>/windows/bin/cad-cli"` (Git Bash) direkt aufrufen |
+| `cad-cli` meldet `LOCK_BUSY`, obwohl die App läuft | früher: Systemproxy leitete den Loopback-Aufruf um | Behoben: die CLI verwendet für `127.0.0.1` nie einen Proxy. Bei älteren Ständen `NO_PROXY=127.0.0.1` setzen |
+| Hinweis „synchronisierter Cloud-Ordner“ | Projekt liegt in OneDrive/Dropbox/… (unter Windows liegen „Dokumente“ oft in OneDrive) | Funktioniert, aber der Sync kann Dateien kurz sperren (die App wiederholt das Speichern bis ca. 2 s) oder ältere Stände zurückspielen. Besser lokaler Ordner, z. B. `C:\CAD\` |
+| `INVALID_PATH` „Ausgabepfad wäre … Zeichen lang“ | Windows-Grenze von 260 Zeichen beim Export | Projekt an einen kürzeren Ort verschieben |
+| Umlaute in `cad-cli`-Ausgabe falsch | Terminal liest nicht UTF-8 | `cad-cli` schreibt immer UTF-8. In PowerShell 5.1: `[Console]::OutputEncoding = [Text.Encoding]::UTF8` |
 | Ansicht ruckelt | Integrierte Grafik, Browser ohne Hardwarebeschleunigung | Hardwarebeschleunigung im Browser aktivieren. Kamera bewegt sich ohne CAD-Kern |
 
 **Laufzeitdatei und Logs.** Benutzerprivater Ordner (`%LOCALAPPDATA%\cad-workbench` unter Windows;

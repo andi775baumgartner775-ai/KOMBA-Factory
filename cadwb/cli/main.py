@@ -47,6 +47,22 @@ class Backend:
         pass
 
 
+# Loopback-Verbindung zur eigenen App: Proxy-Einstellungen aus Umgebung oder Windows-Registry nie verwenden,
+# sonst landen Anfrage und CLI-Schluessel beim Proxy.
+_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+
+def _utf8_streams() -> None:
+    """Unter Windows schreibt Python in Pipes sonst mit der ANSI-Codepage; Agenten erwarten UTF-8."""
+    for s in (sys.stdout, sys.stderr):
+        enc = (getattr(s, "encoding", None) or "").lower().replace("-", "")
+        if enc != "utf8" and hasattr(s, "reconfigure"):
+            try:
+                s.reconfigure(encoding="utf-8", errors="replace")
+            except (ValueError, OSError):
+                pass
+
+
 class ServiceBackend(Backend):
     def __init__(self, info: dict[str, Any]):
         self.base = f"http://127.0.0.1:{info['port']}"
@@ -57,7 +73,7 @@ class ServiceBackend(Backend):
         req = urllib.request.Request(self.base + path, data=data, method=method,
                                      headers={"X-CAD-Token": self.token, "Content-Type": "application/json"})
         try:
-            with urllib.request.urlopen(req, timeout=180) as r:
+            with _OPENER.open(req, timeout=180) as r:
                 return json.loads(r.read().decode("utf-8"))
         except urllib.error.HTTPError as e:
             try:
@@ -280,6 +296,7 @@ def export(format: list[str] = typer.Option(["stl", "step"], "--format", help="s
 
 
 def main() -> None:
+    _utf8_streams()
     try:
         app()
     except SystemExit:

@@ -1,0 +1,6 @@
+# Zeilenenden unabhaengig von core.autocrlf exakt erhalten:
+# Windows-Batch und PowerShell mit CRLF, Shell-Wrapper fuer Git Bash mit LF.
+*.cmd            -text
+*.ps1            -text
+windows/bin/cad-cli -text
+*.ico            binary
