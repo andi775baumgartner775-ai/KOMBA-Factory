@@ -176,6 +176,11 @@ def test_launcher_and_cli_roundtrip(tmp_path):
         from cadwb.service.worker import InProcessEngine
         with pytest.raises(CadError):
             Project(root, InProcessEngine())
+        # Zweiter Start fuer dasselbe Projekt: keine zweite Schreibinstanz, Hinweis auf die laufende App
+        second = subprocess.run([sys.executable, "-m", "cadwb.service.launcher", str(root), "--no-browser"],
+                                capture_output=True, text=True, env=env, timeout=120)
+        assert second.returncode == 0 and "bereits geoeffnet" in second.stdout, second.stderr
+        assert url.split("/launch")[0] in second.stdout
         # Beenden ueber die UI-Sitzung
         import http.cookiejar
         import urllib.request

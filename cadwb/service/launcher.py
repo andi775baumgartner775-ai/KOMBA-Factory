@@ -19,6 +19,14 @@ def free_port() -> int:
         return s.getsockname()[1]
 
 
+def _reachable(port: int) -> bool:
+    try:
+        with socket.create_connection(("127.0.0.1", int(port)), timeout=1):
+            return True
+    except (OSError, ValueError):
+        return False
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="cad-workbench", description="Lokale CAD-Workbench starten")
     ap.add_argument("project", nargs="?", help="Projektordner (optional)")
@@ -41,6 +49,17 @@ def main(argv: list[str] | None = None) -> int:
         try:
             state.open_project(Path(args.project))
         except CadError as e:
+            if e.code == "LOCK_BUSY":
+                # Projekt laeuft bereits: vorhandene Instanz im Browser zeigen statt zweite Schreibinstanz
+                from .paths import find_instance
+                inst = find_instance(Path(args.project))
+                if inst and _reachable(inst.get("port", 0)):
+                    engine.stop()
+                    print(f"Projekt ist bereits geoeffnet: http://127.0.0.1:{inst['port']}", flush=True)
+                    if not args.no_browser:
+                        webbrowser.open(inst["url"])
+                    return 0
+            engine.stop()
             print(f"Projekt konnte nicht geoeffnet werden: {e.issues[0].message}", file=sys.stderr)
             if e.issues[0].hint:
                 print(e.issues[0].hint, file=sys.stderr)

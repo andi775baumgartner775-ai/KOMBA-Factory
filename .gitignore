@@ -4,7 +4,6 @@ __pycache__/
 .pytest_cache/
 ui/node_modules/
 ui/dist/
-cadwb/service/static/
 dist/
 /tmp/
 *.tsbuildinfo
