@@ -47,8 +47,8 @@ export function ParamList(props: { model: any; build: BuildData | null; favorite
       <div className="panel-h">
         Parameter
         <span className="tabs">
-          <button className={filter === "fav" ? "on" : ""} onClick={() => setFilter("fav")}>★ Favoriten</button>
-          <button className={filter === "all" ? "on" : ""} onClick={() => setFilter("all")}>Alle</button>
+          <button data-testid="fav-filter" className={filter === "fav" ? "on" : ""} onClick={() => setFilter("fav")}>★ Favoriten</button>
+          <button data-testid="all-filter" className={filter === "all" ? "on" : ""} onClick={() => setFilter("all")}>Alle</button>
           <button className="mini" title="Parameter anlegen" onClick={props.onAdd}>＋</button>
         </span>
       </div>
@@ -59,7 +59,7 @@ export function ParamList(props: { model: any; build: BuildData | null; favorite
         return (
           <div key={id}>
             <div className={"param" + (props.sel.param === id ? " sel" : "")} data-testid={`param-${id}`}>
-              <button className="mini star" title="Als Favorit anheften" onClick={() => props.setFavorites(fav ? props.favorites.filter((x) => x !== id) : [...props.favorites, id])}>{fav ? "★" : "☆"}</button>
+              <button className="mini star" data-testid={`fav-${id}`} title="Als Favorit anheften" onClick={() => props.setFavorites(fav ? props.favorites.filter((x) => x !== id) : [...props.favorites, id])}>{fav ? "★" : "☆"}</button>
               <span className="pname" onClick={() => props.setSel({ param: id })} title={p.label ?? id}>{p.label ?? id}<small>{id}</small></span>
               {p.expr ? (
                 <span className="muted" title={exprText(p.expr)} data-testid={`pval-${id}`}>{fmt(vals[id])}</span>
@@ -70,7 +70,7 @@ export function ParamList(props: { model: any; build: BuildData | null; favorite
               )}
               {p.locked && <span title="Gesperrt" className="lock">🔒</span>}
             </div>
-            {deps.length > 0 && <div className="deps small muted">{deps.map((d) => `${d} = ${fmt(vals[d])}`).join(" · ")}</div>}
+            {deps.length > 0 && <div className="deps small muted" data-testid={`favdeps-${id}`}>{deps.map((d) => `${d} = ${fmt(vals[d])}`).join(" · ")}</div>}
           </div>
         );
       })}

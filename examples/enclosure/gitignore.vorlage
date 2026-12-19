@@ -1,0 +1,5 @@
+# CAD Workbench: lokale und abgeleitete Daten
+.cad/
+build/
+# Exporte bei Bedarf versionieren
+exports/

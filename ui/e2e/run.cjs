@@ -40,7 +40,9 @@ function start(dir) {
   });
 }
 
+const ONLY = process.env.ONLY ? process.env.ONLY.split(",") : null;
 async function test(id, name, fn) {
+  if (ONLY && !ONLY.includes(id)) return;
   const t0 = Date.now();
   try { const detail = await fn(); results.push({ id, name, status: "pass", ms: Date.now() - t0, detail }); console.log(`PASS ${id} ${name}`); }
   catch (e) { results.push({ id, name, status: "fail", ms: Date.now() - t0, error: String(e && e.stack || e) }); console.log(`FAIL ${id} ${name}\n  ${e && e.message}`); }
@@ -333,6 +335,87 @@ async function clickWorld(page, p, opts = {}) { const s = await screen(page, p);
       await waitRevChange(p, old);
       await p.screenshot({ path: path.join(__dirname, "a14.png") });
       return { measured_mm: dist, files };
+    });
+
+    // ---------------------------------------------------------------- M4 / A08 / A12 in der Oberflaeche
+    await test("M4-UI", "Favoriten, Druckraum, Referenzkoerper + ausgeblendetes Druckteil im Export (A08), Spieltest (A12), Drucknotiz, Variante", async () => {
+      const dirE = init("M4 Gehäuse ä", "enclosure");
+      const url = await start(dirE);
+      const p = await open(browser, url);
+      const palette = async (q) => { await p.keyboard.press("s"); await p.fill("[data-testid=palette] input", q); await p.keyboard.press("Enter"); };
+      // Favorit mit abhaengigen Werten
+      await p.click("[data-testid=fav-width]");
+      await p.click("[data-testid=fav-filter]");
+      const deps = await p.textContent("[data-testid=favdeps-width]");
+      assert(deps.includes("inner_w = 76") && deps.includes("rim_out_w = 75,6"), deps);
+      await p.click("[data-testid=all-filter]");
+      // Druckraum
+      await palette("Druckraum");
+      for (const i of [0, 1, 2]) { await p.fill(`[data-testid=bed-${i}]`, "256"); await p.press(`[data-testid=bed-${i}]`, "Tab"); }
+      let old = await rev(p);
+      await p.click("[data-testid=dlg-settings] [data-testid=tool-ok]");
+      await waitRevChange(p, old);
+      const chk = cli(["check"], dirE);
+      const bed = chk.data.checks.filter((c) => c.id.startsWith("bed."));
+      assert(bed.length === 2 && bed.every((c) => c.status === "pass"), JSON.stringify(bed));
+      // Referenzquader als eigenes Teil
+      await p.click("[data-testid=tool-box]");
+      await p.selectOption("[data-testid=tool-mode]", "new");
+      await p.fill("[data-testid=tool-id]", "platine");
+      for (const [a, v] of [["x", "60"], ["y", "30"], ["z", "1,6"]]) await p.fill(`[data-testid=box-size-${a}]`, v);
+      for (const [a, v] of [["x", "10"], ["y", "10"], ["z", "4"]]) await p.fill(`[data-testid=box-at-${a}]`, v);
+      old = await rev(p);
+      await p.click("[data-testid=tool-ok]");
+      await waitRevChange(p, old);
+      await p.click("[data-testid=tree-platine] .grow");
+      old = await rev(p);
+      await p.selectOption("[data-testid=part-role]", "reference");
+      await waitRevChange(p, old);
+      // Druckteil ausblenden (nur Ansicht)
+      await p.click("[data-testid=vis-case]");
+      const chk2 = cli(["check"], dirE);
+      const coll = chk2.data.checks.filter((c) => c.id.startsWith("collision."));
+      assert(coll.some((c) => (c.parts || []).includes("platine")), "Referenz bleibt pruefbar: " + JSON.stringify(coll.map((c) => [c.id, c.status])));
+      // Export
+      await p.click("[data-testid=export]");
+      await p.click("[data-testid=export-run]");
+      const which = await Promise.race([
+        p.waitForSelector("[data-testid=export-result]", { timeout: 60000 }).then(() => "done"),
+        p.waitForSelector("[data-testid=export-confirm]", { timeout: 60000 }).then(() => "confirm"),
+      ]);
+      if (which === "confirm") { await p.click("[data-testid=export-confirm]"); await p.waitForSelector("[data-testid=export-result]", { timeout: 60000 }); }
+      const ex = fs.readdirSync(path.join(dirE, "exports"));
+      const files = fs.readdirSync(path.join(dirE, "exports", ex[0]));
+      assert(files.includes("case.stl") && files.includes("lid.stl") && !files.some((f) => f.startsWith("platine")), files.join(","));
+      const man = JSON.parse(fs.readFileSync(path.join(dirE, "exports", ex[0], "manifest.json"), "utf8"));
+      assert(man.excluded.some((e) => e.id === "platine") && man.exported.map((e) => e.id).sort().join() === "case,lid", JSON.stringify(man.excluded));
+      await p.click("text=Schliessen");
+      // Spieltest
+      const revBefore = await rev(p);
+      await p.click("[data-testid=testfit]");
+      await p.waitForSelector("[data-testid=testfit-table]", { timeout: 60000 });
+      const tf = await p.textContent("[data-testid=testfit-table]");
+      assert(tf.includes("10,3") && tf.includes("10,6") && tf.includes("6,4"), tf);
+      await p.click("[data-testid=dlg-testfit] >> text=Schliessen");
+      assert((await rev(p)) === revBefore, "Spieltest aendert Revision nicht");
+      // Drucknotiz
+      await palette("Drucknotizen");
+      await p.fill("[data-testid=note-test_value]", "0,20 mm"); await p.fill("[data-testid=note-printer]", "Testdrucker");
+      await p.fill("[data-testid=note-result]", "nicht gedruckt (nur Softwaretest)");
+      await p.click("[data-testid=note-add]");
+      await p.waitForTimeout(400);
+      const ann = JSON.parse(fs.readFileSync(path.join(dirE, "annotations.json"), "utf8"));
+      assert(ann.print_notes.length === 1 && ann.print_notes[0].revision === revBefore && ann.favorites.includes("width"), JSON.stringify(ann));
+      await p.click("[data-testid=dlg-notes] >> text=Schliessen");
+      // Variante
+      await palette("Variante");
+      await p.fill("[data-testid=variant-name]", "M4 Variante ü");
+      await p.click("[data-testid=variant-ok]");
+      await p.waitForSelector("[data-testid=variant-done]");
+      const vdir = path.join(path.dirname(dirE), "M4 Variante ü");
+      const vm = fs.readFileSync(path.join(vdir, "model.json"), "utf8");
+      assert(vm === fs.readFileSync(path.join(dirE, "model.json"), "utf8"), "Variante identisch, Quelle unberuehrt");
+      return { bed: bed.map((c) => c.status), excluded: man.excluded, files, testfit: tf.slice(0, 160), variant: path.basename(vdir) };
     });
   } finally {
     await browser.close();

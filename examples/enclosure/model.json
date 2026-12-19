@@ -1,0 +1,439 @@
+{
+  "schema_version": 1,
+  "units": "mm",
+  "parameters": {
+    "width": {
+      "value": 80,
+      "min": 30,
+      "max": 250,
+      "label": "Gehaeuse Breite X"
+    },
+    "depth": {
+      "value": 50,
+      "min": 20,
+      "max": 250,
+      "label": "Gehaeuse Tiefe Y"
+    },
+    "height": {
+      "value": 25,
+      "min": 10,
+      "max": 200,
+      "label": "Gehaeuse Hoehe Z"
+    },
+    "wall": {
+      "value": 2,
+      "min": 0.8,
+      "max": 10,
+      "kind": "wall",
+      "label": "Wandstaerke"
+    },
+    "floor": {
+      "value": 2,
+      "min": 0.8,
+      "max": 10,
+      "kind": "wall",
+      "label": "Bodenstaerke"
+    },
+    "lid_t": {
+      "value": 2,
+      "min": 0.8,
+      "max": 10,
+      "kind": "wall",
+      "label": "Deckelplatte Dicke"
+    },
+    "rim_h": {
+      "value": 3,
+      "min": 1,
+      "max": 50,
+      "label": "Zentrierrand Hoehe"
+    },
+    "rim_t": {
+      "value": 1.6,
+      "min": 0.8,
+      "max": 10,
+      "kind": "wall",
+      "label": "Zentrierrand Dicke"
+    },
+    "clearance": {
+      "value": 0.2,
+      "min": 0,
+      "max": 1,
+      "kind": "clearance",
+      "label": "Spiel pro Seite (Testwert)"
+    },
+    "inner_w": {
+      "expr": {
+        "sub": [
+          {
+            "ref": "width"
+          },
+          {
+            "mul": [
+              2,
+              {
+                "ref": "wall"
+              }
+            ]
+          }
+        ]
+      },
+      "label": "Innenraum Breite"
+    },
+    "inner_d": {
+      "expr": {
+        "sub": [
+          {
+            "ref": "depth"
+          },
+          {
+            "mul": [
+              2,
+              {
+                "ref": "wall"
+              }
+            ]
+          }
+        ]
+      },
+      "label": "Innenraum Tiefe"
+    },
+    "inner_h": {
+      "expr": {
+        "sub": [
+          {
+            "ref": "height"
+          },
+          {
+            "ref": "floor"
+          }
+        ]
+      },
+      "label": "Innenraum Hoehe"
+    },
+    "rim_out_w": {
+      "expr": {
+        "sub": [
+          {
+            "ref": "inner_w"
+          },
+          {
+            "mul": [
+              2,
+              {
+                "ref": "clearance"
+              }
+            ]
+          }
+        ]
+      },
+      "label": "Zentrierrand aussen Breite"
+    },
+    "rim_out_d": {
+      "expr": {
+        "sub": [
+          {
+            "ref": "inner_d"
+          },
+          {
+            "mul": [
+              2,
+              {
+                "ref": "clearance"
+              }
+            ]
+          }
+        ]
+      },
+      "label": "Zentrierrand aussen Tiefe"
+    },
+    "rim_in_w": {
+      "expr": {
+        "sub": [
+          {
+            "ref": "rim_out_w"
+          },
+          {
+            "mul": [
+              2,
+              {
+                "ref": "rim_t"
+              }
+            ]
+          }
+        ]
+      },
+      "label": "Zentrierrand innen Breite"
+    },
+    "rim_in_d": {
+      "expr": {
+        "sub": [
+          {
+            "ref": "rim_out_d"
+          },
+          {
+            "mul": [
+              2,
+              {
+                "ref": "rim_t"
+              }
+            ]
+          }
+        ]
+      },
+      "label": "Zentrierrand innen Tiefe"
+    },
+    "rim_off": {
+      "expr": {
+        "add": [
+          {
+            "ref": "wall"
+          },
+          {
+            "ref": "clearance"
+          }
+        ]
+      },
+      "label": "Zentrierrand Versatz"
+    },
+    "total_h": {
+      "expr": {
+        "add": [
+          {
+            "ref": "height"
+          },
+          {
+            "ref": "lid_t"
+          }
+        ]
+      },
+      "label": "Zusammengebaut Hoehe"
+    }
+  },
+  "parts": [
+    {
+      "id": "case",
+      "label": "Gehaeuse",
+      "color": "#4a7fb5",
+      "features": [
+        {
+          "id": "outer",
+          "label": "Aussenkoerper",
+          "op": "box",
+          "size": [
+            {
+              "ref": "width"
+            },
+            {
+              "ref": "depth"
+            },
+            {
+              "ref": "height"
+            }
+          ]
+        },
+        {
+          "id": "cavity",
+          "label": "Innenraum (1 mm ueber Oeffnung)",
+          "op": "cut_box",
+          "size": [
+            {
+              "ref": "inner_w"
+            },
+            {
+              "ref": "inner_d"
+            },
+            {
+              "add": [
+                {
+                  "ref": "inner_h"
+                },
+                1
+              ]
+            }
+          ],
+          "at": [
+            {
+              "ref": "wall"
+            },
+            {
+              "ref": "wall"
+            },
+            {
+              "ref": "floor"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lid",
+      "label": "Deckel",
+      "color": "#d08c3a",
+      "assembly_pose": {
+        "rotation": [
+          180,
+          0,
+          0
+        ],
+        "translation": [
+          0,
+          {
+            "ref": "depth"
+          },
+          {
+            "ref": "total_h"
+          }
+        ]
+      },
+      "features": [
+        {
+          "id": "plate",
+          "label": "Deckelplatte",
+          "op": "box",
+          "size": [
+            {
+              "ref": "width"
+            },
+            {
+              "ref": "depth"
+            },
+            {
+              "ref": "lid_t"
+            }
+          ]
+        },
+        {
+          "id": "rim",
+          "label": "Zentrierrand",
+          "op": "add_box",
+          "size": [
+            {
+              "ref": "rim_out_w"
+            },
+            {
+              "ref": "rim_out_d"
+            },
+            {
+              "ref": "rim_h"
+            }
+          ],
+          "at": [
+            {
+              "ref": "rim_off"
+            },
+            {
+              "ref": "rim_off"
+            },
+            {
+              "ref": "lid_t"
+            }
+          ]
+        },
+        {
+          "id": "rim_cut",
+          "label": "Zentrierrand innen",
+          "op": "cut_box",
+          "size": [
+            {
+              "ref": "rim_in_w"
+            },
+            {
+              "ref": "rim_in_d"
+            },
+            {
+              "add": [
+                {
+                  "ref": "rim_h"
+                },
+                1
+              ]
+            }
+          ],
+          "at": [
+            {
+              "add": [
+                {
+                  "ref": "rim_off"
+                },
+                {
+                  "ref": "rim_t"
+                }
+              ]
+            },
+            {
+              "add": [
+                {
+                  "ref": "rim_off"
+                },
+                {
+                  "ref": "rim_t"
+                }
+              ]
+            },
+            {
+              "ref": "lid_t"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "requirements": [
+    {
+      "id": "rim_fits_height",
+      "label": "Randhoehe kleiner als freie Innenhoehe",
+      "expr": {
+        "sub": [
+          {
+            "ref": "inner_h"
+          },
+          {
+            "ref": "rim_h"
+          }
+        ]
+      },
+      "min": 0.001
+    },
+    {
+      "id": "rim_inner_positive",
+      "label": "Zentrierrand innen positiv (Breite)",
+      "expr": {
+        "ref": "rim_in_w"
+      },
+      "min": 0.001
+    },
+    {
+      "id": "rim_inner_positive_d",
+      "label": "Zentrierrand innen positiv (Tiefe)",
+      "expr": {
+        "ref": "rim_in_d"
+      },
+      "min": 0.001
+    },
+    {
+      "id": "inner_positive_w",
+      "label": "Innenraum Breite positiv",
+      "expr": {
+        "ref": "inner_w"
+      },
+      "min": 0.001
+    },
+    {
+      "id": "inner_positive_d",
+      "label": "Innenraum Tiefe positiv",
+      "expr": {
+        "ref": "inner_d"
+      },
+      "min": 0.001
+    }
+  ],
+  "manual_checks": [
+    {
+      "id": "fit_print",
+      "text": "Passung des Deckels nach Testdruck pruefen. Spiel ist ein Testwert."
+    }
+  ],
+  "settings": {
+    "min_wall": 1.2
+  }
+}

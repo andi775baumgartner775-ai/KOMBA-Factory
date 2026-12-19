@@ -99,10 +99,10 @@ def export_model(model: Model, mb: ModelBuild, out_dir: Path, parts: list[str] |
     used_names: set[str] = set()
     step_solids = []
     for p in model.parts:
-        if p not in selected:
-            continue
         if p.role != "print":
             excluded.append({"id": p.id, "reason": "Referenzkoerper (role=reference) wird nicht gefertigt"})
+            continue
+        if p not in selected:
             continue
         pb = mb.parts[p.id]
         name = safe_name(p.id)
