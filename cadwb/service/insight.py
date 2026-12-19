@@ -1,0 +1,148 @@
+"""Kompakter Kontext fuer Agenten und Vergleich zweier Modellstaende (ohne volumetrische Differenz)."""
+from __future__ import annotations
+
+from typing import Any
+
+from ..core.commands import revision_of
+from ..core.expr import expr_to_text
+from ..core.model import Model, dump_model
+
+LIST_LIMIT = 50
+
+
+def _limited(items: list[Any], limit: int, name: str, offset: int = 0) -> tuple[list[Any], dict[str, Any] | None]:
+    sl = items[offset:offset + limit]
+    if len(items) > offset + limit:
+        return sl, {"list": name, "shown": len(sl), "total": len(items), "next_offset": offset + limit,
+                    "hint": f"Mit --offset {offset + limit} fortsetzen"}
+    return sl, None
+
+
+def context(project: Any, model: Model, build: dict[str, Any], report: dict[str, Any] | None, offset: int = 0,
+            proposal: dict[str, Any] | None = None) -> dict[str, Any]:
+    params = build.get("parameters", {})
+    editable, locked, derived = [], [], []
+    for pid, p in model.parameters.items():
+        e = {"id": pid, "value": params.get(pid)}
+        if p.label:
+            e["label"] = p.label
+        if p.kind != "length":
+            e["kind"] = p.kind
+        if p.expr is not None:
+            e["expr"] = expr_to_text(p.expr)
+            derived.append(e)
+            continue
+        if p.min is not None:
+            e["min"] = p.min
+        if p.max is not None:
+            e["max"] = p.max
+        (locked if p.locked else editable).append(e)
+    parts = []
+    for p in model.parts:
+        b = build["parts"].get(p.id, {})
+        e = {"id": p.id, "label": p.label, "role": p.role, "features": [f.id for f in p.features], "ok": b.get("ok", False)}
+        if "assembly_metrics" in b:
+            e["bbox_assembly"] = b["assembly_metrics"]["bbox"]
+            e["size_local"] = b["metrics"]["bbox"]["size"]
+            e["volume_mm3"] = b["metrics"]["volume"]
+        parts.append(e)
+    truncated = []
+    parts, t = _limited(parts, LIST_LIMIT, "parts", offset)
+    if t:
+        truncated.append(t)
+    editable, t = _limited(editable, LIST_LIMIT, "parameters_editable", offset)
+    if t:
+        truncated.append(t)
+    ann = project.annotations()
+    pins = [{k: p.get(k) for k in ("id", "part", "feature", "point", "normal", "comment", "revision", "stale")}
+            for p in ann.get("pins", []) if not p.get("resolved")]
+    pins, t = _limited(pins, LIST_LIMIT, "pins", 0)
+    if t:
+        truncated.append(t)
+    out: dict[str, Any] = {
+        "revision": revision_of(model), "units": "mm", "coordinate_system": "rechtshaendig, Z oben, Grad",
+        "parts": parts, "parameters": {"editable": editable, "locked": locked, "derived_readonly": derived},
+        "open_pins": pins,
+        "last_errors": (build.get("errors") or []) + list(project.last_errors[-5:]),
+        "requirements": [{"id": r.id, "label": r.label, "hard": r.hard} for r in model.requirements],
+        "manual_checks": [m.text for m in model.manual_checks],
+        "proposals_open": [p["id"] for p in project.list_proposals() if p.get("status") == "valid" and not p.get("stale")],
+    }
+    if report is not None:
+        out["check_summary"] = report["summary"]
+        out["check_blocking"] = report["blocking"]
+    if proposal is not None:
+        out["proposal"] = {"id": proposal["id"], "status": proposal["status"], "base_revision": proposal["base_revision"],
+                           "summary": proposal["summary"]}
+    if truncated:
+        out["truncated"] = truncated
+    return out
+
+
+def diff(old: Model, new: Model, b_old: dict[str, Any], b_new: dict[str, Any], r_old: dict[str, Any] | None,
+         r_new: dict[str, Any] | None) -> dict[str, Any]:
+    po, pn = b_old.get("parameters", {}), b_new.get("parameters", {})
+    params = []
+    for pid in sorted(set(po) | set(pn)):
+        a, b = po.get(pid), pn.get(pid)
+        if a is None or b is None or abs(a - b) > 1e-9:
+            mo, mn = old.parameters.get(pid), new.parameters.get(pid)
+            derived = (mn or mo).expr is not None if (mn or mo) else False
+            params.append({"id": pid, "old": a, "new": b, "derived": derived,
+                           "delta": None if a is None or b is None else round(b - a, 9)})
+    do, dn = {p.id: p for p in old.parts}, {p.id: p for p in new.parts}
+    parts = []
+    for pid in list(do) + [x for x in dn if x not in do]:
+        a, b = do.get(pid), dn.get(pid)
+        ba, bb = b_old["parts"].get(pid, {}), b_new["parts"].get(pid, {})
+        e: dict[str, Any] = {"id": pid}
+        if a is None:
+            e["change"] = "added"
+        elif b is None:
+            e["change"] = "removed"
+        else:
+            same_def = a.model_dump() == b.model_dump()
+            same_geo = ba.get("key") == bb.get("key") and ba.get("matrices") == bb.get("matrices")
+            e["change"] = "unchanged" if same_def and same_geo else ("geometry" if not same_geo else "definition")
+        if "metrics" in ba:
+            e["size_old"] = ba["metrics"]["bbox"]["size"]
+            e["volume_old"] = ba["metrics"]["volume"]
+        if "metrics" in bb:
+            e["size_new"] = bb["metrics"]["bbox"]["size"]
+            e["volume_new"] = bb["metrics"]["volume"]
+        if "volume_old" in e and "volume_new" in e:
+            e["volume_delta"] = round(e["volume_new"] - e["volume_old"], 6)
+        if "assembly_metrics" in ba and "assembly_metrics" in bb:
+            e["assembly_bbox_old"] = ba["assembly_metrics"]["bbox"]
+            e["assembly_bbox_new"] = bb["assembly_metrics"]["bbox"]
+        if bb.get("errors"):
+            e["errors"] = bb["errors"]
+        parts.append(e)
+    new_warn = []
+    if r_new is not None:
+        old_status = {c["id"]: c["status"] for c in (r_old or {}).get("checks", [])}
+        for c in r_new["checks"]:
+            if c["status"] in ("warn", "fail", "error") and old_status.get(c["id"]) != c["status"]:
+                new_warn.append({"id": c["id"], "status": c["status"], "message": c.get("message", "")})
+    locks_old = {k: (v.locked, v.min, v.max) for k, v in old.parameters.items()}
+    locks_new = {k: (v.locked, v.min, v.max) for k, v in new.parameters.items()}
+    locks_unchanged = all(locks_new.get(k) == v for k, v in locks_old.items())
+    feats = []
+    for pid in dn:
+        if pid in do:
+            fo = {f.id: f.model_dump(mode="json") for f in do[pid].features}
+            fn = {f.id: f.model_dump(mode="json") for f in dn[pid].features}
+            for fid in fo.keys() | fn.keys():
+                if fo.get(fid) != fn.get(fid):
+                    feats.append({"part": pid, "feature": fid,
+                                  "change": "added" if fid not in fo else "removed" if fid not in fn else "modified"})
+    return {
+        "from_revision": revision_of(old), "to_revision": revision_of(new),
+        "parameters": params, "parts": parts, "features": sorted(feats, key=lambda x: (x["part"], x["feature"])),
+        "new_warnings": new_warn, "locks_unchanged": locks_unchanged,
+        "locked_parameters": [k for k, v in new.parameters.items() if v.locked],
+        "requirements_unchanged": [r.model_dump() for r in old.requirements] == [r.model_dump() for r in new.requirements],
+        "settings_unchanged": dump_model(old).get("settings") == dump_model(new).get("settings"),
+        "check_summary_new": (r_new or {}).get("summary"),
+        "note": "Vergleich ueber Parameter, Aussenmasse und Volumen. Keine volumetrische Differenzbildung.",
+    }

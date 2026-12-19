@@ -1,0 +1,613 @@
+"""FastAPI-Dienst: statische UI und dieselben Befehle fuer Oberflaeche und CLI.
+
+Sicherheit: nur Loopback, Host- und Origin-Pruefung, keine CORS-Freigaben.
+Zwei Rollen: 'ui' (Sitzungscookie aus dem Startlink) und 'cli' (Token aus der benutzerprivaten Laufzeitdatei).
+Nur die Rolle 'ui' darf Aenderungen direkt uebernehmen und Vorschlaege annehmen.
+"""
+from __future__ import annotations
+
+import datetime as _dt
+import os
+import secrets
+import subprocess
+import sys
+import threading
+from pathlib import Path
+from typing import Any, Callable
+
+from fastapi import FastAPI, Request
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
+
+from ..core.commands import AGENT_FORBIDDEN, Batch, revision_of
+from ..core.errors import EXIT_CONFLICT, EXIT_GEOMETRY, EXIT_INPUT, EXIT_CHECK, CadError, exit_code_for
+from ..core.jsonio import loads_strict
+from ..core.model import Model, dump_model, json_schema, schema_for
+from . import insight
+from .paths import canonical, check_within, path_key, register_instance
+from .project import Project, create_project
+
+STATIC_DIR = Path(__file__).parent / "static"
+MAX_BODY = 2 * 1024 * 1024
+
+
+class State:
+    def __init__(self, engine: Any, port: int = 0):
+        self.engine = engine
+        self.port = port
+        self.project: Project | None = None
+        self.cli_token = secrets.token_urlsafe(32)
+        self.launch_key = secrets.token_urlsafe(24)
+        self.sessions: set[str] = set()
+        self.lock = threading.RLock()
+        self.shutdown_cb: Callable[[], None] | None = None
+        self.instance_info: dict[str, Any] = {}
+        self.debug = os.environ.get("CADWB_DEBUG") == "1"
+
+    def require_project(self) -> Project:
+        if self.project is None:
+            raise CadError("NO_PROJECT", "Kein Projekt geoeffnet")
+        return self.project
+
+    def open_project(self, path: Path) -> Project:
+        with self.lock:
+            newp = Project(path, self.engine)
+            old = self.project
+            self.project = newp
+            if old is not None:
+                old.close()
+            self._register()
+            return newp
+
+    def _register(self) -> None:
+        if not self.instance_info:
+            return
+        self.instance_info["project_key"] = path_key(self.project.root) if self.project else None
+        register_instance(self.instance_info)
+
+
+def envelope(data: Any = None, revision: str | None = None, warnings: list[Any] | None = None,
+             errors: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+    return {"ok": not errors, "revision": revision, "data": data, "warnings": warnings or [], "errors": errors or []}
+
+
+def _http_status(errors: list[dict[str, Any]]) -> int:
+    code = min(exit_code_for(e.get("code", "")) for e in errors)
+    return {EXIT_INPUT: 400, EXIT_CONFLICT: 409, EXIT_GEOMETRY: 422, EXIT_CHECK: 422}.get(code, 500)
+
+
+def create_app(state: State) -> FastAPI:
+    app = FastAPI(title="CAD Workbench", docs_url=None, redoc_url=None, openapi_url=None)
+
+    def allowed_hosts() -> set[str]:
+        return {f"127.0.0.1:{state.port}", f"localhost:{state.port}"}
+
+    def allowed_origins() -> set[str]:
+        return {f"http://127.0.0.1:{state.port}", f"http://localhost:{state.port}"}
+
+    @app.middleware("http")
+    async def guard(request: Request, call_next: Any) -> Response:
+        host = request.headers.get("host", "")
+        if host not in allowed_hosts():
+            return JSONResponse(envelope(errors=[{"code": "FORBIDDEN", "path": "", "message": "Host nicht erlaubt"}]), 403)
+        origin = request.headers.get("origin")
+        if origin is not None and origin not in allowed_origins():
+            return JSONResponse(envelope(errors=[{"code": "FORBIDDEN", "path": "", "message": "Fremde Browser-Origin abgewiesen"}]), 403)
+        sfs = request.headers.get("sec-fetch-site")
+        if sfs is not None and sfs not in ("same-origin", "none"):
+            return JSONResponse(envelope(errors=[{"code": "FORBIDDEN", "path": "", "message": "Seitenuebergreifende Anfrage abgewiesen"}]), 403)
+        cl = request.headers.get("content-length")
+        if cl is not None and cl.isdigit() and int(cl) > MAX_BODY:
+            return JSONResponse(envelope(errors=[{"code": "INPUT_TOO_LARGE", "path": "", "message": "Anfrage zu gross"}]), 413)
+        path = request.url.path
+        if path.startswith("/api/"):
+            role = None
+            tok = request.headers.get("x-cad-token")
+            if tok is not None and secrets.compare_digest(tok, state.cli_token):
+                role = "cli"
+            else:
+                sid = request.cookies.get("cadwb_s")
+                if sid and sid in state.sessions:
+                    role = "ui"
+                    if request.method not in ("GET", "HEAD") and request.headers.get("x-cad-ui") != "1":
+                        return JSONResponse(envelope(errors=[{"code": "FORBIDDEN", "path": "", "message": "UI-Kopfzeile fehlt"}]), 403)
+            if role is None:
+                return JSONResponse(envelope(errors=[{"code": "UNAUTHORIZED", "path": "", "message": "Nicht angemeldet. App ueber die Startverknuepfung oeffnen."}]), 401)
+            request.state.role = role
+        resp = await call_next(request)
+        resp.headers["X-Content-Type-Options"] = "nosniff"
+        resp.headers["Referrer-Policy"] = "no-referrer"
+        resp.headers["Cache-Control"] = "no-store" if path.startswith("/api/") else resp.headers.get("Cache-Control", "no-cache")
+        if not path.startswith("/api/"):
+            resp.headers["Content-Security-Policy"] = ("default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; "
+                                                       "connect-src 'self'; frame-ancestors 'none'")
+        return resp
+
+    def handle(request: Request, fn: Callable[[], tuple[Any, list[Any]] | Any], ui_only: bool = False) -> JSONResponse:
+        if ui_only and getattr(request.state, "role", None) != "ui":
+            return JSONResponse(envelope(errors=[{"code": "FORBIDDEN_FOR_AGENT", "path": "",
+                                                  "message": "Nur die Oberflaeche darf diese Aktion ausfuehren"}]), 403)
+        try:
+            res = fn()
+            warnings: list[Any] = []
+            if isinstance(res, tuple) and len(res) == 2 and isinstance(res[1], list):
+                res, warnings = res
+            rev = state.project.revision if state.project else None
+            return JSONResponse(envelope(res, rev, warnings))
+        except CadError as e:
+            errs = e.to_list()
+            if state.project is not None:
+                state.project.last_errors = (state.project.last_errors + errs)[-10:]
+            return JSONResponse(envelope(None, state.project.revision if state.project else None, errors=errs), _http_status(errs))
+
+    async def body(request: Request) -> Any:
+        raw = await request.body()
+        if not raw:
+            return {}
+        return loads_strict(raw)
+
+    def model_for(proposal: str | None) -> tuple[Model, dict[str, Any] | None]:
+        p = state.require_project()
+        if proposal:
+            prop = p.get_proposal(proposal)
+            return p.proposal_model(prop), prop
+        return p.require_model(), None
+
+    # ------------------------------------------------------------ Start und statische Dateien
+    @app.get("/launch")
+    def launch(k: str = "") -> Response:
+        if not secrets.compare_digest(k, state.launch_key):
+            return JSONResponse(envelope(errors=[{"code": "UNAUTHORIZED", "path": "", "message": "Ungueltiger Startlink"}]), 401)
+        sid = secrets.token_urlsafe(32)
+        state.sessions.add(sid)
+        r = RedirectResponse("/", 303)
+        r.set_cookie("cadwb_s", sid, httponly=True, samesite="strict", path="/")
+        return r
+
+    @app.get("/")
+    def index() -> Response:
+        f = STATIC_DIR / "index.html"
+        if not f.exists():
+            return Response("Frontend nicht gebaut. Siehe docs/START.md", media_type="text/plain")
+        return FileResponse(f, media_type="text/html")
+
+    @app.get("/assets/{name}")
+    def assets(name: str) -> Response:
+        f = STATIC_DIR / "assets" / name
+        if "/" in name or "\\" in name or ".." in name or not f.is_file():
+            return Response(status_code=404)
+        return FileResponse(f, headers={"Cache-Control": "public, max-age=31536000, immutable"})
+
+    @app.get("/favicon.svg")
+    def favicon() -> Response:
+        f = STATIC_DIR / "favicon.svg"
+        return FileResponse(f) if f.exists() else Response(status_code=404)
+
+    # ------------------------------------------------------------ Zustand
+    @app.get("/api/state")
+    def get_state(request: Request) -> JSONResponse:
+        def fn() -> Any:
+            p = state.project
+            if p is None:
+                return {"project": None, "role": request.state.role}
+            return {
+                "role": request.state.role,
+                "project": {"name": p.root.name, "path": str(p.root) if request.state.role == "ui" else None,
+                            "read_only": p.read_only, "read_only_reason": p.read_only_reason, "load_error": p.load_error},
+                "model": dump_model(p.model) if p.model else None,
+                "history": p.history_info(),
+                "annotations": p.annotations(),
+                "proposals": p.list_proposals(),
+                "worker": state.engine.status(),
+            }
+        return handle(request, fn)
+
+    @app.get("/api/schema")
+    def get_schema(request: Request) -> JSONResponse:
+        from ..core.commands import Command
+        def fn() -> Any:
+            return {
+                "model": json_schema(), "batch": schema_for(Batch), "command": schema_for(Command),
+                "agent_forbidden_commands": sorted(AGENT_FORBIDDEN),
+                "examples": {
+                    "set_parameter": {"op": "set_parameter", "id": "hole_d", "value": 4.5},
+                    "add_feature_hole": {"op": "add_feature", "part": "plate", "feature": {
+                        "id": "hole_2", "op": "hole", "diameter": 3, "at": [70, 40, 3], "direction": "-Z", "through": True}},
+                    "add_feature_chamfer": {"op": "add_feature", "part": "case", "feature": {
+                        "id": "ch_1", "op": "chamfer", "size": 1,
+                        "edges": {"type": "line", "parallel": "Z", "at": {"x": "min", "y": "min"}, "count": 1}}},
+                    "update_feature": {"op": "update_feature", "part": "plate", "id": "mount", "set": {"at": [12, 10, -1]}},
+                    "add_part": {"op": "add_part", "part": {"id": "spacer", "label": "Abstandshalter", "features": [
+                        {"id": "body", "op": "cylinder", "diameter": 8, "height": 5, "at": [0, 0, 0]}]}},
+                    "set_pose": {"op": "set_pose", "part": "lid", "kind": "assembly",
+                                 "pose": {"rotation": [180, 0, 0], "translation": [0, {"ref": "depth"}, {"ref": "total_h"}]}},
+                    "batch": {"base_revision": "<revision aus context>", "summary": "Kurzbeschreibung",
+                              "commands": [{"op": "set_parameter", "id": "hole_d", "value": 4.5}]},
+                },
+                "conventions": {"units": "mm, Grad", "axes": "rechtshaendig, Z oben",
+                                "box_origin": "Ecke mit minimalen Koordinaten", "cylinder_origin": "Mittelpunkt der unteren Kreisflaeche, waechst entlang +Achse",
+                                "pose": "Drehung intrinsisch um lokale X, dann Y, dann Z (Rx*Ry*Rz), Translation zuletzt"},
+            }
+        return handle(request, fn)
+
+    @app.get("/api/build")
+    def get_build(request: Request, quality: str = "normal", proposal: str | None = None, mesh: int = 1) -> JSONResponse:
+        def fn() -> Any:
+            m, _ = model_for(proposal)
+            return state.engine.call("build", model_data=dump_model(m), quality=quality, mesh=bool(mesh))
+        return handle(request, fn)
+
+    @app.get("/api/report")
+    def get_report(request: Request, proposal: str | None = None) -> JSONResponse:
+        def fn() -> Any:
+            m, _ = model_for(proposal)
+            rep = state.engine.call("report", model_data=dump_model(m))
+            p = state.require_project()
+            if proposal is None and p.revision:
+                from ..core.jsonio import atomic_write_json
+                try:
+                    atomic_write_json(p.root / "build" / p.revision / "report.json", rep)
+                except CadError:
+                    pass
+            return rep
+        return handle(request, fn)
+
+    @app.get("/api/context")
+    def get_context(request: Request, proposal: str | None = None, offset: int = 0) -> JSONResponse:
+        def fn() -> Any:
+            m, prop = model_for(proposal)
+            data = dump_model(m)
+            b = state.engine.call("build", model_data=data, mesh=False)
+            try:
+                rep = state.engine.call("report", model_data=data)
+            except CadError:
+                rep = None
+            p = state.require_project()
+            ctx = insight.context(p, m, b, rep, offset, prop)
+            pins = [x for x in p.annotations().get("pins", []) if not x.get("resolved")]
+            if pins:
+                st = state.engine.call("pins", model_data=data, pins=pins)["pins"]
+                for x in ctx["open_pins"]:
+                    s = st.get(x["id"], {})
+                    x["stale"] = bool(s.get("stale")) or x.get("revision") != revision_of(m)
+                    x["geometry_matches"] = not s.get("stale", True)
+            return ctx
+        return handle(request, fn)
+
+    @app.get("/api/inspect")
+    def get_inspect(request: Request, part: str, proposal: str | None = None) -> JSONResponse:
+        def fn() -> Any:
+            m, _ = model_for(proposal)
+            pm = m.part(part)
+            b = state.engine.call("build", model_data=dump_model(m), mesh=False)["parts"][part]
+            return {"part": pm.model_dump(mode="json", exclude_defaults=True) | {"id": pm.id, "role": pm.role},
+                    "ok": b["ok"], "steps": b["steps"], "errors": b["errors"], "metrics": b.get("metrics"),
+                    "assembly_metrics": b.get("assembly_metrics"), "print_metrics": b.get("print_metrics"),
+                    "matrices": b["matrices"]}
+        return handle(request, fn)
+
+    @app.get("/api/diff")
+    def get_diff(request: Request, proposal: str) -> JSONResponse:
+        def fn() -> Any:
+            p = state.require_project()
+            prop = p.get_proposal(proposal)
+            new = p.proposal_model(prop)
+            base = _base_model(p, prop)
+            bo = state.engine.call("build", model_data=dump_model(base), mesh=False)
+            bn = state.engine.call("build", model_data=dump_model(new), mesh=False)
+            ro = _try(lambda: state.engine.call("report", model_data=dump_model(base)))
+            rn = _try(lambda: state.engine.call("report", model_data=dump_model(new)))
+            d = insight.diff(base, new, bo, bn, ro, rn)
+            d["proposal"] = {k: prop.get(k) for k in ("id", "summary", "status", "stale", "tampered", "base_revision",
+                                                      "result_revision", "content_hash", "errors", "origin", "created")}
+            d["commands"] = prop["commands"]
+            return d
+        return handle(request, fn)
+
+    # ------------------------------------------------------------ Aenderungen (nur UI)
+    @app.post("/api/commands")
+    async def post_commands(request: Request) -> JSONResponse:
+        b = await _safe_body(request)
+        if isinstance(b, JSONResponse):
+            return b
+        return handle(request, lambda: state.require_project().apply(b.get("commands"), b.get("base_revision", ""),
+                                                                     str(b.get("summary", ""))[:200], "user"), ui_only=True)
+
+    @app.post("/api/preview")
+    async def post_preview(request: Request) -> JSONResponse:
+        b = await _safe_body(request)
+        if isinstance(b, JSONResponse):
+            return b
+
+        def fn() -> Any:
+            p = state.require_project()
+            m = p.preview(b.get("commands"), b.get("base_revision", ""))
+            return state.engine.call("build", model_data=dump_model(m), quality=b.get("quality", "preview"),
+                                     supersede="preview")
+        return handle(request, fn, ui_only=True)
+
+    @app.post("/api/undo")
+    def post_undo(request: Request) -> JSONResponse:
+        return handle(request, lambda: {"revision": state.require_project().undo()}, ui_only=True)
+
+    @app.post("/api/redo")
+    def post_redo(request: Request) -> JSONResponse:
+        return handle(request, lambda: {"revision": state.require_project().redo()}, ui_only=True)
+
+    @app.post("/api/reload")
+    def post_reload(request: Request) -> JSONResponse:
+        return handle(request, lambda: state.require_project().reload_external(), ui_only=True)
+
+    @app.post("/api/restore")
+    def post_restore(request: Request) -> JSONResponse:
+        return handle(request, lambda: {"revision": state.require_project().restore_last_valid()}, ui_only=True)
+
+    @app.post("/api/selector")
+    async def post_selector(request: Request) -> JSONResponse:
+        b = await _safe_body(request)
+        if isinstance(b, JSONResponse):
+            return b
+
+        def fn() -> Any:
+            m = state.require_project().require_model()
+            return state.engine.call("selector", model_data=dump_model(m), part=str(b.get("part")), edge=int(b.get("edge", -1)))
+        return handle(request, fn)
+
+    @app.post("/api/measure")
+    async def post_measure(request: Request) -> JSONResponse:
+        b = await _safe_body(request)
+        if isinstance(b, JSONResponse):
+            return b
+
+        def fn() -> Any:
+            m, _ = model_for(b.get("proposal"))
+            return state.engine.call("measure", model_data=dump_model(m), a=b["a"], b=b.get("b"),
+                                     mode=b.get("mode", "assembly"))
+        return handle(request, fn)
+
+    # ------------------------------------------------------------ Vorschlaege
+    @app.get("/api/proposals")
+    def list_props(request: Request) -> JSONResponse:
+        return handle(request, lambda: state.require_project().list_proposals())
+
+    @app.get("/api/proposals/{pid}")
+    def get_prop(request: Request, pid: str) -> JSONResponse:
+        return handle(request, lambda: state.require_project().get_proposal(pid))
+
+    @app.post("/api/proposals")
+    async def post_prop(request: Request) -> JSONResponse:
+        b = await _safe_body(request)
+        if isinstance(b, JSONResponse):
+            return b
+        # Vorschlaege sind immer Agentenvorschlaege: Sperren und Grenzen bleiben unangetastet
+        return handle(request, lambda: state.require_project().create_proposal(b, "agent"))
+
+    @app.post("/api/proposals/{pid}/accept")
+    async def accept_prop(request: Request, pid: str) -> JSONResponse:
+        b = await _safe_body(request)
+        if isinstance(b, JSONResponse):
+            return b
+        return handle(request, lambda: state.require_project().accept_proposal(pid, str(b.get("content_hash", ""))), ui_only=True)
+
+    @app.post("/api/proposals/{pid}/reject")
+    def reject_prop(request: Request, pid: str) -> JSONResponse:
+        return handle(request, lambda: state.require_project().reject_proposal(pid), ui_only=True)
+
+    # ------------------------------------------------------------ Annotationen
+    @app.post("/api/annotations")
+    async def post_annotations(request: Request) -> JSONResponse:
+        b = await _safe_body(request)
+        if isinstance(b, JSONResponse):
+            return b
+
+        def fn() -> Any:
+            p = state.require_project()
+            action = b.get("action")
+
+            def mutate(a: dict[str, Any]) -> None:
+                if action == "add_pin":
+                    pin = b["pin"]
+                    for k in ("part", "point", "normal", "comment"):
+                        if k not in pin:
+                            raise CadError("SCHEMA_INVALID", f"Pin braucht '{k}'")
+                    p.require_model().part(pin["part"])
+                    a["pins"].append({
+                        "id": "pin-" + secrets.token_hex(3), "part": pin["part"], "feature": pin.get("feature"),
+                        "point": [float(x) for x in pin["point"]][:3], "normal": [float(x) for x in pin["normal"]][:3],
+                        "camera": pin.get("camera"), "revision": p.revision, "comment": str(pin["comment"])[:1000],
+                        "created": _dt.datetime.now().isoformat(timespec="seconds")})
+                elif action == "update_pin":
+                    for x in a["pins"]:
+                        if x["id"] == b["id"]:
+                            if "comment" in b:
+                                x["comment"] = str(b["comment"])[:1000]
+                            if "resolved" in b:
+                                x["resolved"] = bool(b["resolved"])
+                            break
+                    else:
+                        raise CadError("NOT_FOUND", "Pin nicht gefunden")
+                elif action == "remove_pin":
+                    a["pins"] = [x for x in a["pins"] if x["id"] != b["id"]]
+                elif action == "add_note":
+                    n = b["note"]
+                    a["print_notes"].append({
+                        "id": "note-" + secrets.token_hex(3), "revision": p.revision,
+                        **{k: str(n.get(k, ""))[:200] for k in ("test_value", "printer", "nozzle", "material", "layer_height", "result")},
+                        "created": _dt.datetime.now().isoformat(timespec="seconds")})
+                elif action == "remove_note":
+                    a["print_notes"] = [x for x in a["print_notes"] if x["id"] != b["id"]]
+                elif action == "set_favorites":
+                    fav = [str(x) for x in b.get("favorites", [])][:30]
+                    a["favorites"] = fav
+                else:
+                    raise CadError("SCHEMA_INVALID", f"Unbekannte Aktion '{action}'")
+            return p.update_annotations(mutate)
+        return handle(request, fn, ui_only=True)
+
+    @app.get("/api/pins/status")
+    def pins_status(request: Request) -> JSONResponse:
+        def fn() -> Any:
+            p = state.require_project()
+            pins = p.annotations().get("pins", [])
+            if not pins or p.model is None:
+                return {"pins": {}}
+            return state.engine.call("pins", model_data=dump_model(p.model), pins=pins)
+        return handle(request, fn)
+
+    # ------------------------------------------------------------ Export, Test, Varianten
+    @app.post("/api/export")
+    async def post_export(request: Request) -> JSONResponse:
+        b = await _safe_body(request)
+        if isinstance(b, JSONResponse):
+            return b
+
+        def fn() -> Any:
+            fm = b.get("formats") or ["stl", "step"]
+            if not set(fm) <= {"stl", "step"}:
+                raise CadError("SCHEMA_INVALID", "Formate: stl, step")
+            res = state.require_project().export(b.get("parts"), fm, bool(b.get("step_per_part")), bool(b.get("confirm")))
+            return res, res.get("warnings", [])
+        return handle(request, fn)
+
+    @app.post("/api/testfit")
+    def post_testfit(request: Request) -> JSONResponse:
+        return handle(request, lambda: state.require_project().testfit())
+
+    @app.post("/api/open-folder")
+    async def open_folder(request: Request) -> JSONResponse:
+        b = await _safe_body(request)
+        if isinstance(b, JSONResponse):
+            return b
+
+        def fn() -> Any:
+            p = state.require_project()
+            sub = str(b.get("dir", ""))
+            target = check_within(p.root, p.root / "exports" / sub) if sub else check_within(p.root, p.root / "exports")
+            if not target.is_dir():
+                raise CadError("NOT_FOUND", "Exportordner existiert nicht")
+            if sys.platform == "win32":
+                os.startfile(str(target))  # type: ignore[attr-defined]
+            elif sys.platform == "darwin":
+                subprocess.Popen(["open", str(target)])
+            else:
+                subprocess.Popen(["xdg-open", str(target)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            return {"opened": target.name}
+        return handle(request, fn, ui_only=True)
+
+    @app.post("/api/variant")
+    async def post_variant(request: Request) -> JSONResponse:
+        b = await _safe_body(request)
+        if isinstance(b, JSONResponse):
+            return b
+        return handle(request, lambda: state.require_project().save_variant(str(b.get("name", ""))), ui_only=True)
+
+    # ------------------------------------------------------------ Projekte
+    @app.post("/api/project/open")
+    async def project_open(request: Request) -> JSONResponse:
+        b = await _safe_body(request)
+        if isinstance(b, JSONResponse):
+            return b
+
+        def fn() -> Any:
+            path = Path(str(b.get("path", "")))
+            if not path.is_absolute():
+                raise CadError("INVALID_PATH", "Absoluten Ordnerpfad angeben")
+            p = state.open_project(canonical(path))
+            return {"name": p.root.name}
+        return handle(request, fn, ui_only=True)
+
+    @app.post("/api/project/new")
+    async def project_new(request: Request) -> JSONResponse:
+        b = await _safe_body(request)
+        if isinstance(b, JSONResponse):
+            return b
+
+        def fn() -> Any:
+            path = Path(str(b.get("path", "")))
+            if not path.is_absolute():
+                raise CadError("INVALID_PATH", "Absoluten Ordnerpfad angeben")
+            root = create_project(path, str(b.get("template", "empty")))
+            p = state.open_project(root)
+            return {"name": p.root.name}
+        return handle(request, fn, ui_only=True)
+
+    @app.post("/api/project/pick-folder")
+    def pick_folder(request: Request) -> JSONResponse:
+        def fn() -> Any:
+            return {"path": _native_folder_dialog()}
+        return handle(request, fn, ui_only=True)
+
+    @app.post("/api/worker/restart")
+    def worker_restart(request: Request) -> JSONResponse:
+        def fn() -> Any:
+            state.engine.restart()
+            return state.engine.status()
+        return handle(request, fn, ui_only=True)
+
+    @app.post("/api/debug/kill-worker")
+    def kill_worker(request: Request) -> JSONResponse:
+        def fn() -> Any:
+            if not state.debug:
+                raise CadError("FORBIDDEN_FOR_AGENT", "Nur im Testmodus (CADWB_DEBUG=1)")
+            state.engine.kill_for_test()
+            return state.engine.status()
+        return handle(request, fn, ui_only=True)
+
+    @app.post("/api/debug/sleep")
+    def debug_sleep(request: Request, seconds: float = 2, timeout: float = 1) -> JSONResponse:
+        def fn() -> Any:
+            if not state.debug:
+                raise CadError("FORBIDDEN_FOR_AGENT", "Nur im Testmodus (CADWB_DEBUG=1)")
+            return state.engine.call("sleep", timeout=timeout, seconds=seconds)
+        return handle(request, fn, ui_only=True)
+
+    @app.post("/api/shutdown")
+    def shutdown(request: Request) -> JSONResponse:
+        def fn() -> Any:
+            if state.shutdown_cb:
+                threading.Timer(0.2, state.shutdown_cb).start()
+            return {"stopping": True}
+        return handle(request, fn, ui_only=True)
+
+    async def _safe_body(request: Request) -> Any:
+        try:
+            b = await body(request)
+        except CadError as e:
+            errs = e.to_list()
+            return JSONResponse(envelope(errors=errs), _http_status(errs))
+        if not isinstance(b, dict):
+            return JSONResponse(envelope(errors=[{"code": "SCHEMA_INVALID", "path": "", "message": "JSON-Objekt erwartet"}]), 400)
+        return b
+
+    return app
+
+
+def _try(fn: Callable[[], Any]) -> Any:
+    try:
+        return fn()
+    except CadError:
+        return None
+
+
+def _base_model(p: Project, prop: dict[str, Any]) -> Model:
+    from ..core.jsonio import load_file
+    from ..core.model import parse_model
+    if prop["base_revision"] == p.revision:
+        return p.require_model()
+    f = p.history_dir / f"{prop['base_revision']}.json"
+    if not f.exists():
+        raise CadError("REVISION_CONFLICT", "Basisstand des Vorschlags ist nicht mehr verfuegbar")
+    return parse_model(load_file(f))
+
+
+def _native_folder_dialog() -> str | None:
+    """Native Ordnerauswahl im lokalen Prozess (tkinter in eigenem Prozess, damit der Server nicht blockiert)."""
+    code = ("import tkinter as tk; from tkinter import filedialog; r=tk.Tk(); r.withdraw(); r.attributes('-topmost', True); "
+            "print(filedialog.askdirectory(title='Projektordner waehlen') or '')")
+    try:
+        out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=600)
+    except (OSError, subprocess.TimeoutExpired):
+        raise CadError("SERVICE_UNAVAILABLE", "Native Ordnerauswahl nicht verfuegbar", hint="Pfad von Hand eingeben") from None
+    if out.returncode != 0:
+        raise CadError("SERVICE_UNAVAILABLE", "Native Ordnerauswahl nicht verfuegbar", hint="Pfad von Hand eingeben")
+    path = out.stdout.strip()
+    return path or None

@@ -1,0 +1,400 @@
+"""Typisierte Aenderungsbefehle. UI und Agenten aendern das Modell ausschliesslich hierueber.
+
+Ein Stapel wird vollstaendig validiert und atomar angewandt (ein Undo-Schritt).
+"""
+from __future__ import annotations
+
+import copy
+from typing import Annotated, Any, Literal, Union
+
+from pydantic import BaseModel, ConfigDict, Field, StrictBool
+
+from .errors import CadError, Issue
+from .jsonio import content_hash
+from .model import (ID_RE, Expr, Feature, Id, ManualCheck, Model, Number, Parameter, Part, Pose,
+                    Requirement, Settings, collect_refs, dump_model, parse_model)
+from .validate import validate_semantics
+
+MAX_COMMANDS = 200
+
+
+class _Cmd(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class AddParameter(_Cmd):
+    op: Literal["add_parameter"]
+    id: Id
+    parameter: Parameter
+
+
+class SetParameter(_Cmd):
+    op: Literal["set_parameter"]
+    id: Id
+    value: Number
+
+
+class SetParameterMeta(_Cmd):
+    """Nur UI: Grenzen, Sperre, Bezeichnung, Art."""
+    op: Literal["set_parameter_meta"]
+    id: Id
+    min: Number | None = None
+    max: Number | None = None
+    locked: StrictBool | None = None
+    label: str | None = None
+    kind: Literal["length", "wall", "clearance", "angle", "count", "factor"] | None = None
+    clear_min: StrictBool = False
+    clear_max: StrictBool = False
+
+
+class RemoveParameter(_Cmd):
+    op: Literal["remove_parameter"]
+    id: Id
+
+
+class AddPart(_Cmd):
+    op: Literal["add_part"]
+    part: Part
+
+
+class UpdatePart(_Cmd):
+    op: Literal["update_part"]
+    id: Id
+    label: str | None = None
+    role: Literal["print", "reference"] | None = None
+    color: str | None = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
+    material_label: str | None = None
+
+
+class RemovePart(_Cmd):
+    op: Literal["remove_part"]
+    id: Id
+
+
+class DuplicatePart(_Cmd):
+    op: Literal["duplicate_part"]
+    id: Id
+    new_id: Id
+    label: str | None = None
+    offset: tuple[Number, Number, Number] = (0.0, 0.0, 0.0)
+
+
+class AddFeature(_Cmd):
+    op: Literal["add_feature"]
+    part: Id
+    feature: Feature
+
+
+class UpdateFeature(_Cmd):
+    """Felder eines Features teilweise ersetzen. 'id' und 'op' sind unveraenderlich."""
+    op: Literal["update_feature"]
+    part: Id
+    id: Id
+    set: dict[str, Any]
+
+
+class RemoveFeature(_Cmd):
+    op: Literal["remove_feature"]
+    part: Id
+    id: Id
+
+
+class SetPose(_Cmd):
+    op: Literal["set_pose"]
+    part: Id
+    kind: Literal["assembly", "print"]
+    pose: Pose | None = None
+
+
+class SetSettings(_Cmd):
+    """Nur UI."""
+    op: Literal["set_settings"]
+    settings: Settings
+
+
+class SetRequirement(_Cmd):
+    """Nur UI: Anforderung anlegen oder ersetzen."""
+    op: Literal["set_requirement"]
+    requirement: Requirement
+
+
+class RemoveRequirement(_Cmd):
+    op: Literal["remove_requirement"]
+    id: Id
+
+
+class SetManualCheck(_Cmd):
+    op: Literal["set_manual_check"]
+    check: ManualCheck
+
+
+Command = Annotated[Union[AddParameter, SetParameter, SetParameterMeta, RemoveParameter, AddPart, UpdatePart,
+                          RemovePart, DuplicatePart, AddFeature, UpdateFeature, RemoveFeature, SetPose,
+                          SetSettings, SetRequirement, RemoveRequirement, SetManualCheck],
+                    Field(discriminator="op")]
+
+AGENT_FORBIDDEN = {"set_parameter_meta", "set_settings", "set_requirement", "remove_requirement", "set_manual_check"}
+
+
+class Batch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    base_revision: str
+    summary: str = Field(max_length=500)
+    commands: list[Command] = Field(min_length=1, max_length=MAX_COMMANDS)
+
+
+def revision_of(model: Model) -> str:
+    return "r" + content_hash(dump_model(model))[:16]
+
+
+def parse_commands(raw: Any) -> list[Any]:
+    from pydantic import TypeAdapter, ValidationError
+    if not isinstance(raw, list):
+        raise CadError("SCHEMA_INVALID", "commands muss eine Liste sein", path="commands")
+    if len(raw) > MAX_COMMANDS:
+        raise CadError("INPUT_TOO_LARGE", f"Hoechstens {MAX_COMMANDS} Befehle je Stapel", path="commands")
+    ta = TypeAdapter(list[Command])
+    try:
+        return ta.validate_python(raw)
+    except ValidationError as e:
+        issues = []
+        for err in e.errors(include_url=False):
+            loc = "commands/" + "/".join(str(x) for x in err.get("loc", ()))
+            msg = err.get("msg", "").replace("Value error, ", "")
+            if err.get("type") == "extra_forbidden":
+                msg = f"Unbekanntes Feld '{loc.split('/')[-1]}'"
+            issues.append(Issue("SCHEMA_INVALID", msg, loc))
+        raise CadError.many(issues) from None
+
+
+def parse_batch(raw: Any) -> Batch:
+    from pydantic import ValidationError
+    if not isinstance(raw, dict):
+        raise CadError("SCHEMA_INVALID", "Vorschlag muss ein JSON-Objekt sein")
+    cmds = parse_commands(raw.get("commands", None))
+    rest = {k: v for k, v in raw.items() if k != "commands"}
+    try:
+        b = Batch.model_validate({**rest, "commands": [c.model_dump(mode="json") for c in cmds]})
+    except ValidationError as e:
+        issues = [Issue("SCHEMA_INVALID", err.get("msg", "") if err.get("type") != "extra_forbidden"
+                        else f"Unbekanntes Feld '{err['loc'][-1]}'", "/".join(str(x) for x in err.get("loc", ())))
+                  for err in e.errors(include_url=False)]
+        raise CadError.many(issues) from None
+    return b
+
+
+def _param_users(data: dict[str, Any], pid: str) -> list[str]:
+    users = []
+    for qid, q in data["parameters"].items():
+        refs: set[str] = set()
+        collect_refs(q, refs)
+        if pid in refs and qid != pid:
+            users.append(f"parameters/{qid}")
+    for p in data["parts"]:
+        refs = set()
+        collect_refs(p, refs)
+        if pid in refs:
+            users.append(f"parts/{p['id']}")
+    for r in data.get("requirements", []):
+        refs = set()
+        collect_refs(r, refs)
+        if pid in refs:
+            users.append(f"requirements/{r['id']}")
+    return users
+
+
+def _find_part(data: dict[str, Any], pid: str, path: str) -> dict[str, Any]:
+    for p in data["parts"]:
+        if p["id"] == pid:
+            return p
+    raise CadError("NOT_FOUND", f"Teil '{pid}' existiert nicht", path=path, ids=[pid])
+
+
+def _find_feature(part: dict[str, Any], fid: str, path: str) -> tuple[int, dict[str, Any]]:
+    for i, f in enumerate(part["features"]):
+        if f["id"] == fid:
+            return i, f
+    raise CadError("NOT_FOUND", f"Feature '{fid}' existiert nicht in Teil '{part['id']}'", path=path,
+                   ids=[part["id"], fid])
+
+
+def _new_feature_id(existing: set[str], base: str) -> str:
+    base = base[:40]
+    i = 2
+    while f"{base}_{i}" in existing:
+        i += 1
+    return f"{base}_{i}"
+
+
+def apply_commands(model: Model, commands: list[Any], origin: Literal["user", "agent"] = "user") -> Model:
+    """Wendet einen Stapel an. Liefert ein neues, semantisch gueltiges Modell oder wirft CadError."""
+    data = copy.deepcopy(dump_model(model))
+    data.setdefault("requirements", [])
+    data.setdefault("manual_checks", [])
+    for idx, c in enumerate(commands):
+        path = f"commands/{idx}"
+        op = c.op
+        if origin == "agent" and op in AGENT_FORBIDDEN:
+            raise CadError("FORBIDDEN_FOR_AGENT", f"Befehl '{op}' ist nur in der Oberflaeche erlaubt", path=path,
+                           hint="Grenzen, Sperren, Anforderungen und Einstellungen aendert nur der Benutzer")
+        params = data["parameters"]
+        if op == "add_parameter":
+            if c.id in params:
+                raise CadError("ID_EXISTS", f"Parameter '{c.id}' existiert bereits", path=path, ids=[c.id],
+                               hint="set_parameter verwenden")
+            params[c.id] = c.parameter.model_dump(mode="json", exclude_defaults=True)
+        elif op == "set_parameter":
+            p = params.get(c.id)
+            if p is None:
+                raise CadError("NOT_FOUND", f"Parameter '{c.id}' existiert nicht", path=path, ids=[c.id])
+            if "expr" in p:
+                raise CadError("READ_ONLY", f"'{c.id}' ist abgeleitet und nur lesbar", path=path, ids=[c.id],
+                               hint="Die zugrunde liegenden Parameter aendern")
+            if p.get("locked") and origin == "agent":
+                raise CadError("LOCKED", f"Parameter '{c.id}' ist gesperrt", path=path, ids=[c.id],
+                               hint="Nur der Benutzer kann die Sperre in der Oberflaeche aufheben")
+            if p.get("locked"):
+                raise CadError("LOCKED", f"Parameter '{c.id}' ist gesperrt. Erst in den Eigenschaften entsperren.",
+                               path=path, ids=[c.id])
+            mn, mx = p.get("min"), p.get("max")
+            if (mn is not None and c.value < mn) or (mx is not None and c.value > mx):
+                raise CadError("OUT_OF_RANGE", f"{c.id} = {c.value:g} liegt ausserhalb [{mn}, {mx}]", path=path,
+                               ids=[c.id])
+            p["value"] = c.value
+        elif op == "set_parameter_meta":
+            p = params.get(c.id)
+            if p is None:
+                raise CadError("NOT_FOUND", f"Parameter '{c.id}' existiert nicht", path=path, ids=[c.id])
+            for k in ("min", "max", "locked", "label", "kind"):
+                v = getattr(c, k)
+                if v is not None:
+                    p[k] = v
+            if c.clear_min:
+                p.pop("min", None)
+            if c.clear_max:
+                p.pop("max", None)
+        elif op == "remove_parameter":
+            if c.id not in params:
+                raise CadError("NOT_FOUND", f"Parameter '{c.id}' existiert nicht", path=path, ids=[c.id])
+            if params[c.id].get("locked") and origin == "agent":
+                raise CadError("LOCKED", f"Parameter '{c.id}' ist gesperrt", path=path, ids=[c.id])
+            users = _param_users(data, c.id)
+            if users:
+                raise CadError("HAS_DEPENDENTS", f"Parameter '{c.id}' wird noch verwendet", path=path,
+                               ids=[c.id] + users, hint="Verwendungen zuerst entfernen: " + ", ".join(users))
+            del params[c.id]
+        elif op == "add_part":
+            if any(p["id"] == c.part.id for p in data["parts"]):
+                raise CadError("ID_EXISTS", f"Teil '{c.part.id}' existiert bereits", path=path, ids=[c.part.id])
+            data["parts"].append(c.part.model_dump(mode="json", exclude_defaults=True) | {
+                "id": c.part.id, "label": c.part.label,
+                "features": [f.model_dump(mode="json", exclude_defaults=True) | {"op": f.op, "id": f.id}
+                             for f in c.part.features]})
+        elif op == "update_part":
+            p = _find_part(data, c.id, path)
+            for k in ("label", "role", "color", "material_label"):
+                v = getattr(c, k)
+                if v is not None:
+                    p[k] = v
+        elif op == "remove_part":
+            p = _find_part(data, c.id, path)
+            data["parts"].remove(p)
+        elif op == "duplicate_part":
+            src = _find_part(data, c.id, path)
+            if any(p["id"] == c.new_id for p in data["parts"]):
+                raise CadError("ID_EXISTS", f"Teil '{c.new_id}' existiert bereits", path=path, ids=[c.new_id])
+            dup = copy.deepcopy(src)
+            dup["id"] = c.new_id
+            dup["label"] = c.label or f"{src['label']} (Kopie)"
+            # Feature-IDs sind je Teil eindeutig; die Kopie bekommt eigene, stabile IDs
+            dup["features"] = [dict(f, id=f"{f['id']}") for f in dup["features"]]
+            if any(c.offset):
+                pose = dup.get("assembly_pose") or {}
+                t = pose.get("translation", [0, 0, 0])
+                pose["translation"] = [{"add": [t[i], c.offset[i]]} if c.offset[i] else t[i] for i in range(3)]
+                dup["assembly_pose"] = pose
+            data["parts"].append(dup)
+        elif op == "add_feature":
+            p = _find_part(data, c.part, path)
+            if any(f["id"] == c.feature.id for f in p["features"]):
+                raise CadError("ID_EXISTS", f"Feature '{c.feature.id}' existiert bereits in '{c.part}'", path=path,
+                               ids=[c.part, c.feature.id])
+            if c.feature.op in ("box", "cylinder"):
+                raise CadError("SCHEMA_INVALID", "Startkoerper nur ueber add_part. Fuer Vereinigung add_box/add_cylinder",
+                               path=path)
+            p["features"].append(c.feature.model_dump(mode="json", exclude_defaults=True) | {"op": c.feature.op, "id": c.feature.id})
+        elif op == "update_feature":
+            p = _find_part(data, c.part, path)
+            i, f = _find_feature(p, c.id, path)
+            for k, v in c.set.items():
+                if k in ("id", "op"):
+                    raise CadError("SCHEMA_INVALID", f"'{k}' eines Features ist unveraenderlich", path=f"{path}/set/{k}")
+                if v is None:
+                    f.pop(k, None)
+                else:
+                    f[k] = v
+        elif op == "remove_feature":
+            p = _find_part(data, c.part, path)
+            i, f = _find_feature(p, c.id, path)
+            if i == 0 and len(p["features"]) > 1:
+                raise CadError("HAS_DEPENDENTS", "Startkoerper kann nicht geloescht werden, solange weitere Schritte folgen",
+                               path=path, ids=[c.part] + [x["id"] for x in p["features"][1:]])
+            if i == 0:
+                raise CadError("HAS_DEPENDENTS", "Letzter Schritt eines Teils: Teil statt Feature entfernen", path=path,
+                               ids=[c.part])
+            p["features"].pop(i)
+        elif op == "set_pose":
+            p = _find_part(data, c.part, path)
+            key = "assembly_pose" if c.kind == "assembly" else "print_pose"
+            if c.pose is None:
+                p.pop(key, None)
+            else:
+                p[key] = c.pose.model_dump(mode="json")
+        elif op == "set_settings":
+            data["settings"] = c.settings.model_dump(mode="json", exclude_none=True)
+        elif op == "set_requirement":
+            reqs = data["requirements"]
+            d = c.requirement.model_dump(mode="json", exclude_defaults=True) | {"id": c.requirement.id}
+            for i, r in enumerate(reqs):
+                if r["id"] == c.requirement.id:
+                    reqs[i] = d
+                    break
+            else:
+                reqs.append(d)
+        elif op == "remove_requirement":
+            reqs = data["requirements"]
+            if not any(r["id"] == c.id for r in reqs):
+                raise CadError("NOT_FOUND", f"Anforderung '{c.id}' existiert nicht", path=path)
+            data["requirements"] = [r for r in reqs if r["id"] != c.id]
+        elif op == "set_manual_check":
+            mc = data["manual_checks"]
+            d = c.check.model_dump(mode="json")
+            data["manual_checks"] = [x for x in mc if x["id"] != c.check.id] + [d]
+        else:  # pragma: no cover
+            raise CadError("SCHEMA_INVALID", f"Unbekannter Befehl {op}", path=path)
+
+    new = parse_model(data)
+    if origin == "agent":
+        _check_agent_invariants(model, new)
+    validate_semantics(new)
+    return new
+
+
+def _check_agent_invariants(old: Model, new: Model) -> None:
+    """Sperren, Grenzen und Anforderungen bleiben bei Agentenvorschlaegen unveraendert."""
+    for pid, p in old.parameters.items():
+        q = new.parameters.get(pid)
+        if q is None:
+            continue
+        if p.locked and q.model_dump() != p.model_dump():
+            raise CadError("LOCKED", f"Gesperrter Parameter '{pid}' darf nicht geaendert werden", ids=[pid])
+        if (p.min, p.max, p.locked, p.kind) != (q.min, q.max, q.locked, q.kind):
+            raise CadError("FORBIDDEN_FOR_AGENT", f"Grenzen oder Sperre von '{pid}' darf ein Agent nicht aendern", ids=[pid])
+    if [r.model_dump() for r in old.requirements] != [r.model_dump() for r in new.requirements]:
+        raise CadError("FORBIDDEN_FOR_AGENT", "Anforderungen darf ein Agent nicht aendern")
+    if old.settings.model_dump() != new.settings.model_dump():
+        raise CadError("FORBIDDEN_FOR_AGENT", "Einstellungen darf ein Agent nicht aendern")
+
+
+def is_valid_id(s: str) -> bool:
+    return bool(ID_RE.match(s))

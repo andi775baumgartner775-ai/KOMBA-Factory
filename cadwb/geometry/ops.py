@@ -1,0 +1,198 @@
+"""Geometrieauftraege. Werden im abgetrennten Worker (oder fuer die CLI im eigenen Prozess) ausgefuehrt.
+
+Eingaben sind reine Daten (Modell-JSON), Ausgaben sind JSON-faehige Dicts.
+"""
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+from build123d import GeomType, Vector
+
+from ..core.commands import revision_of
+from ..core.errors import CadError
+from ..core.model import parse_model
+from ..core.validate import validate_semantics
+from .build import (ModelBuild, _bbox, apply_matrix, build_model, kernel_versions, resolve_edges, selector_for_edge,
+                    solid_metrics)
+from .checks import full_report
+from .export import export_model, export_testfit
+from .tessellate import tessellate_solid
+
+_BUILDS: dict[str, ModelBuild] = {}
+_MODELS: dict[str, Any] = {}
+_TESS: dict[tuple[str, str], dict[str, Any]] = {}
+
+
+def _get(model_data: dict[str, Any]) -> tuple[Any, ModelBuild]:
+    model = parse_model(model_data)
+    rev = revision_of(model)
+    mb = _BUILDS.get(rev)
+    if mb is None:
+        env = validate_semantics(model)
+        mb = build_model(model, rev, env)
+        _BUILDS[rev] = mb
+        _MODELS[rev] = model
+        while len(_BUILDS) > 6:
+            k = next(iter(_BUILDS))
+            _BUILDS.pop(k)
+            _MODELS.pop(k, None)
+    return _MODELS[rev], mb
+
+
+def op_build(model_data: dict[str, Any], quality: str = "normal", mesh: bool = True) -> dict[str, Any]:
+    model, mb = _get(model_data)
+    parts = {}
+    for p in model.parts:
+        pb = mb.parts[p.id]
+        entry: dict[str, Any] = {
+            "ok": pb.solid is not None, "errors": pb.error or [], "steps": pb.steps, "key": pb.key,
+            "matrices": {k: v.round(12).tolist() for k, v in mb.matrices[p.id].items()},
+        }
+        if pb.solid is not None:
+            entry["metrics"] = solid_metrics(pb.solid)
+            entry["assembly_metrics"] = solid_metrics(apply_matrix(pb.solid, mb.matrices[p.id]["assembly"]))
+            entry["print_metrics"] = solid_metrics(apply_matrix(pb.solid, mb.matrices[p.id]["print"]))
+            if mesh:
+                tk = (pb.key, quality)
+                t = _TESS.get(tk)
+                if t is None:
+                    t = tessellate_solid(pb.solid, quality)
+                    _TESS[tk] = t
+                    while len(_TESS) > 64:
+                        _TESS.pop(next(iter(_TESS)))
+                entry["mesh"] = t
+        parts[p.id] = entry
+    return {"revision": mb.revision, "parts": parts, "errors": mb.errors,
+            "parameters": {k: round(v, 9) for k, v in mb.env.values.items()}, "kernel": kernel_versions()}
+
+
+def op_report(model_data: dict[str, Any]) -> dict[str, Any]:
+    model, mb = _get(model_data)
+    return full_report(model, mb)
+
+
+def op_metrics(model_data: dict[str, Any]) -> dict[str, Any]:
+    return op_build(model_data, mesh=False)
+
+
+def op_export(model_data: dict[str, Any], out_dir: str, parts: list[str] | None, formats: list[str],
+              step_per_part: bool = False) -> dict[str, Any]:
+    model, mb = _get(model_data)
+    rep = full_report(model, mb)
+    return {"manifest": export_model(model, mb, Path(out_dir), parts, tuple(formats), step_per_part, rep["checks"]),
+            "report": rep}
+
+
+def op_testfit(out_dir: str, revision: str) -> dict[str, Any]:
+    return export_testfit(Path(out_dir), revision)
+
+
+def op_selector(model_data: dict[str, Any], part: str, edge: int) -> dict[str, Any]:
+    model, mb = _get(model_data)
+    pb = mb.parts.get(part)
+    if pb is None or pb.solid is None:
+        raise CadError("NOT_FOUND", f"Teil '{part}' hat keinen gueltigen Koerper", ids=[part])
+    sel = selector_for_edge(pb.solid, edge)
+    from ..core.model import EdgeSelector
+    s = EdgeSelector.model_validate(sel)
+    hits = resolve_edges(pb.solid, s, mb.env, "selector", [part])  # wirft bei Mehrdeutigkeit
+    e = hits[0]
+    return {"selector": sel, "edge_length": round(e.length, 6)}
+
+
+def _world(mb: ModelBuild, part: str, mode: str) -> Any:
+    pb = mb.parts.get(part)
+    if pb is None or pb.solid is None:
+        raise CadError("NOT_FOUND", f"Teil '{part}' hat keinen gueltigen Koerper", ids=[part])
+    return apply_matrix(pb.solid, mb.matrices[part][mode])
+
+
+def _entity(mb: ModelBuild, ref: dict[str, Any], mode: str) -> tuple[str, Any]:
+    w = _world(mb, ref["part"], mode)
+    kind, i = ref["kind"], int(ref["index"])
+    coll = {"vertex": w.vertices(), "edge": w.edges(), "face": w.faces()}.get(kind)
+    if coll is None or not (0 <= i < len(coll)):
+        raise CadError("REFERENCE_UNRESOLVED", "Messobjekt gehoert nicht zum aktuellen Build", hint="Neu auswaehlen")
+    return kind, coll[i]
+
+
+def op_measure(model_data: dict[str, Any], a: dict[str, Any], b: dict[str, Any] | None, mode: str = "assembly") -> dict[str, Any]:
+    """Exakte Messung im Kernel. Ergebnisse sind Kernelwerte, keine Mesh-Naeherung."""
+    _, mb = _get(model_data)
+    ka, ea = _entity(mb, a, mode)
+    out: dict[str, Any] = {"exact": True, "revision": mb.revision}
+    if b is None:
+        if ka == "edge":
+            out["length"] = round(ea.length, 6)
+            if ea.geom_type == GeomType.CIRCLE:
+                out["diameter"] = round(2 * ea.radius, 6)
+                out["radius"] = round(ea.radius, 6)
+        elif ka == "face":
+            out["area"] = round(ea.area, 6)
+            if ea.geom_type == GeomType.PLANE:
+                n = ea.normal_at()
+                out["normal"] = [round(n.X, 6), round(n.Y, 6), round(n.Z, 6)]
+        elif ka == "vertex":
+            out["point"] = [round(ea.X, 6), round(ea.Y, 6), round(ea.Z, 6)]
+        return out
+    kb, eb = _entity(mb, b, mode)
+    if ka == "vertex" and kb == "vertex":
+        pa = np.array([ea.X, ea.Y, ea.Z])
+        pb_ = np.array([eb.X, eb.Y, eb.Z])
+        d = pb_ - pa
+        out.update({"kind": "point_distance", "distance": round(float(np.linalg.norm(d)), 6),
+                    "delta": [round(float(x), 6) for x in d]})
+        return out
+    if ka == "face" and kb == "face" and ea.geom_type == GeomType.PLANE and eb.geom_type == GeomType.PLANE:
+        na, nb = ea.normal_at(), eb.normal_at()
+        if abs(abs(na.dot(nb)) - 1) < 1e-9:
+            ca, cb = ea.center(), eb.center()
+            dist = abs((cb - ca).dot(na))
+            out.update({"kind": "parallel_planes", "distance": round(float(dist), 6)})
+            return out
+    out.update({"kind": "min_distance", "distance": round(float(ea.distance_to(eb)), 6)})
+    return out
+
+
+def op_pins(model_data: dict[str, Any], pins: list[dict[str, Any]]) -> dict[str, Any]:
+    """Pin gilt als aktuell, wenn sein lokaler Punkt noch auf der Oberflaeche des Teils liegt."""
+    _, mb = _get(model_data)
+    out = {}
+    for pin in pins:
+        pb = mb.parts.get(pin.get("part", ""))
+        if pb is None or pb.solid is None:
+            out[pin["id"]] = {"stale": True, "reason": "Teil fehlt oder ist ungueltig"}
+            continue
+        p = Vector(*pin["point"])
+        try:
+            d = min(f.distance_to(p) for f in pb.solid.faces())
+        except Exception:  # noqa: BLE001
+            out[pin["id"]] = {"stale": True, "reason": "Abstand nicht bestimmbar"}
+            continue
+        out[pin["id"]] = {"stale": d > 0.01, "distance": round(d, 6),
+                          "reason": "" if d <= 0.01 else f"Punkt liegt {d:.3f} mm neben der aktuellen Oberflaeche"}
+    return {"revision": mb.revision, "pins": out}
+
+
+def op_ping() -> dict[str, Any]:
+    return {"ok": True, "kernel": kernel_versions()}
+
+
+def op_sleep(seconds: float) -> dict[str, Any]:
+    """Nur fuer Tests: haengender Kernel."""
+    import time
+    time.sleep(seconds)
+    return {"slept": seconds}
+
+
+OPS = {"build": op_build, "report": op_report, "metrics": op_metrics, "export": op_export, "testfit": op_testfit,
+       "selector": op_selector, "measure": op_measure, "pins": op_pins, "ping": op_ping, "sleep": op_sleep}
+
+
+def dispatch(kind: str, kwargs: dict[str, Any]) -> dict[str, Any]:
+    fn = OPS.get(kind)
+    if fn is None:
+        raise CadError("INTERNAL", f"Unbekannter Geometrieauftrag {kind}")
+    return fn(**kwargs)

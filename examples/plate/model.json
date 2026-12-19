@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "units": "mm",
+  "parameters": {
+    "width": {
+      "value": 80,
+      "min": 40,
+      "max": 160
+    },
+    "hole_d": {
+      "value": 4,
+      "min": 1,
+      "max": 10
+    }
+  },
+  "parts": [
+    {
+      "id": "plate",
+      "label": "Grundplatte",
+      "role": "print",
+      "features": [
+        {
+          "id": "base",
+          "op": "box",
+          "size": [
+            {
+              "ref": "width"
+            },
+            50,
+            3
+          ],
+          "at": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "id": "mount",
+          "op": "cut_cylinder",
+          "diameter": {
+            "ref": "hole_d"
+          },
+          "height": 5,
+          "at": [
+            10,
+            10,
+            -1
+          ]
+        }
+      ]
+    }
+  ]
+}
