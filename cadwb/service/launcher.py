@@ -58,13 +58,22 @@ def main(argv: list[str] | None = None) -> int:
         server.should_exit = True
 
     state.shutdown_cb = stop
-    if args.print_url:
-        print(url, flush=True)
-    else:
-        print(f"CAD Workbench laeuft auf http://127.0.0.1:{port}  (Beenden in der App oder mit Strg+C)", flush=True)
-    if not args.no_browser:
-        threading.Timer(0.6, lambda: webbrowser.open(url)).start()
     engine.call("ping", timeout=60)  # Worker vorwaermen
+
+    def announce() -> None:
+        import time
+        while not server.started and not server.should_exit:
+            time.sleep(0.05)
+        if server.should_exit:
+            return
+        if args.print_url:
+            print(url, flush=True)
+        else:
+            print(f"CAD Workbench laeuft auf http://127.0.0.1:{port}  (Beenden in der App oder mit Strg+C)", flush=True)
+        if not args.no_browser:
+            webbrowser.open(url)
+
+    threading.Thread(target=announce, daemon=True).start()
     try:
         server.run()
     finally:
