@@ -1,0 +1,867 @@
+{
+  "$defs": {
+    "BoxFeature": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-z][a-z0-9_]{0,47}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Label"
+        },
+        "op": {
+          "enum": [
+            "box",
+            "add_box",
+            "cut_box"
+          ],
+          "title": "Op",
+          "type": "string"
+        },
+        "size": {
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "$ref": "#/$defs/Expr"
+            },
+            {
+              "$ref": "#/$defs/Expr"
+            },
+            {
+              "$ref": "#/$defs/Expr"
+            }
+          ],
+          "title": "Size",
+          "type": "array"
+        },
+        "at": {
+          "default": [
+            0,
+            0,
+            0
+          ],
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "$ref": "#/$defs/Expr"
+            },
+            {
+              "$ref": "#/$defs/Expr"
+            },
+            {
+              "$ref": "#/$defs/Expr"
+            }
+          ],
+          "title": "At",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "op",
+        "size"
+      ],
+      "title": "BoxFeature",
+      "type": "object"
+    },
+    "CylinderFeature": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-z][a-z0-9_]{0,47}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Label"
+        },
+        "op": {
+          "enum": [
+            "cylinder",
+            "add_cylinder",
+            "cut_cylinder"
+          ],
+          "title": "Op",
+          "type": "string"
+        },
+        "diameter": {
+          "$ref": "#/$defs/Expr"
+        },
+        "height": {
+          "$ref": "#/$defs/Expr"
+        },
+        "at": {
+          "default": [
+            0,
+            0,
+            0
+          ],
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "$ref": "#/$defs/Expr"
+            },
+            {
+              "$ref": "#/$defs/Expr"
+            },
+            {
+              "$ref": "#/$defs/Expr"
+            }
+          ],
+          "title": "At",
+          "type": "array"
+        },
+        "axis": {
+          "default": "Z",
+          "enum": [
+            "X",
+            "Y",
+            "Z"
+          ],
+          "title": "Axis",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "op",
+        "diameter",
+        "height"
+      ],
+      "title": "CylinderFeature",
+      "type": "object"
+    },
+    "EdgeFeature": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-z][a-z0-9_]{0,47}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Label"
+        },
+        "op": {
+          "enum": [
+            "fillet",
+            "chamfer"
+          ],
+          "title": "Op",
+          "type": "string"
+        },
+        "size": {
+          "$ref": "#/$defs/Expr"
+        },
+        "edges": {
+          "$ref": "#/$defs/EdgeSelector"
+        }
+      },
+      "required": [
+        "id",
+        "op",
+        "size",
+        "edges"
+      ],
+      "title": "EdgeFeature",
+      "type": "object"
+    },
+    "EdgeSelector": {
+      "additionalProperties": false,
+      "description": "Selektor am Koerper unmittelbar vor der Operation.\n\nBeispiel: gerade Kante parallel Z bei X-Minimum und Y-Minimum, genau ein Treffer.\n'at' bezieht sich auf die Bounding-Box des Koerpers vor der Operation (\"min\"/\"max\")\noder auf eine Koordinate in mm.",
+      "properties": {
+        "type": {
+          "const": "line",
+          "default": "line",
+          "title": "Type",
+          "type": "string"
+        },
+        "parallel": {
+          "enum": [
+            "X",
+            "Y",
+            "Z"
+          ],
+          "title": "Parallel",
+          "type": "string"
+        },
+        "at": {
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "enum": [
+                  "min",
+                  "max"
+                ],
+                "type": "string"
+              },
+              {
+                "$ref": "#/$defs/Expr"
+              }
+            ]
+          },
+          "propertyNames": {
+            "enum": [
+              "x",
+              "y",
+              "z"
+            ]
+          },
+          "title": "At",
+          "type": "object"
+        },
+        "count": {
+          "default": 1,
+          "maximum": 64,
+          "minimum": 1,
+          "title": "Count",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "parallel"
+      ],
+      "title": "EdgeSelector",
+      "type": "object"
+    },
+    "HoleFeature": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-z][a-z0-9_]{0,47}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Label"
+        },
+        "op": {
+          "const": "hole",
+          "title": "Op",
+          "type": "string"
+        },
+        "diameter": {
+          "$ref": "#/$defs/Expr"
+        },
+        "at": {
+          "description": "Startpunkt auf der Bohrachse. Bei durchgehender Bohrung zaehlen nur die Koordinaten quer zur Achse.",
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "$ref": "#/$defs/Expr"
+            },
+            {
+              "$ref": "#/$defs/Expr"
+            },
+            {
+              "$ref": "#/$defs/Expr"
+            }
+          ],
+          "title": "At",
+          "type": "array"
+        },
+        "direction": {
+          "default": "-Z",
+          "enum": [
+            "+X",
+            "-X",
+            "+Y",
+            "-Y",
+            "+Z",
+            "-Z"
+          ],
+          "title": "Direction",
+          "type": "string"
+        },
+        "depth": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Expr"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Depth"
+        },
+        "through": {
+          "default": false,
+          "title": "Through",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "op",
+        "diameter",
+        "at"
+      ],
+      "title": "HoleFeature",
+      "type": "object"
+    },
+    "ManualCheck": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-z][a-z0-9_]{0,47}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "text": {
+          "maxLength": 500,
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "text"
+      ],
+      "title": "ManualCheck",
+      "type": "object"
+    },
+    "Parameter": {
+      "additionalProperties": false,
+      "properties": {
+        "value": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Value"
+        },
+        "expr": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Expr"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Abgeleiteter Parameter (nur lesbar)",
+          "title": "Expr"
+        },
+        "min": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Min"
+        },
+        "max": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max"
+        },
+        "locked": {
+          "default": false,
+          "title": "Locked",
+          "type": "boolean"
+        },
+        "kind": {
+          "default": "length",
+          "enum": [
+            "length",
+            "wall",
+            "clearance",
+            "angle",
+            "count",
+            "factor"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Label"
+        }
+      },
+      "title": "Parameter",
+      "type": "object"
+    },
+    "Part": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-z][a-z0-9_]{0,47}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "label": {
+          "maxLength": 120,
+          "title": "Label",
+          "type": "string"
+        },
+        "role": {
+          "default": "print",
+          "enum": [
+            "print",
+            "reference"
+          ],
+          "title": "Role",
+          "type": "string"
+        },
+        "color": {
+          "anyOf": [
+            {
+              "pattern": "^#[0-9a-fA-F]{6}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Color"
+        },
+        "material_label": {
+          "anyOf": [
+            {
+              "maxLength": 60,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Material Label"
+        },
+        "assembly_pose": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Pose"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "print_pose": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Pose"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "features": {
+          "items": {
+            "discriminator": {
+              "mapping": {
+                "add_box": "#/$defs/BoxFeature",
+                "add_cylinder": "#/$defs/CylinderFeature",
+                "box": "#/$defs/BoxFeature",
+                "chamfer": "#/$defs/EdgeFeature",
+                "cut_box": "#/$defs/BoxFeature",
+                "cut_cylinder": "#/$defs/CylinderFeature",
+                "cylinder": "#/$defs/CylinderFeature",
+                "fillet": "#/$defs/EdgeFeature",
+                "hole": "#/$defs/HoleFeature"
+              },
+              "propertyName": "op"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/$defs/BoxFeature"
+              },
+              {
+                "$ref": "#/$defs/CylinderFeature"
+              },
+              {
+                "$ref": "#/$defs/HoleFeature"
+              },
+              {
+                "$ref": "#/$defs/EdgeFeature"
+              }
+            ]
+          },
+          "maxItems": 200,
+          "minItems": 1,
+          "title": "Features",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "features"
+      ],
+      "title": "Part",
+      "type": "object"
+    },
+    "Pose": {
+      "additionalProperties": false,
+      "properties": {
+        "rotation": {
+          "default": [
+            0,
+            0,
+            0
+          ],
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Rotation",
+          "type": "array"
+        },
+        "translation": {
+          "default": [
+            0,
+            0,
+            0
+          ],
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "$ref": "#/$defs/Expr"
+            },
+            {
+              "$ref": "#/$defs/Expr"
+            },
+            {
+              "$ref": "#/$defs/Expr"
+            }
+          ],
+          "title": "Translation",
+          "type": "array"
+        }
+      },
+      "title": "Pose",
+      "type": "object"
+    },
+    "Requirement": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-z][a-z0-9_]{0,47}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "label": {
+          "maxLength": 200,
+          "title": "Label",
+          "type": "string"
+        },
+        "expr": {
+          "$ref": "#/$defs/Expr"
+        },
+        "min": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Min"
+        },
+        "max": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max"
+        },
+        "hard": {
+          "default": true,
+          "title": "Hard",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "expr"
+      ],
+      "title": "Requirement",
+      "type": "object"
+    },
+    "Settings": {
+      "additionalProperties": false,
+      "properties": {
+        "min_wall": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Mindestwandstaerke fuer FDM-Hinweise in mm",
+          "title": "Min Wall"
+        },
+        "bed": {
+          "anyOf": [
+            {
+              "maxItems": 3,
+              "minItems": 3,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Nutzbare Druckflaeche B x T x H in mm",
+          "title": "Bed"
+        }
+      },
+      "title": "Settings",
+      "type": "object"
+    },
+    "Expr": {
+      "description": "Zahl, Parameterreferenz oder binaerer Rechenausdruck (add, sub, mul, div)",
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "ref": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{0,47}$"
+            }
+          },
+          "required": [
+            "ref"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "add": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Expr"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          },
+          "required": [
+            "add"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "sub": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Expr"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          },
+          "required": [
+            "sub"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "mul": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Expr"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          },
+          "required": [
+            "mul"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "div": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Expr"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          },
+          "required": [
+            "div"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "units": {
+      "const": "mm",
+      "title": "Units",
+      "type": "string"
+    },
+    "parameters": {
+      "patternProperties": {
+        "^[a-z][a-z0-9_]{0,47}$": {
+          "$ref": "#/$defs/Parameter"
+        }
+      },
+      "title": "Parameters",
+      "type": "object"
+    },
+    "parts": {
+      "items": {
+        "$ref": "#/$defs/Part"
+      },
+      "maxItems": 100,
+      "title": "Parts",
+      "type": "array"
+    },
+    "requirements": {
+      "items": {
+        "$ref": "#/$defs/Requirement"
+      },
+      "title": "Requirements",
+      "type": "array"
+    },
+    "manual_checks": {
+      "items": {
+        "$ref": "#/$defs/ManualCheck"
+      },
+      "title": "Manual Checks",
+      "type": "array"
+    },
+    "settings": {
+      "$ref": "#/$defs/Settings"
+    }
+  },
+  "required": [
+    "schema_version",
+    "units"
+  ],
+  "title": "CAD Workbench model.json (schema_version 1)",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

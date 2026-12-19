@@ -7,3 +7,4 @@ ui/dist/
 cadwb/service/static/
 dist/
 /tmp/
+*.tsbuildinfo

@@ -1,0 +1,91 @@
+[
+ {
+  "id": "NAV",
+  "name": "Maus: Verschieben, Orbit, Zoom, Einpassen ohne Kernelaufruf",
+  "status": "pass",
+  "ms": 1227,
+  "detail": {
+   "fps_headless_swiftshader": 50,
+   "api_requests_during_navigation": 0
+  }
+ },
+ {
+  "id": "A02",
+  "name": "Gehaeusebreite in UI von 80 auf 90",
+  "status": "pass",
+  "ms": 539,
+  "detail": {
+   "inner_w": 86,
+   "rim_out_w": 85.6,
+   "lid_size": "90 × 50 × 5 mm",
+   "ui_roundtrip_ms": 455
+  }
+ },
+ {
+  "id": "PERF",
+  "name": "20 warme Massaenderungen ueber die UI (Median, P95)",
+  "status": "pass",
+  "ms": 7801,
+  "detail": {
+   "median_ms": 384,
+   "p95_ms": 419,
+   "max_ms": 419,
+   "note": "inkl. Commit, Rebuild, Tessellierung, Pruefbericht-Anstoss und Neuzeichnen; Container ohne GPU"
+  }
+ },
+ {
+  "id": "A10-UI",
+  "name": "Worker beenden, zehn schnelle Aenderungen, UI bleibt bedienbar",
+  "status": "pass",
+  "ms": 4833,
+  "detail": {
+   "depth_after_rapid": 51
+  }
+ },
+ {
+  "id": "A03",
+  "name": "Gleiche Aenderung als CLI-Vorschlag, Annahme in der UI",
+  "status": "pass",
+  "ms": 7492,
+  "detail": {
+   "revision": "r397b1eb5510890c8"
+  }
+ },
+ {
+  "id": "A04",
+  "name": "Deckel pinnen, Spiel 0,25 vorschlagen, pruefen, verwerfen",
+  "status": "pass",
+  "ms": 3250,
+  "detail": {
+   "rim_new": [
+    75.5,
+    45.5
+   ],
+   "proposal": "p-20261219-005120-8ed9"
+  }
+ },
+ {
+  "id": "A05",
+  "name": "Waehrend offener Vorschau anderes Mass aendern -> Konflikt",
+  "status": "pass",
+  "ms": 2252,
+  "detail": {
+   "error": "REVISION_CONFLICT Modell hat sich seit dem Vorschlag geaendertAbhilfe: Vorschlag auf dem aktuellen Stand neu berechnen l"
+  }
+ },
+ {
+  "id": "A14",
+  "name": "Ohne Agent und Vorlage: Platte, Bohrung, Fase, zweites Teil per Maus; messen, exportieren",
+  "status": "pass",
+  "ms": 6326,
+  "detail": {
+   "measured_mm": 80,
+   "files": [
+    "assembly.step",
+    "manifest.json",
+    "platte.stl",
+    "stift.stl"
+   ]
+  }
+ }
+]

@@ -1,0 +1,487 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { api, ApiFailure, type ApiError } from "./api";
+import { ViewerCore, type BuildData, type Pick, type Section } from "./viewer/core";
+import { ParamList, Properties, Report, Timeline, Tree, type Selection } from "./components/Panels";
+import { AddParamDialog, DuplicateDialog, EdgeOpDialog, ExtrudeDialog, HoleDialog, MoveDialog, PrimitiveDialog } from "./components/Tools";
+import { Errors, ExportDialog, NotesDialog, Palette, PinDialog, ProjectDialog, ProposalPanel, SettingsDialog, StartScreen, TestfitDialog, VariantDialog } from "./components/Project";
+import { fmt } from "./util";
+
+type DialogState =
+  | null | { t: "project"; mode: "open" | "new"; template?: string } | { t: "primitive"; kind: "box" | "cylinder" }
+  | { t: "extrude" } | { t: "hole" } | { t: "edgeop"; op: "fillet" | "chamfer"; part: string; selector: any } | { t: "move" }
+  | { t: "dup" } | { t: "param" } | { t: "export" } | { t: "testfit" } | { t: "settings" } | { t: "notes" } | { t: "variant" }
+  | { t: "pin"; pick: Pick } | { t: "palette" } | { t: "help" };
+
+declare global { interface Window { __cad?: any } }
+
+export default function App() {
+  const [srv, setSrv] = useState<any>(null);
+  const [build, setBuild] = useState<BuildData | null>(null);
+  const [previewBuild, setPreviewBuild] = useState<BuildData | null>(null);
+  const [previewErr, setPreviewErr] = useState<ApiError[]>([]);
+  const [report, setReport] = useState<any>(null);
+  const [reportStale, setReportStale] = useState(true);
+  const [reportOpen, setReportOpen] = useState(false);
+  const [pinStatus, setPinStatus] = useState<Record<string, any>>({});
+  const [sel, setSel] = useState<Selection>({});
+  const [hidden, setHidden] = useState<Set<string>>(new Set());
+  const [isolatePrev, setIsolatePrev] = useState<Set<string> | null>(null);
+  const [mode, setMode] = useState<"assembly" | "print">("assembly");
+  const [section, setSection] = useState<Section>({ enabled: false, axis: "Z", offset: 12, flip: false });
+  const [tool, setTool] = useState<null | "measure" | "pin">(null);
+  const [measure, setMeasure] = useState<{ picks: Pick[]; result?: any; error?: ApiError[] }>({ picks: [] });
+  const [dialog, setDialog] = useState<DialogState>(null);
+  const [errors, setErrors] = useState<ApiError[]>([]);
+  const [info, setInfo] = useState<string>("");
+  const [busy, setBusy] = useState(false);
+  const [lastMs, setLastMs] = useState<number | null>(null);
+  const [activeProp, setActiveProp] = useState<string | null>(null);
+  const [diff, setDiff] = useState<any>(null);
+  const [showAfter, setShowAfter] = useState(false);
+  const [propBuild, setPropBuild] = useState<BuildData | null>(null);
+  const [propErrors, setPropErrors] = useState<ApiError[]>([]);
+  const [ctx, setCtx] = useState<null | { x: number; y: number; pick: Pick | null }>(null);
+  const [hover, setHover] = useState<Pick | null>(null);
+  const viewerEl = useRef<HTMLDivElement>(null);
+  const viewer = useRef<ViewerCore | null>(null);
+  const seq = useRef({ build: 0, preview: 0, report: 0, diff: 0 });
+
+  const model = srv?.model ?? null;
+  const revision: string | null = model ? srv?.revision ?? build?.revision ?? null : null;
+
+  // ------------------------------------------------------------ Laden
+  const loadReport = useCallback(async () => {
+    const my = ++seq.current.report;
+    setReportStale(true);
+    try { const r = await api.get("/api/report"); if (my === seq.current.report) { setReport(r); setReportStale(false); } }
+    catch (e) { if (e instanceof ApiFailure && my === seq.current.report) setReport({ checks: [], summary: {}, error: e.errors }); }
+  }, []);
+
+  const refresh = useCallback(async () => {
+    try {
+      const env = await fetch("/api/state", { credentials: "same-origin" }).then((r) => r.json());
+      if (!env.ok) { setErrors(env.errors); return; }
+      setSrv({ ...env.data, revision: env.revision });
+      if (!env.data.model) { setBuild(null); return; }
+      const my = ++seq.current.build;
+      const t0 = performance.now();
+      const b = await api.get<BuildData>("/api/build");
+      if (my !== seq.current.build) return; // veraltetes Ergebnis ersetzt nie das neueste
+      setLastMs(Math.round(performance.now() - t0));
+      setBuild(b);
+      loadReport();
+      api.get("/api/pins/status").then((r) => setPinStatus(r.pins ?? {})).catch(() => undefined);
+    } catch (e) {
+      if (e instanceof ApiFailure) setErrors(e.errors);
+    }
+  }, [loadReport]);
+
+  useEffect(() => { refresh(); }, [refresh]);
+
+  const commit = useCallback(async (cmds: any[], summary: string): Promise<boolean> => {
+    if (!revision) return false;
+    setBusy(true);
+    setErrors([]);
+    try {
+      await api.post("/api/commands", { base_revision: revision, commands: cmds, summary });
+      setPreviewBuild(null);
+      await refresh();
+      return true;
+    } catch (e) {
+      if (e instanceof ApiFailure) setErrors(e.errors);
+      return false;
+    } finally { setBusy(false); }
+  }, [revision, refresh]);
+
+  const preview = useCallback(async (cmds: any[] | null) => {
+    const my = ++seq.current.preview;
+    if (!cmds || !revision) { setPreviewBuild(null); setPreviewErr([]); return; }
+    try {
+      const b = await api.post<BuildData>("/api/preview", { base_revision: revision, commands: cmds, quality: "preview" });
+      if (my === seq.current.preview) { setPreviewBuild(b); setPreviewErr([]); }
+    } catch (e) {
+      if (e instanceof ApiFailure && my === seq.current.preview && !e.errors.some((x) => x.code === "SUPERSEDED")) { setPreviewBuild(null); setPreviewErr(e.errors); }
+    }
+  }, [revision]);
+
+  // Vorschlag pruefen
+  useEffect(() => {
+    if (!activeProp) { setDiff(null); setPropBuild(null); setShowAfter(false); return; }
+    const my = ++seq.current.diff;
+    setPropErrors([]);
+    api.get(`/api/diff?proposal=${encodeURIComponent(activeProp)}`).then((d) => { if (my === seq.current.diff) setDiff(d); }).catch((e) => e instanceof ApiFailure && setPropErrors(e.errors));
+    api.get<BuildData>(`/api/build?proposal=${encodeURIComponent(activeProp)}`).then((b) => { if (my === seq.current.diff) setPropBuild(b); }).catch(() => setPropBuild(null));
+  }, [activeProp, revision]);
+
+  const shown: BuildData | null = activeProp && showAfter && propBuild ? propBuild : previewBuild ?? build;
+  const shownModel = useMemo(() => model, [model]);
+  const highlight = useMemo(() => {
+    if (activeProp && showAfter && diff) return new Set<string>(diff.parts.filter((p: any) => p.change !== "unchanged").map((p: any) => p.id));
+    return new Set<string>();
+  }, [activeProp, showAfter, diff]);
+
+  // ------------------------------------------------------------ Viewer
+  const onPick = useRef<(p: Pick | null, ev: PointerEvent) => void>(() => undefined);
+  const onContext = useRef<(p: Pick | null, x: number, y: number) => void>(() => undefined);
+  const onPinClick = useRef<(id: string) => void>(() => undefined);
+  useEffect(() => {
+    if (!viewerEl.current || viewer.current) return;
+    const v = new ViewerCore(viewerEl.current, {
+      onPick: (p, ev) => onPick.current(p, ev), onHover: (p) => setHover(p),
+      onContext: (p, x, y) => onContext.current(p, x, y), onPinClick: (id) => onPinClick.current(id),
+    });
+    viewer.current = v;
+    window.__cad = { viewer: v, stats: v.stats };
+    return () => { v.dispose(); viewer.current = null; };
+  }, [model != null]);
+
+  useEffect(() => {
+    if (!viewer.current || !shownModel) return;
+    viewer.current.setParts(shown, {
+      mode, hidden, highlight,
+      parts: shownModel.parts.map((p: any) => ({ id: p.id, color: p.color ?? "#8899aa", role: p.role ?? "print" }))
+        .concat(activeProp && showAfter && propBuild ? Object.keys(propBuild.parts).filter((k) => !shownModel.parts.some((p: any) => p.id === k)).map((k) => ({ id: k, color: "#c9a227", role: "print" as const })) : []),
+    });
+  }, [shown, mode, hidden, highlight, shownModel, activeProp, showAfter, propBuild]);
+
+  useEffect(() => { viewer.current?.setSection(section); }, [section]);
+
+  useEffect(() => {
+    const v = viewer.current;
+    if (!v) return;
+    const items: any[] = [];
+    if (sel.part && sel.entity) items.push({ part: sel.part, kind: sel.entity.kind, index: sel.entity.index });
+    for (const p of measure.picks) items.push({ part: p.part, kind: p.kind, index: p.index });
+    v.setSelection(items);
+  }, [sel, measure, shown]);
+
+  useEffect(() => { viewer.current?.setHover(hover ? { part: hover.part, kind: hover.kind, index: hover.index } : null); }, [hover]);
+
+  useEffect(() => {
+    const pins = (srv?.annotations?.pins ?? []).filter((p: any) => !p.resolved);
+    viewer.current?.setPins(pins.map((p: any) => ({ id: p.id, part: p.part, point: p.point, stale: !!pinStatus[p.id]?.stale || p.revision !== build?.revision, selected: sel.pin === p.id })));
+  }, [srv, pinStatus, sel.pin, shown, build]);
+
+  // ------------------------------------------------------------ Aktionen
+  const selectedEdgeOp = async (op: "fillet" | "chamfer") => {
+    if (!sel.part || sel.entity?.kind !== "edge") { setErrors([{ code: "NO_SELECTION", path: "", message: "Zuerst eine gerade Kante auswaehlen" }]); return; }
+    try {
+      const r = await api.post("/api/selector", { part: sel.part, edge: sel.entity.index });
+      setDialog({ t: "edgeop", op, part: sel.part, selector: r.selector });
+    } catch (e) { if (e instanceof ApiFailure) setErrors(e.errors); }
+  };
+
+  const updateAnn = async (b: any) => {
+    try { await api.post("/api/annotations", b); await refresh(); } catch (e) { if (e instanceof ApiFailure) setErrors(e.errors); }
+  };
+
+  const copyTask = async (pinId: string) => {
+    const pin = srv.annotations.pins.find((p: any) => p.id === pinId);
+    const part = model.parts.find((p: any) => p.id === pin.part);
+    const text = `Auftrag zu Pin ${pin.id} (Revision ${pin.revision}):\n${pin.comment}\n\nTeil: ${part?.label ?? pin.part} (${pin.part})${pin.feature ? `, Feature ${pin.feature}` : ""}\n` +
+      `Lokaler Punkt: (${pin.point.map((x: number) => x.toFixed(3)).join(", ")}) mm, Normale (${pin.normal.map((x: number) => x.toFixed(3)).join(", ")})\n\n` +
+      `Bitte zuerst \`cad-cli context --json\` im Projektordner lesen und die Aenderung nur als Vorschlag ueber \`cad-cli propose --file change.json --json\` einreichen. Annahme erfolgt in der Oberflaeche.`;
+    try { await navigator.clipboard.writeText(text); setInfo("Auftrag in die Zwischenablage kopiert"); }
+    catch { window.prompt("Auftrag kopieren:", text); }
+    (window as any).__lastTask = text;
+  };
+
+  const saveScreenshot = () => {
+    const url = viewer.current?.screenshot();
+    if (!url) return;
+    const a = document.createElement("a");
+    a.href = url; a.download = `ansicht-${revision}.png`; a.click();
+    setInfo("Screenshot lokal gespeichert. Weitergabe nur durch Sie selbst.");
+  };
+
+  const runMeasure = async (picks: Pick[]) => {
+    const ref = (p: Pick) => ({ part: p.part, kind: p.kind, index: p.index });
+    try {
+      const r = await api.post("/api/measure", { a: ref(picks[0]), b: picks[1] ? ref(picks[1]) : null, mode });
+      let approx: number | null = null;
+      if (picks.length === 2 && (picks[0].approx || picks[1].approx)) {
+        const [a, b] = picks;
+        approx = Math.hypot(a.point[0] - b.point[0], a.point[1] - b.point[1], a.point[2] - b.point[2]);
+      }
+      setMeasure({ picks, result: { ...r, approx } });
+    } catch (e) { if (e instanceof ApiFailure) setMeasure({ picks, error: e.errors }); }
+  };
+
+  onPick.current = (p, ev) => {
+    setCtx(null);
+    if (tool === "measure") {
+      if (!p) return;
+      const picks = measure.picks.length >= 2 ? [p] : [...measure.picks, p];
+      setMeasure({ picks });
+      runMeasure(picks);
+      return;
+    }
+    if (tool === "pin") {
+      if (p) setDialog({ t: "pin", pick: p });
+      return;
+    }
+    if (!p) { if (!ev.ctrlKey) setSel({}); return; }
+    setSel({ part: p.part, entity: { kind: p.kind, index: p.index, point: p.point, localPoint: p.localPoint, approx: p.approx, normal: p.normal, localNormal: p.localNormal } });
+  };
+  onContext.current = (p, x, y) => {
+    if (p) setSel({ part: p.part, entity: { kind: p.kind, index: p.index, point: p.point, localPoint: p.localPoint, approx: p.approx, normal: p.normal, localNormal: p.localNormal } });
+    setCtx({ x, y, pick: p });
+  };
+  onPinClick.current = (id) => setSel({ pin: id });
+
+  const pickFromSel = (): Pick | null => sel.part && sel.entity ? { part: sel.part, ...sel.entity } as any : null;
+
+  const deleteFeature = async () => {
+    if (!sel.part || !sel.feature || !revision) return;
+    const cmds = [{ op: "remove_feature", part: sel.part, id: sel.feature }];
+    // Abhaengigkeiten pruefen: Probelauf, ob spaetere Schritte danach scheitern
+    try {
+      const b = await api.post<BuildData>("/api/preview", { base_revision: revision, commands: cmds, quality: "preview" });
+      const bad = b.parts[sel.part]?.steps.filter((s: any) => !s.ok) ?? [];
+      if (bad.length) {
+        setErrors([{ code: "HAS_DEPENDENTS", path: `parts/${sel.part}`, message: `Loeschen blockiert: abhaengige Schritte scheitern danach: ${bad.map((s: any) => s.id).join(", ")}`, hint: bad.flatMap((s: any) => s.errors.map((e: any) => e.message)).join("; ") }]);
+        return;
+      }
+    } catch (e) { if (e instanceof ApiFailure) { setErrors(e.errors); return; } }
+    if (await commit(cmds, `Schritt ${sel.feature} loeschen`)) setSel({ part: sel.part });
+  };
+
+  const isolate = (id: string) => {
+    if (isolatePrev) { setHidden(isolatePrev); setIsolatePrev(null); return; }
+    setIsolatePrev(new Set(hidden));
+    setHidden(new Set(model.parts.map((p: any) => p.id).filter((x: string) => x !== id)));
+  };
+  const toggleHidden = (id: string) => { const h = new Set(hidden); if (h.has(id)) h.delete(id); else h.add(id); setHidden(h); };
+
+  const undo = async () => { try { await api.post("/api/undo"); setPreviewBuild(null); await refresh(); } catch (e) { if (e instanceof ApiFailure) setErrors(e.errors); } };
+  const redo = async () => { try { await api.post("/api/redo"); await refresh(); } catch (e) { if (e instanceof ApiFailure) setErrors(e.errors); } };
+
+  const actions: Record<string, () => void> = {
+    chamfer: () => selectedEdgeOp("chamfer"), fillet: () => selectedEdgeOp("fillet"),
+    extrude: () => setDialog({ t: "extrude" }), hole: () => setDialog({ t: "hole" }),
+    move: () => sel.part && setDialog({ t: "move" }), duplicate: () => sel.part && setDialog({ t: "dup" }),
+    measure: () => { setTool(tool === "measure" ? null : "measure"); setMeasure({ picks: [] }); },
+    pin: () => setTool(tool === "pin" ? null : "pin"),
+    deleteFeature,
+    deletePart: () => sel.part && window.confirm(`Teil „${sel.part}“ loeschen? (Rueckgaengig mit Strg+Z)`) && commit([{ op: "remove_part", id: sel.part }], `Teil ${sel.part} loeschen`).then(() => setSel({})),
+  };
+
+  const commands = [
+    { id: "new", label: "Neues Projekt", run: () => setDialog({ t: "project", mode: "new" }) },
+    { id: "open", label: "Projekt oeffnen", run: () => setDialog({ t: "project", mode: "open" }) },
+    { id: "box", label: "Quader", run: () => setDialog({ t: "primitive", kind: "box" }), enabled: !!model },
+    { id: "cyl", label: "Zylinder", run: () => setDialog({ t: "primitive", kind: "cylinder" }), enabled: !!model },
+    { id: "extrude", label: "Extrusion", key: "E", run: actions.extrude, enabled: !!model },
+    { id: "hole", label: "Bohrung", run: actions.hole, enabled: !!model?.parts.length },
+    { id: "fillet", label: "Rundung", key: "F", run: actions.fillet, enabled: !!model },
+    { id: "chamfer", label: "Fase", key: "C", run: actions.chamfer, enabled: !!model },
+    { id: "move", label: "Verschieben", key: "M", run: actions.move, enabled: !!sel.part },
+    { id: "dup", label: "Duplizieren", run: actions.duplicate, enabled: !!sel.part },
+    { id: "measure", label: "Messen", key: "I", run: actions.measure, enabled: !!model },
+    { id: "pin", label: "Pin setzen", key: "P", run: actions.pin, enabled: !!model },
+    { id: "vis", label: "Sichtbarkeit umschalten", key: "V", run: () => sel.part && toggleHidden(sel.part), enabled: !!sel.part },
+    { id: "section", label: "Schnittebene ein/aus", run: () => setSection({ ...section, enabled: !section.enabled }), enabled: !!model },
+    { id: "param", label: "Parameter anlegen", run: () => setDialog({ t: "param" }), enabled: !!model },
+    { id: "check", label: "Pruefen", run: () => { setReportOpen(true); loadReport(); }, enabled: !!model },
+    { id: "export", label: "Export", run: () => setDialog({ t: "export" }), enabled: !!model },
+    { id: "testfit", label: "Spiel testen (Pruefsatz)", run: () => setDialog({ t: "testfit" }), enabled: !!model },
+    { id: "settings", label: "Druckraum und Mindestwand", run: () => setDialog({ t: "settings" }), enabled: !!model },
+    { id: "notes", label: "Drucknotizen", run: () => setDialog({ t: "notes" }), enabled: !!model },
+    { id: "variant", label: "Als Variante speichern", run: () => setDialog({ t: "variant" }), enabled: !!model },
+    { id: "reload", label: "Externen Stand neu laden", run: async () => { try { const r = await api.post("/api/reload"); setInfo(r.changed ? "Externer Stand uebernommen" : "Keine externe Aenderung"); refresh(); } catch (e) { if (e instanceof ApiFailure) setErrors(e.errors); } } },
+    { id: "screenshot", label: "Screenshot lokal speichern", run: saveScreenshot, enabled: !!model },
+    { id: "fit", label: "Alles einpassen", run: () => viewer.current?.fitAll() },
+    { id: "print", label: "Ansicht: Drucklage", run: () => setMode("print") },
+    { id: "asm", label: "Ansicht: Montagelage", run: () => setMode("assembly") },
+    { id: "worker", label: "CAD-Worker neu starten", run: async () => { await api.post("/api/worker/restart").catch(() => undefined); refresh(); } },
+    { id: "help", label: "Tastenkuerzel", run: () => setDialog({ t: "help" }) },
+    { id: "quit", label: "Beenden", run: async () => { await api.post("/api/shutdown").catch(() => undefined); setInfo("Beendet. Fenster kann geschlossen werden."); } },
+  ];
+
+  // ------------------------------------------------------------ Tastatur
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement;
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
+      if (dialog) return;
+      const k = e.key.toLowerCase();
+      if ((e.ctrlKey || e.metaKey) && k === "z") { e.preventDefault(); undo(); return; }
+      if ((e.ctrlKey || e.metaKey) && k === "y") { e.preventDefault(); redo(); return; }
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === "Escape") { setTool(null); setMeasure({ picks: [] }); setCtx(null); preview(null); setSel({}); return; }
+      if (!model) return;
+      const views: Record<string, string> = { "1": "front", "2": "back", "3": "left", "4": "right", "5": "top", "6": "bottom", "0": "iso" };
+      if (views[e.key]) { viewer.current?.setView(views[e.key]); return; }
+      const map: Record<string, () => void> = {
+        e: actions.extrude, f: actions.fillet, c: actions.chamfer, m: actions.move, i: actions.measure, p: actions.pin,
+        v: () => sel.part && toggleHidden(sel.part), s: () => setDialog({ t: "palette" }),
+      };
+      if (map[k]) { e.preventDefault(); map[k](); }
+    };
+    window.addEventListener("keydown", h);
+    return () => window.removeEventListener("keydown", h);
+  });
+
+  // ------------------------------------------------------------ Darstellung
+  if (srv && !srv.project) {
+    return (
+      <div className="app">
+        <StartScreen onPick={(m, tpl) => setDialog({ t: "project", mode: m, template: tpl })} />
+        {dialog?.t === "project" && <ProjectDialog mode={dialog.mode} template={dialog.template} onClose={() => setDialog(null)} onDone={() => { setDialog(null); refresh(); }} />}
+        <Errors errors={errors} />
+      </div>
+    );
+  }
+  if (srv && srv.project && !model) {
+    return (
+      <div className="app">
+        <StartScreen onPick={(m, tpl) => setDialog({ t: "project", mode: m, template: tpl })} loadError={srv.project.load_error ?? [{ code: "READ_ONLY", path: "", message: srv.project.read_only_reason }]}
+          restore={srv.project.read_only ? undefined : async () => { try { await api.post("/api/restore"); refresh(); } catch (e) { if (e instanceof ApiFailure) setErrors(e.errors); } }}
+          reload={async () => { try { await api.post("/api/reload"); refresh(); } catch (e) { if (e instanceof ApiFailure) setErrors(e.errors); } }} />
+        {dialog?.t === "project" && <ProjectDialog mode={dialog.mode} template={dialog.template} onClose={() => setDialog(null)} onDone={() => { setDialog(null); refresh(); }} />}
+        <Errors errors={errors} />
+      </div>
+    );
+  }
+  const hist = srv?.history;
+  const favorites: string[] = srv?.annotations?.favorites ?? [];
+  return (
+    <div className="app">
+      <div className="topbar" data-testid="topbar">
+        <b className="brand">CAD Workbench</b>
+        <span className="proj" title={srv?.project?.path}>{srv?.project?.name}</span>
+        <button onClick={() => setDialog({ t: "project", mode: "new" })}>Neu</button>
+        <button onClick={() => setDialog({ t: "project", mode: "open" })}>Oeffnen</button>
+        <span className="sep" />
+        <button data-testid="undo" disabled={!hist?.can_undo || busy} onClick={undo} title="Strg+Z">↶ Rueckgaengig</button>
+        <button data-testid="redo" disabled={!hist?.can_redo || busy} onClick={redo} title="Strg+Y">↷ Wiederholen</button>
+        <span className="sep" />
+        <button data-testid="tool-box" onClick={() => setDialog({ t: "primitive", kind: "box" })}>Quader</button>
+        <button data-testid="tool-cylinder" onClick={() => setDialog({ t: "primitive", kind: "cylinder" })}>Zylinder</button>
+        <button data-testid="tool-extrude" onClick={actions.extrude} title="E">Extrusion</button>
+        <button data-testid="tool-hole" onClick={actions.hole} disabled={!model?.parts.length}>Bohrung</button>
+        <button data-testid="tool-chamfer" onClick={actions.chamfer} title="C">Fase</button>
+        <button data-testid="tool-fillet" onClick={actions.fillet} title="F">Rundung</button>
+        <button data-testid="tool-measure" className={tool === "measure" ? "on" : ""} onClick={actions.measure} title="I">Messen</button>
+        <button data-testid="tool-pin" className={tool === "pin" ? "on" : ""} onClick={actions.pin} title="P">Pin</button>
+        <button data-testid="tool-section" className={section.enabled ? "on" : ""} onClick={() => setSection({ ...section, enabled: !section.enabled })}>Schnitt</button>
+        <span className="sep" />
+        <button data-testid="check" onClick={() => { setReportOpen(true); loadReport(); }}>Pruefen</button>
+        <button data-testid="export" className="primary" onClick={() => setDialog({ t: "export" })}>Export</button>
+        <button data-testid="testfit" onClick={() => setDialog({ t: "testfit" })}>Spiel testen</button>
+        <span className="grow" />
+        <select data-testid="view-mode" value={mode} onChange={(e) => setMode(e.target.value as any)}><option value="assembly">Montagelage</option><option value="print">Drucklage</option></select>
+        <button onClick={() => setDialog({ t: "palette" })} title="S">⌘ Befehle</button>
+      </div>
+      <div className="main">
+        <div className="left">
+          {model && <Tree model={model} build={build} sel={sel} setSel={setSel} hidden={hidden} toggleHidden={toggleHidden} isolate={isolate} isolated={!!isolatePrev} />}
+          {model && <ParamList model={model} build={shown} favorites={favorites} setFavorites={(f) => updateAnn({ action: "set_favorites", favorites: f })} sel={sel} setSel={setSel} commit={commit} preview={preview} onAdd={() => setDialog({ t: "param" })} />}
+          {srv && <ProposalPanel proposals={srv.proposals ?? []} active={activeProp} setActive={setActiveProp} diff={diff} showAfter={showAfter} setShowAfter={setShowAfter} errors={propErrors}
+            accept={async (id, hash) => { try { await api.post(`/api/proposals/${id}/accept`, { content_hash: hash }); setActiveProp(null); await refresh(); setInfo("Vorschlag uebernommen (ein Undo-Schritt)"); } catch (e) { if (e instanceof ApiFailure) setPropErrors(e.errors); } }}
+            reject={async (id) => { try { await api.post(`/api/proposals/${id}/reject`); setActiveProp(null); await refresh(); } catch (e) { if (e instanceof ApiFailure) setPropErrors(e.errors); } }} />}
+        </div>
+        <div className="center">
+          <div className="viewer" ref={viewerEl} data-testid="viewer" />
+          <div className="viewbtns" data-testid="viewbtns">
+            {[["1", "front", "Vorne"], ["2", "back", "Hinten"], ["3", "left", "Links"], ["4", "right", "Rechts"], ["5", "top", "Oben"], ["6", "bottom", "Unten"], ["0", "iso", "Iso"]].map(([k, v, l]) =>
+              <button key={v} data-testid={`view-${v}`} title={`Taste ${k}`} onClick={() => viewer.current?.setView(v)}>{l}</button>)}
+            <button onClick={() => viewer.current?.fitAll()} title="Doppelklick mittlere Maustaste">Einpassen</button>
+          </div>
+          {section.enabled && (
+            <div className="sectionbar" data-testid="sectionbar">
+              Schnitt <select value={section.axis} onChange={(e) => setSection({ ...section, axis: e.target.value as any })}><option>X</option><option>Y</option><option>Z</option></select>
+              <input type="range" min={-50} max={250} step={0.5} value={section.offset} onChange={(e) => setSection({ ...section, offset: Number(e.target.value) })} />
+              <span>{fmt(section.offset, 1)} mm</span>
+              <button onClick={() => setSection({ ...section, flip: !section.flip })}>Blickseite umkehren</button>
+            </div>
+          )}
+          {(previewBuild || previewErr.length > 0) && <div className="previewbadge" data-testid="preview-badge">{previewErr.length ? <>Vorschau ungueltig: {previewErr[0].message}</> : "Vorschau (noch nicht uebernommen) · Enter uebernimmt, Esc verwirft"}</div>}
+          {activeProp && <div className="previewbadge prop">{showAfter ? "Vorschlag: Nachher (geaenderte Teile hervorgehoben)" : "Vorschlag: Vorher"}</div>}
+          {tool && <div className="toolhint" data-testid="tool-hint">{tool === "measure" ? "Messen: Ecke, Kante oder Flaeche anklicken, dann zweites Element. Esc beendet." : "Pin: Stelle am Modell anklicken. Esc beendet."}</div>}
+          {tool === "measure" && measure.picks.length > 0 && (
+            <div className="measure" data-testid="measure-result">
+              {measure.error ? <Errors errors={measure.error} /> : measure.result ? (
+                <>
+                  {measure.result.diameter != null && <div>Durchmesser <b>{fmt(measure.result.diameter, 4)} mm</b> (Kernel)</div>}
+                  {measure.result.distance != null && <div>{measure.result.kind === "parallel_planes" ? "Abstand paralleler Ebenen" : measure.result.kind === "point_distance" ? "Punktabstand" : "Kleinster Abstand"} <b data-testid="measure-distance">{fmt(measure.result.distance, 4)} mm</b> (Kernel)</div>}
+                  {measure.result.delta && <div className="small">ΔX {fmt(measure.result.delta[0])} · ΔY {fmt(measure.result.delta[1])} · ΔZ {fmt(measure.result.delta[2])}</div>}
+                  {measure.result.length != null && measure.result.diameter == null && <div>Kantenlaenge <b>{fmt(measure.result.length, 4)} mm</b></div>}
+                  {measure.result.area != null && <div>Flaeche {fmt(measure.result.area, 2)} mm²</div>}
+                  {measure.result.approx != null && <div className="small muted">Freie Trefferpunkte: ca. {fmt(measure.result.approx, 2)} mm</div>}
+                </>
+              ) : "…"}
+            </div>
+          )}
+          {ctx && (
+            <div className="ctxmenu" style={{ left: ctx.x, top: ctx.y }} data-testid="ctxmenu" onMouseLeave={() => setCtx(null)}>
+              {ctx.pick?.kind === "edge" && <><div onClick={() => { setCtx(null); actions.chamfer(); }}>Fase</div><div onClick={() => { setCtx(null); actions.fillet(); }}>Rundung</div></>}
+              {ctx.pick?.kind === "face" && <><div onClick={() => { setCtx(null); actions.extrude(); }}>Extrusion von dieser Flaeche</div><div onClick={() => { setCtx(null); actions.hole(); }}>Bohrung hier</div><div onClick={() => { setCtx(null); setDialog({ t: "pin", pick: ctx.pick! }); }}>Pin hier setzen</div></>}
+              {ctx.pick && <><div onClick={() => { setCtx(null); setSel({ part: ctx.pick!.part }); setDialog({ t: "move" }); }}>Teil verschieben</div><div onClick={() => { setCtx(null); isolate(ctx.pick!.part); }}>Isolieren</div><div onClick={() => { setCtx(null); toggleHidden(ctx.pick!.part); }}>Ausblenden</div></>}
+              <div onClick={() => { setCtx(null); viewer.current?.fitAll(); }}>Alles einpassen</div>
+              <div onClick={() => { setCtx(null); setDialog({ t: "palette" }); }}>Befehle… (S)</div>
+            </div>
+          )}
+          {(errors.length > 0 || info) && (
+            <div className="toast" data-testid="toast">
+              {info && <div className="info" onClick={() => setInfo("")}>{info}</div>}
+              {errors.length > 0 && <><Errors errors={errors} /><button className="mini" data-testid="toast-close" onClick={() => setErrors([])}>schliessen</button></>}
+            </div>
+          )}
+        </div>
+        <div className="right">
+          {model && <Properties model={model} build={shown} sel={sel} setSel={setSel} commit={commit} preview={preview} actions={actions}
+            annotations={srv.annotations} pinStatus={pinStatus} updatePin={updateAnn} copyTask={copyTask} />}
+          {srv?.project?.read_only && <div className="warnbox">Schreibgeschuetzt: {srv.project.read_only_reason}</div>}
+        </div>
+      </div>
+      {model && <Timeline model={model} build={shown} sel={sel} setSel={setSel} />}
+      <Report report={report} stale={reportStale} open={reportOpen} toggle={() => setReportOpen(!reportOpen)} onRun={loadReport} />
+      <div className="statusbar" data-testid="statusbar">
+        <span>Revision <b data-testid="revision">{revision}</b></span>
+        <span>Worker {srv?.worker?.alive === false ? <b className="bad">neu zu starten</b> : "bereit"}{srv?.worker?.restarts ? ` (${srv.worker.restarts} Neustarts)` : ""}</span>
+        {lastMs != null && <span>Build {lastMs} ms</span>}
+        {hover && <span className="muted">{hover.part} · {hover.kind} #{hover.index}{hover.approx ? "" : ""}</span>}
+        <span className="grow" />
+        {busy && <span>Berechne…</span>}
+        <span className="muted">Mittlere Maustaste: Verschieben · Umschalt+Mitte: Orbit · Rad: Zoom · S: Befehle</span>
+      </div>
+
+      {dialog?.t === "project" && <ProjectDialog mode={dialog.mode} template={dialog.template} onClose={() => setDialog(null)} onDone={() => { setDialog(null); setSel({}); setActiveProp(null); refresh(); }} />}
+      {dialog?.t === "primitive" && <PrimitiveDialog kind={dialog.kind} model={model} selectedPart={sel.part} commit={commit} onClose={() => setDialog(null)} />}
+      {dialog?.t === "extrude" && <ExtrudeDialog model={model} pick={pickFromSel()} selectedPart={sel.part} commit={commit} onClose={() => setDialog(null)} />}
+      {dialog?.t === "hole" && <HoleDialog model={model} pick={pickFromSel()} selectedPart={sel.part} commit={commit} onClose={() => setDialog(null)} />}
+      {dialog?.t === "edgeop" && <EdgeOpDialog op={dialog.op} part={dialog.part} selector={dialog.selector} model={model} commit={commit} onClose={() => setDialog(null)} />}
+      {dialog?.t === "move" && sel.part && <MoveDialog model={model} part={sel.part} feature={sel.feature} build={build} commit={commit} onClose={() => setDialog(null)} />}
+      {dialog?.t === "dup" && sel.part && <DuplicateDialog model={model} part={sel.part} commit={commit} onClose={() => setDialog(null)} />}
+      {dialog?.t === "param" && <AddParamDialog model={model} commit={commit} onClose={() => setDialog(null)} />}
+      {dialog?.t === "export" && <ExportDialog model={model} report={report} onClose={() => setDialog(null)} onDone={() => undefined} />}
+      {dialog?.t === "testfit" && <TestfitDialog onClose={() => setDialog(null)} />}
+      {dialog?.t === "settings" && <SettingsDialog model={model} commit={commit} onClose={() => setDialog(null)} />}
+      {dialog?.t === "notes" && <NotesDialog annotations={srv.annotations} revision={revision ?? ""} update={updateAnn} onClose={() => setDialog(null)} />}
+      {dialog?.t === "variant" && <VariantDialog onClose={() => setDialog(null)} />}
+      {dialog?.t === "pin" && <PinDialog onClose={() => setDialog(null)} onSave={async (c) => {
+        const pk = dialog.pick;
+        await updateAnn({ action: "add_pin", pin: { part: pk.part, point: pk.localPoint, normal: pk.localNormal, comment: c, camera: viewer.current?.cameraState() } });
+        setDialog(null); setTool(null);
+      }} />}
+      {dialog?.t === "palette" && <Palette commands={commands} onClose={() => setDialog(null)} />}
+      {dialog?.t === "help" && <HelpDialog onClose={() => setDialog(null)} />}
+    </div>
+  );
+}
+
+function HelpDialog(props: { onClose: () => void }) {
+  const rows = [
+    ["Mittlere Maustaste ziehen", "Verschieben"], ["Umschalt + mittlere Maustaste", "Orbit um Trefferpunkt"], ["Mausrad", "Zoom zum Cursor"],
+    ["Doppelklick mittlere Maustaste", "Alles einpassen"], ["Rechtsklick", "Kontextmenue"], ["S", "Befehle durchsuchen"],
+    ["E / F / C / M", "Extrusion / Rundung / Fase / Verschieben"], ["I / P / V", "Messen / Pin / Sichtbarkeit"],
+    ["1–6, 0", "Vorne, Hinten, Links, Rechts, Oben, Unten, Iso"], ["Strg+Z / Strg+Y / Esc", "Rueckgaengig / Wiederholen / Abbrechen"],
+  ];
+  return (
+    <div className="modal-bg" onMouseDown={(e) => e.target === e.currentTarget && props.onClose()}>
+      <div className="modal"><div className="modal-h"><b>Tastenkuerzel</b><button className="mini" onClick={props.onClose}>✕</button></div>
+        <div className="modal-b"><table>{rows.map(([a, b]) => <tr key={a}><td><kbd>{a}</kbd></td><td>{b}</td></tr>)}</table></div></div>
+    </div>
+  );
+}
