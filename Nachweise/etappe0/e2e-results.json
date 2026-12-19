@@ -1,0 +1,154 @@
+[
+ {
+  "id": "NAV",
+  "name": "Maus: Verschieben, Orbit, Zoom, Einpassen ohne Kernelaufruf",
+  "status": "pass",
+  "ms": 3861,
+  "detail": {
+   "fps_headless_swiftshader": 15,
+   "api_requests_during_navigation": 0
+  }
+ },
+ {
+  "id": "A02",
+  "name": "Gehaeusebreite in UI von 80 auf 90",
+  "status": "pass",
+  "ms": 985,
+  "detail": {
+   "inner_w": 86,
+   "rim_out_w": 85.6,
+   "lid_size": "90 × 50 × 5 mm",
+   "ui_roundtrip_ms": 678
+  }
+ },
+ {
+  "id": "PERF",
+  "name": "20 warme Massaenderungen ueber die UI (Median, P95)",
+  "status": "pass",
+  "ms": 10805,
+  "detail": {
+   "median_ms": 528,
+   "p95_ms": 640,
+   "max_ms": 655,
+   "note": "inkl. Commit, Rebuild, Tessellierung, Pruefbericht-Anstoss und Neuzeichnen; Container ohne GPU"
+  }
+ },
+ {
+  "id": "A10-UI",
+  "name": "Worker beenden, zehn schnelle Aenderungen, UI bleibt bedienbar",
+  "status": "pass",
+  "ms": 14498,
+  "detail": {
+   "depth_after_rapid": 51,
+   "settle_ms": 12284
+  }
+ },
+ {
+  "id": "A03",
+  "name": "Gleiche Aenderung als CLI-Vorschlag, Annahme in der UI",
+  "status": "pass",
+  "ms": 61779,
+  "detail": {
+   "revision": "r397b1eb5510890c8"
+  }
+ },
+ {
+  "id": "A04",
+  "name": "Deckel pinnen, Spiel 0,25 vorschlagen, pruefen, verwerfen",
+  "status": "pass",
+  "ms": 13600,
+  "detail": {
+   "rim_new": [
+    75.5,
+    45.5
+   ],
+   "proposal": "p-20261220-005114-b7e9"
+  }
+ },
+ {
+  "id": "A05",
+  "name": "Waehrend offener Vorschau anderes Mass aendern -> Konflikt",
+  "status": "pass",
+  "ms": 14495,
+  "detail": {
+   "ui": "REVISION_CONFLICT angezeigt",
+   "server": "REVISION_CONFLICT"
+  }
+ },
+ {
+  "id": "A14",
+  "name": "Ohne Agent und Vorlage: Platte, Bohrung, Fase, zweites Teil per Maus; messen, exportieren",
+  "status": "pass",
+  "ms": 30935,
+  "detail": {
+   "measured_mm": 80,
+   "files": [
+    "assembly.step",
+    "manifest.json",
+    "platte.stl",
+    "stift.stl"
+   ]
+  }
+ },
+ {
+  "id": "M4-UI",
+  "name": "Favoriten, Druckraum, Referenzkoerper + ausgeblendetes Druckteil im Export (A08), Spieltest (A12), Drucknotiz, Variante",
+  "status": "pass",
+  "ms": 33235,
+  "detail": {
+   "bed": [
+    "pass",
+    "pass"
+   ],
+   "excluded": [
+    {
+     "id": "platine",
+     "reason": "Referenzkoerper (role=reference) wird nicht gefertigt"
+    }
+   ],
+   "files": [
+    "assembly.step",
+    "case.stl",
+    "lid.stl",
+    "manifest.json"
+   ],
+   "testfit": "DateiSpiel pro SeiteInnenmass X × Y (gemessen)Aussenmasstestfit_plug.stlSteckstueck–10 × 6 × 5testfit_ring_015.stl0,15 mm10,3 × 6,3 mm14,3 × 10,3 × 4testfit_rin",
+   "variant": "M4 Variante ü"
+  }
+ },
+ {
+  "id": "LIVE",
+  "name": "Externe Vorschlaege erscheinen ohne F5 (<= 5 s); Eingabe, Kamera, Auswahl, Vergleich bleiben; keine Annahme; Konflikt greift",
+  "status": "pass",
+  "ms": 57172,
+  "detail": {
+   "appear_ms": [
+    97,
+    23,
+    1353
+   ],
+   "revision_follow_ms": 572,
+   "conflict": "server: REVISION_CONFLICT",
+   "poll_ms": 1500
+  }
+ },
+ {
+  "id": "PREVIEW",
+  "name": "Ungueltige Eingabe -> Korrektur -> Enter sowie Esc; verspaetete Antworten erscheinen nicht wieder",
+  "status": "pass",
+  "ms": 67901,
+  "detail": {
+   "invalid_badge": "Vorschau ungueltig: Groesse Y muss positiv sein (ist -4.4 mm)"
+  }
+ },
+ {
+  "id": "START",
+  "name": "Startseite listet zuletzt geoeffnete Projekte, Oeffnen per Klick, Hinweis bei Cloud-Ordner",
+  "status": "pass",
+  "ms": 52431,
+  "detail": {
+   "recent_first": "HalterC:\\Users\\andi7\\AppData\\Local\\Temp\\cadwb-e2e-VxZvHA\\One",
+   "warning": "Projekt liegt in einem synchronisierten Cloud-Ordner. Der Sync kann Dateien kurz"
+  }
+ }
+]
