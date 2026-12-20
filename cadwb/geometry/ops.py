@@ -376,6 +376,13 @@ def op_split_plan(model_data: dict[str, Any], part: str, axis: str = "X", at: fl
             "pin_note": f"Passstift Ø{pin_d:g} × {2 * pin_depth - 0.5:g} mm (Kaufteil oder gedruckt), Bohrung Ø{pin_d + clearance:g} mm"}
 
 
+def op_islands(model_data: dict[str, Any], layer_z: list[float] | None = None, first_layer: float | None = None,
+               layer_height: float | None = None) -> dict[str, Any]:
+    from .printcheck import find_islands
+    model, mb = _get(model_data)
+    return find_islands(model, mb, _TESS, layer_z, first_layer, layer_height)
+
+
 def op_print_stl(model_data: dict[str, Any], out_dir: str, parts: list[str] | None = None) -> dict[str, Any]:
     from .printcheck import write_print_stls
     model, mb = _get(model_data)
@@ -494,7 +501,7 @@ def op_import_probe(data: bytes, fmt: str) -> dict[str, Any]:
     return probe(data, fmt)
 
 
-OPS = {"split_plan": op_split_plan, "orientations": op_orientations, "ref_candidates": op_ref_candidates, "calibration": op_calibration, "import_probe": op_import_probe, "motion": op_motion, "kinematics": op_kinematics, "build": op_build, "report": op_report, "metrics": op_metrics, "export": op_export, "testfit": op_testfit,
+OPS = {"islands": op_islands, "split_plan": op_split_plan, "orientations": op_orientations, "ref_candidates": op_ref_candidates, "calibration": op_calibration, "import_probe": op_import_probe, "motion": op_motion, "kinematics": op_kinematics, "build": op_build, "report": op_report, "metrics": op_metrics, "export": op_export, "testfit": op_testfit,
        "selector": op_selector, "sketch_refs": op_sketch_refs, "measure": op_measure, "pins": op_pins, "printcheck": op_printcheck, "print_stl": op_print_stl, "ping": op_ping, "sleep": op_sleep}
 
 

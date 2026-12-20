@@ -1405,6 +1405,66 @@ async function clickWorld(page, p, opts = {}) { const s = await screen(page, p);
       return { split: res.slice(0, 200) };
     });
 
+    await test("E-13", "Leitfall 1 „Vom Druckfehler zum Maß“: Insel finden, Stelle zeigen, Pin an KI, Variante mit Druckvergleich (gleiches Profil), Annahme, Undo", async () => {
+      const dirL = init("Leitfall 1", "pruefkoerper");
+      const pl = await open(browser, await start(dirL));
+      await pl.click("[data-testid=tab-print]");
+      await pl.waitForSelector("[data-testid=print-panel]");
+      if (await pl.$("[data-testid=engine-missing]")) return { skipped: "keine Engine" };
+      await pl.selectOption("[data-testid=sel-machine]", "Bambu Lab X2D 0.4 nozzle");
+      await pl.waitForFunction(() => !document.querySelector("[data-testid=sel-process]")?.hasAttribute("disabled"));
+      await pl.selectOption("[data-testid=sel-process]", "0.20mm Standard @BBL X2D");
+      await pl.waitForTimeout(300);
+      await pl.selectOption("[data-testid=sel-filament]", "Bambu PLA Basic @BBL X2D 0.4 nozzle");
+      // 1. Befund: frei beginnende Schicht mit Schicht, Profil, Ursache, Sicherheit, eindeutiger Zuordnung
+      await pl.waitForFunction(() => document.querySelector("[data-testid=profile-state]")?.textContent?.includes("aktuell"), null, { timeout: 15000 });
+      await pl.waitForFunction(() => (document.querySelector("[data-testid=finding-0]")?.textContent ?? "").includes("Schicht 61"), null, { timeout: 30000 }).catch(() => {});
+      const f0 = await pl.textContent("[data-testid=finding-0]");
+      assert(f0.includes("Schicht 61") && f0.includes("z = 12") && f0.includes("0.20mm Standard") && f0.includes("eindeutig") && f0.includes("sicher"), f0);
+      // 2. Ein Klick: Schnitt, Teil isoliert, Stelle markiert
+      await pl.click("[data-testid=finding-show-0]");
+      await pl.waitForTimeout(400);
+      const st = await pl.evaluate(() => ({ sec: !!document.querySelector("[data-testid=tool-section].on"), toast: document.querySelector("[data-testid=toast]")?.textContent ?? "" }));
+      assert(st.sec && st.toast.includes("Schicht 61"), JSON.stringify(st));
+      await pl.screenshot({ path: path.join(__dirname, "leitfall1-befund.png") });
+      // 3. Pin mit genau diesem Befund an die KI
+      await pl.click("[data-testid=finding-pin-0]");
+      await pl.waitForTimeout(500);
+      const pins = JSON.parse(fs.readFileSync(path.join(dirL, "annotations.json"), "utf8")).pins ?? [];
+      assert(pins.some((x) => x.comment.includes("Schicht 61") && x.part === "koerper"), JSON.stringify(pins).slice(0, 300));
+      // 4. KI-Variante (lokaler Agent über CLI): Nase bis zur Grundplatte verlängern
+      const ctx = cli(["context"], dirL);
+      fs.writeFileSync(path.join(dirL, "lf1.json"), JSON.stringify({ base_revision: ctx.revision, summary: "Nase bis zur Grundplatte führen (ohne Stütze druckbar)",
+        commands: [{ op: "update_feature", part: "koerper", id: "insel", set: { at: [27, 5, 2], size: [3, 6, 15.5] } }] }));
+      const pr = cli(["propose", "--file", "lf1.json"], dirL);
+      assert(pr.ok, JSON.stringify(pr.errors));
+      await pl.waitForSelector(`[data-testid=proposal-${pr.data.id}]`, { timeout: 15000 });
+      await pl.click(`[data-testid=proposal-${pr.data.id}]`);
+      await pl.waitForSelector("[data-testid=diff]");
+      // 5. vor der Annahme: Maße, Prüfstatus, Stütze, Zeit, Material gegenüber Ausgang mit identischem Profil
+      await pl.click("[data-testid=pc-run]");
+      await pl.waitForSelector("[data-testid=pc-time_s]", { timeout: 300000 });
+      const isl = await pl.textContent("[data-testid=pc-inseln]");
+      const tm = await pl.textContent("[data-testid=pc-time_s]");
+      const wg = await pl.textContent("[data-testid=pc-weight_g]");
+      assert(/inseln?|Schichten/.test(isl) && isl.replace(/\s/g, "").includes("10-1"), isl);
+      assert(tm.includes("min") && wg.includes("g"), tm + " " + wg);
+      await pl.screenshot({ path: path.join(__dirname, "leitfall1-vergleich.png") });
+      const base = await rev(pl);
+      await pl.click("[data-testid=proposal-accept]");
+      await waitRevChange(pl, base);
+      await pl.click("[data-testid=tab-print]");
+      await pl.waitForSelector("[data-testid=findings-none]", { timeout: 30000 });
+      // 6. Undo führt zum Ausgangsmodell zurück
+      const after = await rev(pl);
+      await pl.click("[data-testid=undo]");
+      await waitRevChange(pl, after);
+      assert((await rev(pl)) === base, "Undo = Ausgang");
+      await pl.waitForSelector("[data-testid=finding-0]", { timeout: 30000 });
+      await pl.close();
+      return { finding: f0.slice(0, 160), time: tm, weight: wg, islands: isl };
+    });
+
     await test("B-UI", "Geisto mit echtem lokalem Modell: Bitte -> Vorschlag -> Vergleich -> Annahme durch den Menschen -> Undo", async () => {
       const dirG = init("G Geisto", "enclosure");
       const pg = await open(browser, await start(dirG));

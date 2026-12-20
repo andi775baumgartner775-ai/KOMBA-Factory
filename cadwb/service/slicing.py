@@ -17,6 +17,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+from ..core.commands import revision_of
 from ..core.errors import CadError
 from ..core.jsonio import atomic_write_json, load_file
 from ..core.model import dump_model
@@ -92,7 +93,7 @@ class Fertigung:
         out["fingerprint"] = bambu.fingerprint(e, list(prof.values()), s.get("overrides") or {})
         out["chain"] = {k: prof[k].chain for k in prof}
         out["process_values"] = {k: bambu.process_value(prof["process"], k) for k in
-                                 ("layer_height", "wall_loops", "enable_support", "support_type", "support_threshold_angle",
+                                 ("layer_height", "initial_layer_print_height", "wall_loops", "enable_support", "support_type", "support_threshold_angle",
                                   "sparse_infill_density")}
         out["nozzle"] = (prof["machine"].data.get("nozzle_diameter") or [None])[0]
         return out
@@ -150,6 +151,13 @@ class SliceJobs:
                 # Nur Kennzahlen des alten Laufs, ausdrücklich als veraltet markiert, nie Overlay/Schichten
                 out["stale"] = {"revision": res["revision"], "reason": _stale_reason(res, project, st)}
         return out
+
+    def layer_z(self, project: Any, fert: Fertigung) -> list[float] | None:
+        """z der Schichten des aktuellen Ergebnisses (sonst None: nie veraltete Schichten verwenden)."""
+        if self.view(project, fert).get("result_state") != "aktuell":
+            return None
+        with self._lock:
+            return [float(L["z"]) for L in self._layers if L.get("z") is not None]
 
     def layer(self, project: Any, fert: Fertigung, index: int) -> dict[str, Any]:
         v = self.view(project, fert)
@@ -295,3 +303,55 @@ def presets_for(machine: str | None) -> dict[str, Any]:
     return {"engine": e.info(), **p}
 
 
+
+
+def compare_print(project: Any, fert: Fertigung, models: dict[str, Any], slice_too: bool = True) -> dict[str, Any]:
+    """Leitfall 1: Ausgangs- und Variantenstand mit identischen Randbedingungen (gleiches Profil, gleiche Engine) vergleichen.
+
+    Je Stand: Schnellprüfung (Überhangfläche), frei beginnende Schichten, optional echte Schichtberechnung
+    (Druckzeit, Material, tatsächliche Stütze). Ergebnisse tragen Revision und Profil-Fingerabdruck.
+    """
+    st = fert.status()
+    if st.get("profile_state") != "aktuell":
+        raise CadError("PROFILE_MISSING", "Druckvergleich braucht ein aktuelles, vollständiges Druckprofil",
+                       hint="Unter Drucken Maschine, Prozess und Filament wählen")
+    e, prof = fert.resolve()
+    pv = st.get("process_values") or {}
+
+    def num(v: Any) -> float | None:
+        try:
+            return float(v[0] if isinstance(v, list) else v)
+        except (TypeError, ValueError, IndexError):
+            return None
+    out: dict[str, Any] = {"fingerprint": st["fingerprint"], "profiles": {k: prof[k].name for k in prof}, "engine": e.info(), "states": {}}
+    for name, model in models.items():
+        md = dump_model(model)
+        rev = revision_of(model)
+        pc = project.engine.call("printcheck", timeout=120, model_data=md, threshold_deg=st["threshold_deg"], limits=st["limits"])
+        isl = project.engine.call("islands", timeout=120, model_data=md, layer_z=None,
+                                  first_layer=num(pv.get("initial_layer_print_height")), layer_height=num(pv.get("layer_height")))
+        parts = [pid for pid, v in pc["parts"].items() if v.get("ok") and (not v.get("fits") or v["fits"]["ok"])]
+        row: dict[str, Any] = {
+            "revision": rev,
+            "ueberhang_mm2": round(sum((v.get("area_mm2") or {}).get("ueberhang") or 0 for v in pc["parts"].values() if v.get("ok")), 1),
+            "inseln": len(isl["findings"]), "parts": parts,
+        }
+        if slice_too and parts:
+            work = project.root / ".cad" / "slices" / f"cmp-{rev[:16]}-{st['fingerprint'][:8]}"
+            shutil.rmtree(work, ignore_errors=True)
+            stl = project.engine.call("print_stl", timeout=120, model_data=md, out_dir=str(work / "stl"), parts=parts)
+            run = bambu.run_slice(e, work / "job", [work / "stl" / f["file"] for f in stl["files"]],
+                                  prof["machine"], prof["process"], prof["filament"])
+            g = bambu.parse_gcode(run["gcode"], prof["filament"])
+            g.pop("layers", None)
+            row.update(time_s=g.get("model_time_s") or g.get("total_time_s"), weight_g=g.get("weight_g"), weight_source=g.get("weight_source"),
+                       filament_mm=g.get("filament_length_mm"), layers=g.get("layer_count"),
+                       support_actual=any(f.startswith("Support") for f in g["features"]),
+                       time_source="Engine (Bambu Studio Schätzung)")
+            shutil.rmtree(work, ignore_errors=True)
+        out["states"][name] = row
+    a, b = out["states"].get("ausgang"), out["states"].get("variante")
+    if a and b:
+        out["delta"] = {k: (None if a.get(k) is None or b.get(k) is None else round(b[k] - a[k], 2))
+                        for k in ("ueberhang_mm2", "inseln", "time_s", "weight_g", "filament_mm")}
+    return out

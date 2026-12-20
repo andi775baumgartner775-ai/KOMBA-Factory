@@ -1,0 +1,195 @@
+{
+ "aus": {
+  "prognose": {
+   "ueberhang_mm2": 256.0,
+   "ueberhang_ab_z": 10.0,
+   "grenzwertig_mm2": 0.0,
+   "auflage_mm2": 2400.0,
+   "inseln": [
+    {
+     "z": 12.0,
+     "schicht": 61,
+     "schicht_quelle": "Engine-Schichten",
+     "flaeche_mm2": 18.0,
+     "schritt": [
+      "insel"
+     ]
+    }
+   ]
+  },
+  "engine": {
+   "version": "02.09.01.70",
+   "schichten": 100,
+   "max_z": 20.0,
+   "zeit_s": 1096.0,
+   "gewicht_g": 9.3,
+   "stuetze_tatsaechlich": false,
+   "erste_schichten": {
+    "Bridge": {
+     "index": 5,
+     "z": 1.2
+    },
+    "Overhang wall": {
+     "index": 60,
+     "z": 12.2
+    }
+   },
+   "bahnarten": [
+    "Bottom surface",
+    "Bridge",
+    "Floating vertical shell",
+    "Gap infill",
+    "Inner wall",
+    "Internal solid infill",
+    "Outer wall",
+    "Overhang wall",
+    "Sparse infill",
+    "Top surface"
+   ],
+   "ausgeschlossen": [
+    {
+     "id": "zu_gross",
+     "reason": "Grundfläche 300.0 × 10.0 mm > Bauraum 256 × 256 mm"
+    }
+   ],
+   "an_prognosehoehen": {
+    "Decke Hohlraum": {
+     "z_prognose": 10.0,
+     "schicht": 51,
+     "z_engine": 10.2,
+     "bahnarten": [
+      "Bridge"
+     ]
+    },
+    "Insel": {
+     "z_prognose": 12.0,
+     "schicht": 61,
+     "z_engine": 12.2,
+     "bahnarten": [
+      "Bridge",
+      "Overhang wall"
+     ]
+    },
+    "Brücke": {
+     "z_prognose": 14.0,
+     "schicht": 71,
+     "z_engine": 14.2,
+     "bahnarten": [
+      "Bridge",
+      "Overhang wall"
+     ]
+    },
+    "Ausleger": {
+     "z_prognose": 17.0,
+     "schicht": 86,
+     "z_engine": 17.2,
+     "bahnarten": [
+      "Bridge",
+      "Overhang wall"
+     ]
+    }
+   }
+  }
+ },
+ "an": {
+  "prognose": {
+   "ueberhang_mm2": 256.0,
+   "ueberhang_ab_z": 10.0,
+   "grenzwertig_mm2": 0.0,
+   "auflage_mm2": 2400.0,
+   "inseln": [
+    {
+     "z": 12.0,
+     "schicht": 61,
+     "schicht_quelle": "Engine-Schichten",
+     "flaeche_mm2": 18.0,
+     "schritt": [
+      "insel"
+     ]
+    }
+   ]
+  },
+  "engine": {
+   "version": "02.09.01.70",
+   "schichten": 100,
+   "max_z": 20.0,
+   "zeit_s": 1258.0,
+   "gewicht_g": 9.77,
+   "stuetze_tatsaechlich": true,
+   "erste_schichten": {
+    "Support": {
+     "index": 0,
+     "z": 0.2
+    },
+    "Bridge": {
+     "index": 5,
+     "z": 1.2
+    },
+    "Overhang wall": {
+     "index": 60,
+     "z": 12.2
+    }
+   },
+   "bahnarten": [
+    "Bottom surface",
+    "Bridge",
+    "Floating vertical shell",
+    "Gap infill",
+    "Inner wall",
+    "Internal solid infill",
+    "Outer wall",
+    "Overhang wall",
+    "Sparse infill",
+    "Support",
+    "Support interface",
+    "Top surface"
+   ],
+   "ausgeschlossen": [
+    {
+     "id": "zu_gross",
+     "reason": "Grundfläche 300.0 × 10.0 mm > Bauraum 256 × 256 mm"
+    }
+   ],
+   "an_prognosehoehen": {
+    "Decke Hohlraum": {
+     "z_prognose": 10.0,
+     "schicht": 51,
+     "z_engine": 10.2,
+     "bahnarten": [
+      "Bridge",
+      "Support"
+     ]
+    },
+    "Insel": {
+     "z_prognose": 12.0,
+     "schicht": 61,
+     "z_engine": 12.2,
+     "bahnarten": [
+      "Bridge",
+      "Overhang wall",
+      "Support"
+     ]
+    },
+    "Brücke": {
+     "z_prognose": 14.0,
+     "schicht": 71,
+     "z_engine": 14.2,
+     "bahnarten": [
+      "Bridge",
+      "Overhang wall",
+      "Support"
+     ]
+    },
+    "Ausleger": {
+     "z_prognose": 17.0,
+     "schicht": 86,
+     "z_engine": 17.2,
+     "bahnarten": [
+      "Bridge",
+      "Overhang wall"
+     ]
+    }
+   }
+  }
+ }
+}

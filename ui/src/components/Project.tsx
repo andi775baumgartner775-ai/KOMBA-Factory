@@ -188,6 +188,40 @@ export function TestfitDialog(props: { onClose: () => void }) {
   );
 }
 
+function PrintCompare(props: { proposal: string }) {
+  const [res, setRes] = useState<any>(null);
+  const [busy, setBusy] = useState(false);
+  const [errors, setErrors] = useState<ApiError[]>([]);
+  const run = async (slice: boolean) => {
+    setBusy(true); setErrors([]);
+    try { setRes(await api.post("/api/print/compare", { proposal: props.proposal, slice })); } catch (e) { if (e instanceof ApiFailure) setErrors(e.errors); }
+    finally { setBusy(false); }
+  };
+  const a = res?.states?.ausgang, b = res?.states?.variante;
+  const row = (label: string, k: string, f: (v: any) => string) => <tr key={k} data-testid={`pc-${k}`}><td>{label}</td><td>{a?.[k] == null ? "–" : f(a[k])}</td><td><b>{b?.[k] == null ? "–" : f(b[k])}</b></td>
+    <td>{res?.delta?.[k] == null ? "" : `${res.delta[k] > 0 ? "+" : ""}${f(res.delta[k])}`}</td></tr>;
+  return (
+    <div className="small" data-testid="print-compare">
+      <div className="btnrow" style={{ padding: 0 }}>
+        <button data-testid="pc-run" disabled={busy} onClick={() => run(true)}>{busy ? "berechne beide Stände…" : "Druck vergleichen (gleiches Profil, mit Schichten)"}</button>
+        <button className="mini" disabled={busy} onClick={() => run(false)}>nur Schnellprüfung</button>
+      </div>
+      <Errors errors={errors} />
+      {res && <>
+        <table><thead><tr><th>gleiches Profil</th><th>Ausgang</th><th>Variante</th><th>Δ</th></tr></thead><tbody>
+          {row("Überhang (Prognose)", "ueberhang_mm2", (v) => `${fmt(v, 0)} mm²`)}
+          {row("frei beginnende Schichten", "inseln", (v) => String(v))}
+          {row("Druckzeit (Engine)", "time_s", (v) => `${fmt(v / 60, 1)} min`)}
+          {row("Material", "weight_g", (v) => `${fmt(v, 2)} g`)}
+          {row("Filament", "filament_mm", (v) => `${fmt(v / 1000, 2)} m`)}
+          <tr data-testid="pc-support"><td>Stütze (tatsächlich)</td><td>{a?.support_actual == null ? "–" : a.support_actual ? "ja" : "nein"}</td><td><b>{b?.support_actual == null ? "–" : b.support_actual ? "ja" : "nein"}</b></td><td /></tr>
+        </tbody></table>
+        <div className="muted">Profile: {Object.values(res.profiles).join(" · ")} · {res.engine?.name ?? "Engine"} {res.engine?.version ?? ""} · Fingerabdruck {String(res.fingerprint).slice(0, 10)}</div>
+      </>}
+    </div>
+  );
+}
+
 export function ProposalPanel(props: {
   proposals: any[]; active: string | null; setActive: (id: string | null) => void; diff: any; showAfter: boolean; setShowAfter: (b: boolean) => void;
   accept: (id: string, hash: string) => void; reject: (id: string) => void; errors: ApiError[];
@@ -219,6 +253,7 @@ export function ProposalPanel(props: {
           <div className="small">{d.locks_unchanged && d.requirements_unchanged && d.settings_unchanged ? "Sperren, Anforderungen und Einstellungen unverändert" : <span className="bad">Sperren/Anforderungen verändert!</span>}{d.locked_parameters.length ? ` (gesperrt: ${d.locked_parameters.join(", ")})` : ""}</div>
           {d.new_warnings.length > 0 && <div className="warnbox">{d.new_warnings.map((w: any) => <div key={w.id}>{w.status}: {w.message || w.id}</div>)}</div>}
           {d.proposal.errors?.length > 0 && <Errors errors={d.proposal.errors} />}
+          <PrintCompare key={d.proposal.id} proposal={d.proposal.id} />
           <details className="small"><summary>Befehle</summary><pre>{JSON.stringify(d.commands, null, 1)}</pre></details>
           <div className="btnrow">
             <button className="primary" data-testid="proposal-accept" disabled={d.proposal.status !== "valid" || d.proposal.stale || d.proposal.tampered}

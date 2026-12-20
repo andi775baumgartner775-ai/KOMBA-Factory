@@ -315,3 +315,5 @@ kbd { font: 11px var(--font-mono); background: var(--panel-2); border: 1px solid
 .ref-list { max-height: 300px; overflow: auto; border: 1px solid var(--line); border-radius: var(--radius-s); }
 .ref-row { display: block; padding: 4px 8px; cursor: pointer; font-size: 12px; } .ref-row:hover { background: var(--hover); }
 .ref-row.sel { background: var(--hover); outline: 1px solid var(--accent); } .ref-row.other { color: var(--muted); }
+
+.finding { border: 1px solid var(--line); border-radius: var(--radius-s); padding: 6px 8px; margin-bottom: 6px; display: grid; gap: 3px; }

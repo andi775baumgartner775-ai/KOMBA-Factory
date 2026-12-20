@@ -73,3 +73,24 @@ def test_print_variants_teardrop_fit_faces_and_split():
     assert thin["pins"] == [] and thin["warnings"]
     with pytest.raises(CadError):
         op_split_plan(fr, "r", "X", 3.0)
+
+
+def test_islands_layer_assignment_and_ambiguity():
+    """Leitfall 1: frei beginnende Schicht exakt, Schichtnummer aus Profil/Engine, Zuordnung nie erfunden."""
+    from cadwb.geometry.ops import op_islands
+    base = [{"id": "p", "op": "box", "size": [40, 20, 2]}, {"id": "s", "op": "add_box", "size": [4, 4, 14], "at": [2, 2, 0]},
+            {"id": "a", "op": "add_box", "size": [20, 4, 2], "at": [2, 2, 12]}]  # Ausleger an Säule: keine Insel
+    d = {"schema_version": 1, "units": "mm", "parameters": {}, "parts": [{"id": "k", "label": "K", "features": base + [
+        {"id": "n", "op": "add_box", "size": [3, 3, 4], "at": [15, 3, 8]}]}]}  # hängt am Ausleger
+    r = op_islands(d, None, 0.2, 0.2)["findings"]
+    assert len(r) == 1 and r[0]["z"] == 8 and r[0]["layer"] == 41 and r[0]["area_mm2"] == 9.0
+    assert r[0]["features"] == ["n"] and r[0]["assignment"] == "eindeutig"
+    assert op_islands(d, [0.2 * (i + 1) for i in range(100)], None, None)["findings"][0]["layer"] == 41
+    assert op_islands(d, None, None, None)["findings"][0]["layer"] is None
+    # zwei überlappende Schritte an der Stelle -> mehrdeutig, beide Kandidaten
+    d["parts"][0]["features"].append({"id": "n2", "op": "add_box", "size": [2, 2, 4], "at": [15.5, 3.5, 8]})
+    r2 = op_islands(d, None, 0.2, 0.2)["findings"]
+    assert len(r2) == 1 and set(r2[0]["features"]) == {"n", "n2"} and r2[0]["assignment"] == "mehrdeutig"
+    # in anderer Drucklage (auf dem Kopf) liegt die Nase oben: keine Insel mehr an dieser Stelle
+    d["parts"][0]["print_pose"] = {"rotation": [180, 0, 0]}
+    assert all(f["z"] != 8 for f in op_islands(d, None, 0.2, 0.2)["findings"])

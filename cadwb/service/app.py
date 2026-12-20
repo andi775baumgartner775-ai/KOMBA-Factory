@@ -1081,6 +1081,49 @@ def create_app(state: State) -> FastAPI:
             return res, warn
         return handle(request, fn)
 
+    @app.post("/api/print/compare")
+    async def post_print_compare(request: Request) -> JSONResponse:
+        """Leitfall 1: Vorschlag gegen Ausgangsstand mit identischem Profil (Überhang, Inseln, Zeit, Material, Stütze)."""
+        b = await _safe_body(request)
+        if isinstance(b, JSONResponse):
+            return b
+        def fn() -> Any:
+            from .slicing import compare_print
+            p = state.require_project()
+            prop = p.get_proposal(str(b.get("proposal", "")))
+            res = compare_print(p, Fertigung(p), {"ausgang": _base_model(p, prop), "variante": p.proposal_model(prop)},
+                                slice_too=bool(b.get("slice", True)))
+            res["proposal"] = prop["id"]
+            return res
+        return handle(request, fn)
+
+    @app.get("/api/islands")
+    def get_islands(request: Request) -> JSONResponse:
+        """Leitfall 1: frei beginnende Schichten in Drucklage mit Schicht, Profil, Ursache, Sicherheit, Kandidaten."""
+        def fn() -> Any:
+            p = state.require_project()
+            f = Fertigung(p)
+            try:
+                st = f.status()
+            except CadError:
+                st = {}
+            pv = st.get("process_values") or {}
+            def num(v: Any) -> float | None:
+                try:
+                    return float(v[0] if isinstance(v, list) else v)
+                except (TypeError, ValueError, IndexError):
+                    return None
+            lz = state.slices.layer_z(p, f) if st.get("profile_state") == "aktuell" else None
+            res = state.engine.call("islands", timeout=120, model_data=dump_model(p.require_model()), layer_z=lz,
+                                    first_layer=num(pv.get("initial_layer_print_height")), layer_height=num(pv.get("layer_height")))
+            res["profile"] = (st.get("settings") or {}).get("process")
+            res["engine_layers"] = lz is not None
+            warn = [] if lz is not None else ["Schichtnummer aus Profilwerten; nach „Schichten berechnen“ aus den Engine-Schichten"]
+            if not pv:
+                warn = ["Kein Druckprofil: Schichtnummer unbekannt"]
+            return res, warn
+        return handle(request, fn)
+
     @app.post("/api/split/plan")
     async def post_split_plan(request: Request) -> JSONResponse:
         """D-09/E-10: Teilung mit Passstiften planen; liefert nur Befehle (Übernahme über /api/commands bzw. Vorschlag)."""

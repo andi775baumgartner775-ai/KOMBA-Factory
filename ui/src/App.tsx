@@ -358,6 +358,21 @@ export default function App() {
     setIsolatePrev(new Set(hidden));
     setHidden(new Set(model.parts.map((p: any) => p.id).filter((x: string) => x !== id)));
   };
+  const findingActions = {
+    show: (f: any) => {
+      const pt = mode === "print" ? f.print_point : f.assembly_point;
+      setHidden(new Set(model.parts.map((p: any) => p.id).filter((x: string) => x !== f.part)));
+      setSection({ enabled: true, axis: "Z", offset: pt[2] + 0.1, flip: false });
+      setSel(f.features.length === 1 ? { part: f.part, feature: f.features[0] } : { part: f.part });
+      setTimeout(() => { viewer.current?.setMarker(pt, pt, true); viewer.current?.fitAll(); }, 50);
+      setInfo(`Befund ${f.label}: Schicht ${f.layer ?? "?"}, z = ${f.z} mm – Schnitt und Markierung gesetzt, andere Teile ausgeblendet`);
+    },
+    edit: (part: string, feature: string) => { setSel({ part, feature }); setRightTab("props"); },
+    pin: async (f: any, text: string) => {
+      await updateAnn({ action: "add_pin", pin: { part: f.part, point: f.local_point, normal: [0, 0, -1], comment: text, camera: viewer.current?.cameraState() } });
+      setInfo("Pin mit Befund gesetzt: lokale Agenten sehen ihn als Bitte (Vorschläge nur mit Annahme durch Sie)");
+    },
+  };
   const toggleHidden = (id: string) => { const h = new Set(hidden); if (h.has(id)) h.delete(id); else h.add(id); setHidden(h); };
 
   const undo = async () => { try { await api.post("/api/undo"); setPreviewBuild(null); await refresh(); } catch (e) { if (e instanceof ApiFailure) setErrors(e.errors); } };
@@ -602,7 +617,7 @@ export default function App() {
           </span></div>
           {model && rightTab === "asm" && <AssemblyPanel model={model} build={shown} commit={commit} viewer={viewer.current} onAssemblyMode={() => setMode("assembly")} />}
           {model && rightTab === "geisto" && <GeistoPanel onShowProposal={(id) => { setActiveProp(id); setShowAfter(true); refresh(); }} />}
-          {model && rightTab === "print" && <PrintPanel revision={revision} readOnly={!!srv?.project?.read_only} active onView={setPrintView} commit={commit} />}
+          {model && rightTab === "print" && <PrintPanel revision={revision} readOnly={!!srv?.project?.read_only} active onView={setPrintView} commit={commit} findingActions={findingActions} />}
           {model && rightTab === "props" && <Properties model={model} build={shown} sel={sel} setSel={setSel} commit={commit} preview={preview} actions={actions}
             annotations={srv.annotations} pinStatus={pinStatus} updatePin={updateAnn} copyTask={copyTask} />}
           {srv?.project?.read_only && <div className="warnbox">Schreibgeschützt: {srv.project.read_only_reason}</div>}

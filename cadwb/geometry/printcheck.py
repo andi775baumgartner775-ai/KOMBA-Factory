@@ -8,6 +8,7 @@ ausgewiesen und nie als bestanden gemeldet.
 from __future__ import annotations
 
 import base64
+import math
 
 from pathlib import Path
 from typing import Any
@@ -216,3 +217,96 @@ def compare_orientations(model: Any, mb: ModelBuild, part: str, tess_cache: dict
     return {"part": part, "revision": mb.revision, "threshold_deg": threshold_deg, "rows": rows, "best": best, "goals": GOALS,
             "conflicts": conflicts, "all_goals": sorted(common), "kind": "prognose",
             "note": "Prognose aus der Vernetzung; tatsächliche Stützen und Zeit liefert die Schichtberechnung. Übernahme nur bewusst."}
+
+
+# ---------------------------------------------------------------- Leitfall 1: frei beginnende Schichten
+
+def find_islands(model: Any, mb: ModelBuild, tess_cache: dict[Any, Any], layer_z: list[float] | None = None,
+                 first_layer: float | None = None, layer_height: float | None = None) -> dict[str, Any]:
+    """Frei beginnende Bereiche in Drucklage: Querschnitt knapp über einer Unterseite ohne Material knapp darunter.
+
+    Exakt am B-Rep in Drucklage (keine Engine nötig). Zuordnung zu Schritten nur, wenn deren Werkzeug den Punkt
+    enthält; sonst mehrere oder keine Kandidaten (nie ein erfundenes eindeutiges Feature).
+    """
+    from build123d import Box as B3Box, Location as B3Loc, Vector as B3V
+    from .build import apply_matrix
+    eps, slab = 0.05, 0.02
+    out = []
+    for p in model.parts:
+        if p.role != "print":
+            continue
+        pb = mb.parts[p.id]
+        if pb.solid is None:
+            continue
+        prn = mb.matrices[p.id]["print"]
+        moved = apply_matrix(pb.solid, prn)
+        lo, hi = _bbox(moved)
+        tk = (pb.key, "normal")
+        mesh = tess_cache.get(tk)
+        if mesh is None:
+            mesh = tessellate_solid(pb.solid, "normal")
+            tess_cache[tk] = mesh
+        pos = _arr(mesh["positions"], np.float32, 3).astype(np.float64)
+        idx = _arr(mesh["indices"], np.uint32, 3).astype(np.int64)
+        wp = pos @ prn[:3, :3].T + prn[:3, 3]
+        c = wp[idx]
+        n = np.cross(c[:, 1] - c[:, 0], c[:, 2] - c[:, 0])
+        nz = n[:, 2] / np.maximum(np.linalg.norm(n, axis=1), 1e-12)
+        zmin = float(wp[:, 2].min())
+        down = (nz < -1e-6) & (c[:, :, 2].max(axis=1) > zmin + BED_TOL)
+        cand = sorted({round(float(z), 3) for z in c[down][:, :, 2].min(axis=1)})[:60]
+        big = float(max(hi[0] - lo[0], hi[1] - lo[1])) + 20
+        cx, cy = float(lo[0] + hi[0]) / 2, float(lo[1] + hi[1]) / 2
+
+        def section(z: float) -> list[Any]:
+            s = moved & B3Box(big, big, slab).moved(B3Loc((cx, cy, z)))
+            return list(s.solids()) if s is not None else []
+        inv = np.linalg.inv(prn)
+        seen: list[tuple[float, float, float]] = []
+        for z0 in cand:
+            up, lowr = section(z0 + eps), section(z0 - eps)
+            for u in up:
+                sh = u.moved(B3Loc((0, 0, -2 * eps)))
+                if any((sh & L).volume > 1e-9 for L in lowr):
+                    continue
+                ct = u.center()
+                key = (round(ct.X, 1), round(ct.Y, 1), round(z0, 2))
+                if key in seen:
+                    continue
+                seen.append(key)
+                ub = u.bounding_box()
+                area = round(float(u.volume) / slab, 2)
+                pp = np.array([ct.X, ct.Y, z0 + eps, 1.0])
+                local = (inv @ pp)[:3]
+                asm = (mb.matrices[p.id]["assembly"] @ np.array([*local, 1.0]))[:3]
+                feats = []
+                for fid, (tool, mode) in pb.tools.items():
+                    if mode in ("add", "start"):
+                        try:
+                            if tool.is_inside(B3V(*map(float, local))):
+                                feats.append(fid)
+                        except Exception:  # noqa: BLE001
+                            pass
+                feats = [f.id for f in p.features if f.id in feats and not f.suppressed]
+                if layer_z:
+                    li = next((i for i, lz in enumerate(layer_z) if lz > z0 + 1e-6), None)
+                    lsrc = "Engine-Schichten"
+                elif first_layer and layer_height:
+                    li = 0 if z0 < first_layer else int(math.floor((z0 - first_layer) / layer_height + 1e-9)) + 1
+                    lsrc = f"aus Profil (erste Schicht {first_layer:g} mm, Schicht {layer_height:g} mm)"
+                else:
+                    li, lsrc = None, "Schichthöhe unbekannt (kein Profil)"
+                out.append({
+                    "part": p.id, "label": p.label, "kind": "insel", "z": round(z0, 3), "layer": None if li is None else li + 1,
+                    "layer_source": lsrc, "area_mm2": area,
+                    "bbox_print": [[round(ub.min.X, 3), round(ub.min.Y, 3)], [round(ub.max.X, 3), round(ub.max.Y, 3)]],
+                    "print_point": [round(float(ct.X), 3), round(float(ct.Y), 3), round(z0, 3)],
+                    "local_point": [round(float(x), 3) for x in local],
+                    "assembly_point": [round(float(x), 3) for x in asm],
+                    "features": feats,
+                    "assignment": "eindeutig" if len(feats) == 1 else ("mehrdeutig" if feats else "keine (Bereich zeigen)"),
+                    "cause": f"Schicht beginnt bei z = {z0:g} mm ohne Material darunter ({area:g} mm²): ohne Stütze wird frei in die Luft gedruckt",
+                    "certainty": "berechnet am Volumenmodell in Drucklage (sicher); Zuordnung zur Engine-Schicht über die Höhe",
+                })
+    out.sort(key=lambda f: (f["part"], f["z"]))
+    return {"revision": mb.revision, "findings": out, "kind": "befund"}

@@ -36,8 +36,45 @@ export interface PrintViewState {
   layer: LayerData | null; layerFeatures: Set<string>; bed: number[][] | null; fitLayer: boolean;
 }
 
-function OrientationCompare(props: { parts: { id: string; label: string }[]; readOnly: boolean; commit?: (cmds: any[], summary: string) => Promise<boolean>; revision: string | null }) {
+export type Finding = { part: string; label: string; z: number; layer: number | null; layer_source: string; area_mm2: number; print_point: number[]; local_point: number[];
+  assembly_point: number[]; features: string[]; assignment: string; cause: string; certainty: string };
+export type FindingActions = { show: (f: Finding) => void; edit: (part: string, feature: string) => void; pin: (f: Finding, text: string) => void };
+
+function Findings(props: { revision: string | null; profile: string | null; profileKey: string | null; actions?: FindingActions; onOrient: (part: string) => void; sliceKey: string | null }) {
+  const [res, setRes] = useState<any>(null);
+  const [warn, setWarn] = useState<string[]>([]);
+  const [errors, setErrors] = useState<ApiError[]>([]);
+  const seq = useRef(0);
+  useEffect(() => {
+    const my = ++seq.current;
+    api.getEnv("/api/islands").then((env) => { if (my === seq.current) { setRes(env.data); setWarn(env.warnings); } },
+      (e) => { if (e instanceof ApiFailure && my === seq.current) setErrors(e.errors); });
+  }, [props.revision, props.profileKey, props.sliceKey]);
+  const text = (f: Finding) => `Druckbefund ${f.label}: frei beginnende Schicht ${f.layer ?? "?"} (z = ${fmt(f.z, 2)} mm, ${fmt(f.area_mm2, 1)} mm²) bei lokal (${f.local_point.map((x) => fmt(x, 1)).join(", ")}), Profil ${props.profile ?? "?"}. Bitte eine Formänderung vorschlagen, die ohne Stütze druckbar ist (z. B. 45°-Anschrägung nach unten); Funktionsmaße erhalten.`;
+  return (<>
+    <div className="panel-h">Druckbefunde <span className="muted small">frei beginnende Schichten</span></div>
+    <div className="pad small" data-testid="findings">
+      <Errors errors={errors} />
+      {!res ? <span className="muted">suche…</span> : res.findings.length === 0 ? <span data-testid="findings-none">Keine frei beginnende Schicht in Drucklage.</span> :
+        res.findings.map((f: Finding, i: number) => <div key={i} className="finding" data-testid={`finding-${i}`}>
+          <div><b>{f.label}</b> · Schicht <b data-testid={`finding-layer-${i}`}>{f.layer ?? "?"}</b> <span className="muted">({f.layer_source})</span> · z = {fmt(f.z, 2)} mm · {fmt(f.area_mm2, 1)} mm²</div>
+          <div>Ursache: {f.cause}</div>
+          <div className="muted">Profil: {props.profile ?? "keins"} · Sicherheit: {f.certainty}</div>
+          <div>Zuordnung: {f.assignment}{f.features.length > 0 && <> – {f.features.map((fid) => <button key={fid} className="mini" data-testid={`finding-edit-${i}-${fid}`} disabled={!props.actions} onClick={() => props.actions!.edit(f.part, fid)}>Schritt {fid} bearbeiten</button>)}</>}</div>
+          <div className="btnrow" style={{ padding: 0 }}>
+            <button className="primary mini" data-testid={`finding-show-${i}`} disabled={!props.actions} onClick={() => props.actions!.show(f)}>Stelle zeigen (Schnitt)</button>
+            <button className="mini" data-testid={`finding-orient-${i}`} onClick={() => props.onOrient(f.part)}>Andere Drucklage prüfen</button>
+            <button className="mini" data-testid={`finding-pin-${i}`} disabled={!props.actions} onClick={() => props.actions!.pin(f, text(f))}>Pin an KI</button>
+          </div>
+        </div>)}
+      {warn.map((w, i) => <div key={i} className="muted">{w}</div>)}
+    </div>
+  </>);
+}
+
+function OrientationCompare(props: { parts: { id: string; label: string }[]; readOnly: boolean; commit?: (cmds: any[], summary: string) => Promise<boolean>; revision: string | null; focus?: { part: string; n: number } | null }) {
   const [part, setPart] = useState(props.parts[0]?.id ?? "");
+  useEffect(() => { if (props.focus && props.parts.some((p) => p.id === props.focus!.part)) { setPart(props.focus.part); setRes(null); document.querySelector("[data-testid=orient]")?.scrollIntoView({ block: "center" }); } }, [props.focus?.n]);
   const [load, setLoad] = useState("");
   const [res, setRes] = useState<any>(null);
   const [warn, setWarn] = useState<string[]>([]);
@@ -82,7 +119,8 @@ function OrientationCompare(props: { parts: { id: string; label: string }[]; rea
   </>);
 }
 
-export function PrintPanel(props: { revision: string | null; readOnly: boolean; onView: (v: PrintViewState) => void; active: boolean; commit?: (cmds: any[], summary: string) => Promise<boolean> }) {
+export function PrintPanel(props: { revision: string | null; readOnly: boolean; onView: (v: PrintViewState) => void; active: boolean; commit?: (cmds: any[], summary: string) => Promise<boolean>; findingActions?: FindingActions }) {
+  const [orientFocus, setOrientFocus] = useState<{ part: string; n: number } | null>(null);
   const [fert, setFert] = useState<any>(null);
   const [errors, setErrors] = useState<ApiError[]>([]);
   const [check, setCheck] = useState<any>(null);
@@ -238,7 +276,9 @@ export function PrintPanel(props: { revision: string | null; readOnly: boolean; 
       </div>
 
       {check && fert?.threshold_deg != null && <OrientationCompare parts={Object.entries(check.parts).filter(([, v]: any) => v.ok).map(([id, v]: any) => ({ id, label: v.label ?? id }))}
-        readOnly={props.readOnly} commit={props.commit} revision={props.revision} />}
+        readOnly={props.readOnly} commit={props.commit} revision={props.revision} focus={orientFocus} />}
+      {check && <Findings revision={props.revision} profile={fert?.settings?.process ?? null} profileKey={`${fert?.profile_state}:${fert?.fingerprint ?? ""}`} actions={props.findingActions} sliceKey={slice?.result?.key ?? null}
+        onOrient={(part) => setOrientFocus({ part, n: (orientFocus?.n ?? 0) + 1 })} />}
 
       <div className="panel-h">Schichten <span className="muted small">echte Engine-Berechnung</span></div>
       <div className="pad small" data-testid="slice-section">

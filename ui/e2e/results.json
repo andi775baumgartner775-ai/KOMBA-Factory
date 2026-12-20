@@ -1,11 +1,14 @@
 [
  {
-  "id": "E-VAR",
-  "name": "Druckvarianten: zu großes Teil teilen mit Passstiften, Hälften erneut geprüft; Tropfenbohrung per Dialog",
+  "id": "E-13",
+  "name": "Leitfall 1 „Vom Druckfehler zum Maß“: Insel finden, Stelle zeigen, Pin an KI, Variante mit Druckvergleich (gleiches Profil), Annahme, Undo",
   "status": "pass",
-  "ms": 54319,
+  "ms": 29471,
   "detail": {
-   "split": "TeilGrößeVolumenBauraumzu_gross150 × 10 × 2 mm3 cm³passt (in einer Achslage)zu_gross_b150 × 10 × 2 mm3 cm³passt (in einer Achslage)Schnitt X = 150 mm · Passstifte: keineNur 0 von 2 Stiften finden genu"
+   "finding": "Druckprüfkörper · Schicht 61 (aus Profil (erste Schicht 0.2 mm, Schicht 0.2 mm)) · z = 12 mm · 18 mm²Ursache: Schicht beginnt bei z = 12 mm ohne Material darunt",
+   "time": "Druckzeit (Engine)18,3 min19 min+0,7 min",
+   "weight": "Material9,3 g9,51 g+0,21 g",
+   "islands": "frei beginnende Schichten10-1"
   }
  }
 ]
