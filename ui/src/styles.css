@@ -195,3 +195,7 @@ kbd { font: 11px var(--font-mono); background: var(--panel-2); border: 1px solid
 .print table th { width: 96px; }
 .print details { margin-top: 4px; }
 .print summary { cursor: pointer; color: var(--muted); }
+.geisto-log { margin: 6px 0; padding-left: 18px; }
+.geisto-log li.bad { color: var(--bad); }
+.geisto-answer { white-space: pre-wrap; background: var(--accent-soft); border: 1px solid var(--accent-line); border-radius: var(--radius-s); padding: 6px 8px; margin: 6px 0; }
+.geisto code { font-family: var(--font-mono); }

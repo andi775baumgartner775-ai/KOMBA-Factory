@@ -1,14 +1,11 @@
 [
  {
-  "id": "E-UI",
-  "name": "Drucken: Profil wählen, Schnellprüfung mit Overlay, echte Schichtberechnung, Schichtansicht, Veraltung nach Drehen",
+  "id": "B-UI",
+  "name": "Geisto mit echtem lokalem Modell: Bitte -> Vorschlag -> Vergleich -> Annahme durch den Menschen -> Undo",
   "status": "pass",
-  "ms": 27993,
+  "ms": 17554,
   "detail": {
-   "layers": 100,
-   "support_off": "Prognose: nötig laut Schnellprüfung · Tatsächlich: keine",
-   "support_on": "Prognose: nötig laut Schnellprüfung · Tatsächlich: erzeugt ab z = 0,2 mm",
-   "overlay_meshes": 3
+   "answer": "Ich schlage vor, die Gehäusebreite (`width`) von 80 mm auf 90 mm zu ändern.\n\n**Prüfstatus:** Validiert (alle Anforderungen erfüllt).\n**Offene Unsicherheiten:** "
   }
  }
 ]

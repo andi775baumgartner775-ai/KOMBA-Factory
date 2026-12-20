@@ -645,6 +645,34 @@ async function clickWorld(page, p, opts = {}) { const s = await screen(page, p);
       return { layers, support_off: supp.slice(0, 80), support_on: supp2.slice(0, 80), overlay_meshes: ov };
     });
 
+    await test("B-UI", "Geisto mit echtem lokalem Modell: Bitte -> Vorschlag -> Vergleich -> Annahme durch den Menschen -> Undo", async () => {
+      const dirG = init("G Geisto", "enclosure");
+      const pg = await open(browser, await start(dirG));
+      await pg.click("[data-testid=tab-geisto]");
+      await pg.waitForSelector("[data-testid=geisto-ready], [data-testid=geisto-manual]", { timeout: 15000 });
+      if (await pg.$("[data-testid=geisto-manual]")) return { skipped: "kein lokales Modell (Modus Manuell angezeigt)" };
+      const r0 = await rev(pg);
+      await pg.fill("[data-testid=geisto-prompt]", "Mach das Gehäuse 90 mm breit (Parameter width).");
+      await pg.click("[data-testid=geisto-start]");
+      await pg.waitForFunction(() => ["fertig", "fehler"].includes(document.querySelector("[data-testid=geisto-state]")?.textContent ?? ""), null, { timeout: 240000 });
+      const state = await pg.textContent("[data-testid=geisto-state]");
+      assert(state === "fertig", "Geisto: " + state + " " + (await pg.textContent("[data-testid=geisto-job]")));
+      assert((await rev(pg)) === r0, "Geisto darf nichts direkt ändern");
+      const btn = await pg.waitForSelector("[data-testid^=geisto-prop-]");
+      await pg.screenshot({ path: path.join(__dirname, "geisto.png") });
+      await btn.click();
+      await pg.waitForSelector("[data-testid=diff]");
+      await pg.waitForSelector("[data-testid=proposal-accept]:not([disabled])");
+      await pg.click("[data-testid=proposal-accept]");
+      await waitRevChange(pg, r0);
+      const ctx = cli(["context"], dirG);
+      const w = ctx.data.parameters.editable.find((p) => p.id === "width");
+      assert(w && w.value === 90, JSON.stringify(w));
+      await pg.click("[data-testid=undo]");
+      await pg.waitForFunction((o) => document.querySelector("[data-testid=revision]")?.textContent === o, r0, { timeout: 20000 });
+      return { answer: (await pg.textContent("[data-testid=geisto-answer]")).slice(0, 160) };
+    });
+
     await test("START", "Startseite listet zuletzt geöffnete Projekte, Öffnen per Klick, Hinweis bei Cloud-Ordner", async () => {
       fs.mkdirSync(path.join(TMP, "OneDrive - Firma"), { recursive: true });
       const dirF = init(path.join("OneDrive - Firma", "Halter"), "plate");

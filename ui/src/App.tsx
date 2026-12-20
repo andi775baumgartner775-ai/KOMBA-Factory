@@ -5,6 +5,7 @@ import { ParamList, Properties, Report, Timeline, Tree, type Selection } from ".
 import { AddParamDialog, DuplicateDialog, EdgeOpDialog, ExtrudeDialog, HoleDialog, MoveDialog, PrimitiveDialog } from "./components/Tools";
 import { Errors, ExportDialog, NotesDialog, Palette, PinDialog, ProjectDialog, ProposalPanel, SettingsDialog, StartScreen, TestfitDialog, VariantDialog } from "./components/Project";
 import { fmt } from "./util";
+import { GeistoPanel } from "./components/Geisto";
 import { CHECK_COLORS, FEATURE_COLORS, PrintPanel, type PrintViewState } from "./components/Print";
 
 type DialogState =
@@ -47,7 +48,7 @@ export default function App() {
   const [propErrors, setPropErrors] = useState<ApiError[]>([]);
   const [ctx, setCtx] = useState<null | { x: number; y: number; pick: Pick | null }>(null);
   const [hover, setHover] = useState<Pick | null>(null);
-  const [rightTab, setRightTab] = useState<"props" | "print">("props");
+  const [rightTab, setRightTab] = useState<"props" | "print" | "geisto">("props");
   const [printView, setPrintView] = useState<PrintViewState | null>(null);
   const viewerEl = useRef<HTMLDivElement>(null);
   const viewer = useRef<ViewerCore | null>(null);
@@ -222,6 +223,16 @@ export default function App() {
     for (const p of measure.picks) items.push({ part: p.part, kind: p.kind, index: p.index });
     v.setSelection(items);
   }, [sel, measure, shown]);
+
+  // Auswahl für lokale Agenten lesbar machen (nur lesen; Agenten ändern sie nicht)
+  useEffect(() => {
+    if (!model) return;
+    const t = setTimeout(() => {
+      api.post("/api/ui/selection", { part: sel.part, feature: sel.feature, param: sel.param, pin: sel.pin,
+        entity: sel.entity ? { kind: sel.entity.kind, index: sel.entity.index } : undefined }).catch(() => undefined);
+    }, 250);
+    return () => clearTimeout(t);
+  }, [sel, model != null]);
 
   useEffect(() => { viewer.current?.setHover(hover ? { part: hover.part, kind: hover.kind, index: hover.index } : null); }, [hover]);
 
@@ -508,7 +519,9 @@ export default function App() {
           <div className="panel-h tabsbar"><span className="tabs" style={{ marginLeft: 0 }}>
             <button data-testid="tab-props" className={rightTab === "props" ? "on" : ""} onClick={() => setRightTab("props")}>Eigenschaften</button>
             <button data-testid="tab-print" className={rightTab === "print" ? "on" : ""} onClick={() => { setRightTab("print"); setMode("print"); }}>Drucken</button>
+            <button data-testid="tab-geisto" className={rightTab === "geisto" ? "on" : ""} onClick={() => setRightTab("geisto")}>Geisto</button>
           </span></div>
+          {model && rightTab === "geisto" && <GeistoPanel onShowProposal={(id) => { setActiveProp(id); setShowAfter(true); refresh(); }} />}
           {model && rightTab === "print" && <PrintPanel revision={revision} readOnly={!!srv?.project?.read_only} active onView={setPrintView} />}
           {model && rightTab === "props" && <Properties model={model} build={shown} sel={sel} setSel={setSel} commit={commit} preview={preview} actions={actions}
             annotations={srv.annotations} pinStatus={pinStatus} updatePin={updateAnn} copyTask={copyTask} />}

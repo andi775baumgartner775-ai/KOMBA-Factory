@@ -1,0 +1,59 @@
+{
+ "state": "fertig",
+ "prompt": "Mach das Gehäuse 90 mm breit (Parameter width).",
+ "model": "gemma-4-12b-it-qat",
+ "endpoint": "http://127.0.0.1:1234/v1",
+ "log": [
+  {
+   "type": "denkt",
+   "step": 1,
+   "t": 0.0
+  },
+  {
+   "type": "werkzeug",
+   "name": "kontext",
+   "ok": true,
+   "errors": [],
+   "proposal": null,
+   "t": 3.4
+  },
+  {
+   "type": "denkt",
+   "step": 2,
+   "t": 3.4
+  },
+  {
+   "type": "werkzeug",
+   "name": "vorschlag_anlegen",
+   "ok": true,
+   "errors": [],
+   "proposal": "p-20261220-015905-2602",
+   "t": 5.3
+  },
+  {
+   "type": "denkt",
+   "step": 3,
+   "t": 5.3
+  },
+  {
+   "type": "werkzeug",
+   "name": "vorschlag_vergleich",
+   "ok": true,
+   "errors": [],
+   "proposal": null,
+   "t": 6.4
+  },
+  {
+   "type": "denkt",
+   "step": 4,
+   "t": 6.4
+  }
+ ],
+ "started": 1797728340.5492342,
+ "answer": "Ich schlage vor, die Gehäusebreite (`width`) auf 90 mm zu ändern.\n\n**Prüfstatus:** Validiert (alle Anforderungen erfüllt).\n**Offene Unsicherheiten:** Keine.\n**Vorschlags-ID:** p-20261220-015905-2602",
+ "proposals": [
+  "p-20261220-015905-2602"
+ ],
+ "steps": 4,
+ "seconds": 8.3
+}

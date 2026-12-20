@@ -1,6 +1,6 @@
 [project]
 name = "cad-workbench"
-version = "0.1.0"
+version = "0.2.0"
 description = "Lokale KI-CAD-Workbench fuer FDM (Phase 1)"
 requires-python = ">=3.12,<3.13"
 dependencies = [
@@ -16,6 +16,7 @@ dependencies = [
 [project.scripts]
 cad-cli = "cadwb.cli.main:main"
 cad-workbench = "cadwb.service.launcher:main"
+cad-mcp = "cadwb.mcp.server:main"
 
 [dependency-groups]
 dev = [

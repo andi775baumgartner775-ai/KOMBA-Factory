@@ -6,6 +6,7 @@ Nur die Rolle 'ui' darf Änderungen direkt übernehmen und Vorschläge annehmen.
 """
 from __future__ import annotations
 
+import json
 import datetime as _dt
 import os
 import secrets
@@ -26,6 +27,7 @@ from . import insight
 from .paths import add_recent, canonical, check_within, list_recent, location_warnings, path_key, register_instance
 from .project import Project, create_project
 from .slicing import Fertigung, SliceJobs, presets_for
+from ..ai.assistant import DEFAULT_ENDPOINT, AssistantJobs, list_models
 
 STATIC_DIR = Path(__file__).parent / "static"
 MAX_BODY = 2 * 1024 * 1024
@@ -47,6 +49,10 @@ class State:
         self.control_token: str | None = None  # Desktop-Rahmen darf damit nur geordnet beenden
         self.debug = os.environ.get("CADWB_DEBUG") == "1"
         self.slices = SliceJobs()
+        self.ui_selection: dict[str, Any] = {}
+        self.assistant = AssistantJobs()
+        self.llm_endpoint = os.environ.get("KOMBA_FACTORY_LLM_ENDPOINT", DEFAULT_ENDPOINT)
+        self.assistant_backend: Callable[[], Any] | None = None  # Tests: eigener Weg zum Dienst
 
     def require_project(self) -> Project:
         if self.project is None:
@@ -59,7 +65,8 @@ class State:
             old = self.project
             self.project = newp
             self.slices.cancel()
-            self.slices = SliceJobs()  # Ergebnisse gehören zum Projekt, nie projektübergreifend
+            self.slices = SliceJobs()
+            self.ui_selection = {}  # Ergebnisse gehören zum Projekt, nie projektübergreifend
             if old is not None:
                 old.close()
             self._register()
@@ -617,6 +624,68 @@ def create_app(state: State) -> FastAPI:
                 return Fertigung(p).save(b.get("machine"), b.get("process"), b.get("filament"), ov)
         return handle(request, fn, ui_only=True)  # Profile sind Einstellungen: nie durch Agenten
 
+    @app.post("/api/ui/selection")
+    async def post_selection(request: Request) -> JSONResponse:
+        b = await _safe_body(request)
+        if isinstance(b, JSONResponse):
+            return b
+
+        def fn() -> Any:
+            p = state.require_project()
+            sel = {k: b[k] for k in ("part", "feature", "param", "pin", "entity") if b.get(k) is not None}
+            if len(json.dumps(sel)) > 2000:
+                raise CadError("INPUT_TOO_LARGE", "Auswahl zu groß")
+            state.ui_selection = {**sel, "revision": p.revision}
+            return state.ui_selection
+        return handle(request, fn, ui_only=True)
+
+    @app.get("/api/selection")
+    def get_selection(request: Request) -> JSONResponse:
+        def fn() -> Any:
+            p = state.require_project()
+            s = dict(state.ui_selection)
+            s["current"] = s.get("revision") == p.revision
+            return s
+        return handle(request, fn)
+
+    # ------------------------------------------------------------ Geisto (lokales Modell, nur Vorschläge)
+    @app.get("/api/assistant")
+    def get_assistant(request: Request, probe: int = 0) -> JSONResponse:
+        def fn() -> Any:
+            out: dict[str, Any] = {"job": state.assistant.view(), "endpoint": state.llm_endpoint}
+            if probe:
+                try:
+                    out["models"] = list_models(state.llm_endpoint)
+                    out["reachable"] = True
+                except CadError as e:
+                    out["models"], out["reachable"], out["probe_error"] = [], False, e.to_list()
+            return out
+        return handle(request, fn, ui_only=True)
+
+    @app.post("/api/assistant")
+    async def post_assistant(request: Request) -> JSONResponse:
+        b = await _safe_body(request)
+        if isinstance(b, JSONResponse):
+            return b
+
+        def fn() -> Any:
+            p = state.require_project()
+            model = b.get("model")
+            if not model:
+                models = list_models(state.llm_endpoint)
+                if not models:
+                    raise CadError("SERVICE_UNAVAILABLE", "Lokaler Server läuft, aber kein Sprachmodell ist geladen",
+                                   hint="Modell in LM Studio laden (lms load …)")
+                model = models[0]["id"]
+            note = {k: v for k, v in state.ui_selection.items() if k != "revision"} if state.ui_selection.get("revision") == p.revision else {}
+            factory = state.assistant_backend or (lambda: _SelfBackend(state.port, state.cli_token))
+            return state.assistant.start(factory, state.llm_endpoint, str(model), str(b.get("prompt", ""))[:2000], note)
+        return handle(request, fn, ui_only=True)
+
+    @app.post("/api/assistant/cancel")
+    def cancel_assistant(request: Request) -> JSONResponse:
+        return handle(request, lambda: state.assistant.cancel(), ui_only=True)
+
     @app.get("/api/printcheck")
     def get_printcheck(request: Request) -> JSONResponse:
         def fn() -> Any:
@@ -689,6 +758,17 @@ def create_app(state: State) -> FastAPI:
         return b
 
     return app
+
+
+class _SelfBackend:
+    """Geisto spricht wie ein externer Agent über Loopback mit dem eigenen Dienst (Agentenrolle, gleiche Prüfungen)."""
+
+    def __init__(self, port: int, token: str):
+        from ..cli.main import ServiceBackend
+        self._b = ServiceBackend({"port": port, "token": token})
+
+    def request(self, method: str, path: str, body: Any = None) -> dict[str, Any]:
+        return self._b.request(method, path, body)
 
 
 def _try(fn: Callable[[], Any]) -> Any:
