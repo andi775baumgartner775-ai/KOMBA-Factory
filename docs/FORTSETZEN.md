@@ -1,6 +1,6 @@
 # Fortsetzen
 
-So geht eine nächste Sitzung ohne Vorwissen weiter. Stand: 2026-12-20, Version 0.2.0. Git-Zweig `komba-factory`
+So geht eine nächste Sitzung ohne Vorwissen weiter. Stand: 2026-12-20, Version 0.3.0. Git-Zweig `komba-factory`
 im Repository `andi775baumgartner775-ai/KOMBA-Factory`.
 
 ## Umgebung
@@ -22,16 +22,23 @@ im Repository `andi775baumgartner775-ai/KOMBA-Factory`.
 .venv\Scripts\python.exe -m pytest -q
 ```
 
-Erwartet: 97 bestanden, 2 übersprungen (Symlink-Recht; echter Geisto-Lauf ohne LM Studio). Die Tests mit Modell und Slicer laufen nur, wenn
-LM Studio bzw. Bambu Studio erreichbar sind, sonst werden sie übersprungen.
+Erwartet (7–9 min): 208 bestanden, 1 übersprungen (Symlink-Recht) mit laufendem LM Studio; ohne LM Studio
+wird zusätzlich der echte Geisto-Lauf übersprungen. Tests mit Bambu Studio, 3D-Maus und Windows-Spracherkennung
+laufen nur, wo das jeweilige Gerät/Programm vorhanden ist.
 
 ```powershell
 cd ui; $env:PW_CHANNEL="chrome"; node e2e/run.cjs
 ```
 
-Erwartet: 15/15, ohne lokales Modell 14/15 mit B-UI übersprungen. Mit `$env:ONLY="A-SK"` läuft nur der
-Skizzentest. B-UI braucht das lokale Modell, sonst wird
-B-UI übersprungen.
+Alle Fälle grün (Zahl siehe `Nachweise/abschluss/e2e-volllauf.txt`); ohne lokales Modell wird B-UI als SKIP
+gemeldet. Mit `$env:ONLY="A-03-UI,C-10-UI"` laufen nur einzelne Fälle (kommagetrennt). Der Lauf baut zuerst die
+Oberfläche (vite); nie zwei Läufe gleichzeitig starten.
+
+Klicktest im echten Desktopfenster des installierten Programms (TEST-05):
+
+```powershell
+cd ui; node e2e/desktop.cjs "$env:LOCALAPPDATA\KOMBA Factory\komba-factory.exe" ..\Nachweise\abschluss
+```
 
 ## Architektur in einem Absatz
 
@@ -47,8 +54,13 @@ drei Rollen:
 
 Skizzen: Schema `SketchPlane/Sketch/ExtrudeFeature/RevolveFeature` in `cadwb/core/model.py`, Löser in
 `cadwb/core/sketch.py` (Freiheitsgrade per SVD-Rang, Redundanz per Gram-Schmidt, Konflikte per
-Weglassen je Bedingung), Geometrie in `cadwb/geometry/sketchgeo.py`, Endpunkte `/api/sketch/solve` und
-`/api/sketch/refs`.
+Weglassen je Bedingung), Geometrie in `cadwb/geometry/sketchgeo.py` (auch geneigte Flächen `tilted` und
+assoziative Projektion `source`), Endpunkte `/api/sketch/solve` und `/api/sketch/refs`.
+
+Weitere Bausteine (0.3): Baugruppen/Bewegung `cadwb/geometry/assembly.py`, Zugang `cadwb/geometry/access.py`,
+Rekonstruktion `cadwb/geometry/reconstruct.py`, Bibliothek `cadwb/library`, Lernen `cadwb/learning`, Kalibrierkörper `cadwb/geometry/calibration.py`, 3D-Maus
+`cadwb/service/spacemouse.py` (Windows-HID, nur lesend), Sprache `cadwb/service/speech.py` + `speech.ps1`
+(System.Speech offline), Zeitachsen-Zweige `timeline_branch` in `cadwb/core/commands.py`.
 
 Die Fertigung liegt in `cadwb/fab` (Bambu-CLI, G-Code-Parser) und `cadwb/service/slicing.py` (Profile,
 Aufträge, Veraltung). Agenten sind in `cadwb/mcp/server.py` (stdio) und `cadwb/ai/assistant.py`
@@ -56,23 +68,19 @@ Aufträge, Veraltung). Agenten sind in `cadwb/mcp/server.py` (stdio) und `cadwb/
 
 ## Was als Nächstes sinnvoll ist (nach Wirkung)
 
-Siehe `docs/ABNAHME.md`, Status `offen`/`teil`.
+Siehe `docs/ABNAHME.md`, Status `teil`/`real-offen`. Alle Funktionsblöcke A–F sind gebaut; offen sind nur noch
+Prüfungen, die echte Hardware, einen zweiten Rechner oder den Nutzer brauchen:
 
-1. **A · Rest: Shell, Muster, Spiegeln, Senkung, Sweep/Loft.** Skizzen sind gebaut (`cadwb/core/sketch.py`
-   Löser, `cadwb/geometry/sketchgeo.py` Profile/Extrusion/Rotation, `ui/src/components/Sketch.tsx` Editor).
-   Sweep/Loft können die vorhandenen Skizzen als Querschnitt/Pfad nutzen. Offen bei Skizzen: assoziative
-   Kantenprojektion (heute nur Schnappschuss), schräge Flächen.
-2. **D · Baugruppen und Bewegung (D-01 bis D-10).** Instanzen mit lokalen Bezugssystemen, Gelenke,
-   Kollisionsabtastung über den Bewegungsweg (OCCT-Abstand je Schritt).
-3. **C · Bibliothek und Import (C-01 bis C-11).** SQLite-Index, STEP/STL/3MF/DXF als Referenz, Importprüfung
-   (ARCH-17).
-4. **E · Rest:** dünne Wände und Inseln in der Schnellprüfung, Drucklagenvergleich (E-09),
-   Druckvarianten (E-10), Vergleich mit der Bambu-GUI dokumentieren (E-14).
-5. **F · Druckerlernen (F-03, F-05, F-06):** Messreihen, Korrekturvorschläge.
-6. **B · Modus Assistiert/Autonom (B-02, B-03), Auftrag mit Anforderungen (B-12 bis B-14).**
-7. **Auslieferung:** Signatur, Test auf sauberem Zweitrechner ohne Internet (TEST-07), Update-Installation
-   (TEST-08), Paketgröße reduzieren. 632 MB installiert; ipython/jedi/scipy kommen als harte
-   Abhängigkeiten von build123d mit.
+1. **DES-18 Gestaltungsfreigabe** durch den Nutzer (subjektiv, nur er kann sie geben).
+2. **A-23 3D-Maus:** einmal die Kappe bewegen und `GET /api/spacemouse` bzw. die Live-Anzeige im Dialog
+   „3D-Maus“ ansehen. Gerät, Öffnen und Wiederverbinden sind real belegt, echte Bewegungsberichte nicht.
+3. **E-11 Vergleich mit der Bambu-Studio-Oberfläche:** Prüfkörper-STL in Bambu Studio (GUI) mit X2D-Profilen
+   schneiden und Zeit/Gewicht/Schichten neben die CLI-Werte (18 min 36 s, 9,3 g, 100 Schichten) stellen.
+4. **TEST-07 sauberer Zweitrechner ohne Internet:** Installer auf einem frischen Windows 11 (VM oder Gerät)
+   ohne Netz installieren und starten.
+5. **ARCH-03:** bewusst dokumentierte Abweichung (Sitzungen/Aufträge im Python-Dienst statt in Rust).
+6. **Auslieferung:** Code-Signatur, Paketgröße (ipython/jedi/scipy kommen als harte Abhängigkeiten von
+   build123d mit).
 
 ## Bekannte Eigenheiten
 

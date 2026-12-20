@@ -54,12 +54,14 @@ const ONLY = process.env.ONLY ? process.env.ONLY.split(",") : null;
 async function test(id, name, fn) {
   if (ONLY && !ONLY.includes(id)) return;
   const t0 = Date.now();
+  const own = servers.length;  // Dienste, die dieser Test startet, enden mit ihm (sonst läuft der Speicher voll)
   try {
     const detail = await fn();
     if (detail && detail.skipped) { results.push({ id, name, status: "skip", ms: Date.now() - t0, detail }); console.log(`SKIP ${id} ${name} (${detail.skipped})`); }
     else { results.push({ id, name, status: "pass", ms: Date.now() - t0, detail }); console.log(`PASS ${id} ${name}`); }
   }
   catch (e) { results.push({ id, name, status: "fail", ms: Date.now() - t0, error: String(e && e.stack || e) }); console.log(`FAIL ${id} ${name}\n  ${e && e.message}`); }
+  finally { for (const p of servers.slice(own)) stopServer(p); }
 }
 
 function assert(c, msg) { if (!c) throw new Error(msg); }
@@ -109,8 +111,9 @@ async function clickWorld(page, p, opts = {}) { const s = await screen(page, p);
       const c0 = await pa.evaluate(() => window.__cad.viewer.cameraState());
       let reqs = 0;
       // /api/changes ist die zeitgesteuerte Abfrage nach externen Änderungen (nur Dateistempel, kein Kernel);
-      // sie ist unabhängig von der Navigation und zählt hier nicht.
-      const onReq = (r) => { if (r.url().includes("/api/") && !r.url().includes("/api/changes")) reqs++; };
+      // sie ist unabhängig von der Navigation und zählt hier nicht. Ebenso /api/spacemouse: Gerätestatus der 3D-Maus
+      // (kein Kernel; bei abgeschalteter 3D-Maus nur eine einzige Abfrage).
+      const onReq = (r) => { if (r.url().includes("/api/") && !r.url().includes("/api/changes") && !r.url().includes("/api/spacemouse")) reqs++; };
       pa.on("request", onReq);
       await pa.mouse.move(cx, cy);
       await pa.mouse.down({ button: "middle" });
@@ -2207,7 +2210,7 @@ async function clickWorld(page, p, opts = {}) { const s = await screen(page, p);
     });
 
     await test("D-07-UI", "Zugang: Schraubendreher zur Bodenschraube blockiert durch Deckel, Hüllkörper sichtbar, gespeichert und erneut geprüft", async () => {
-      const dirZ = init("Zugang", "enclosure");
+      const dirZ = init("Zugangspruefung", "enclosure");
       const pz = await open(browser, await start(dirZ));
       await pz.waitForFunction(() => window.__cad?.viewer?.parts?.size > 0, null, { timeout: 30000 });
       await pz.click("[data-testid=tab-asm]");
