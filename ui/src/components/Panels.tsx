@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ExprField, NumField, Row } from "./Fields";
 import type { Commit } from "./Tools";
-import { affectedParts, derivedOf, exprText, fmt, OP_LABEL } from "../util";
+import { affectedParts, derivedOf, exprText, fmt, KIND_UNIT, OP_LABEL } from "../util";
 import type { BuildData } from "../viewer/core";
 
 export interface Selection {
@@ -64,7 +64,7 @@ export function ParamList(props: { model: any; build: BuildData | null; favorite
               {p.expr ? (
                 <span className="muted" title={exprText(p.expr)} data-testid={`pval-${id}`}>{fmt(vals[id])}</span>
               ) : (
-                <NumField value={p.value} min={p.min} max={p.max} disabled={p.locked} testid={`param-input-${id}`} width={64}
+                <NumField value={p.value} min={p.min} max={p.max} disabled={p.locked} testid={`param-input-${id}`} width={64} unit={KIND_UNIT[p.kind ?? "length"]}
                   onPreview={(v) => props.preview(v == null ? null : [{ op: "set_parameter", id, value: v }])}
                   onCommit={(v) => { props.preview(null); return props.commit([{ op: "set_parameter", id, value: v }], `${id} = ${fmt(v)}`); }} />
               )}
@@ -122,13 +122,13 @@ export function Properties(props: {
           <>
             <Row label="Wert"><NumField value={p.value} min={p.min} max={p.max} disabled={p.locked} testid="prop-param-value"
               onPreview={(v) => props.preview(v == null ? null : [{ op: "set_parameter", id, value: v }])}
-              onCommit={(v) => { props.preview(null); return props.commit([{ op: "set_parameter", id, value: v }], `${id} = ${fmt(v)}`); }} unit="mm" /></Row>
+              onCommit={(v) => { props.preview(null); return props.commit([{ op: "set_parameter", id, value: v }], `${id} = ${fmt(v)}`); }} unit={KIND_UNIT[p.kind ?? "length"]} /></Row>
             <Row label="Minimum"><NumField value={p.min} onCommit={(v) => props.commit([{ op: "set_parameter_meta", id, min: v }], `Grenze ${id}`)} /> <button className="mini" onClick={() => props.commit([{ op: "set_parameter_meta", id, clear_min: true }], `Grenze ${id}`)}>×</button></Row>
             <Row label="Maximum"><NumField value={p.max} onCommit={(v) => props.commit([{ op: "set_parameter_meta", id, max: v }], `Grenze ${id}`)} /> <button className="mini" onClick={() => props.commit([{ op: "set_parameter_meta", id, clear_max: true }], `Grenze ${id}`)}>×</button></Row>
             <Row label="Sperre"><label><input type="checkbox" data-testid="param-lock" checked={!!p.locked} onChange={(e) => props.commit([{ op: "set_parameter_meta", id, locked: e.target.checked }], `${e.target.checked ? "Sperre" : "Freigabe"} ${id}`)} /> gesperrt (Agenten dürfen nicht ändern)</label></Row>
           </>
         )}
-        <Row label="Art"><select value={p.kind ?? "length"} onChange={(e) => props.commit([{ op: "set_parameter_meta", id, kind: e.target.value }], `Art ${id}`)}>{["length", "wall", "clearance", "angle", "count", "factor"].map((k) => <option key={k}>{k}</option>)}</select></Row>
+        <Row label="Art"><select value={p.kind ?? "length"} onChange={(e) => props.commit([{ op: "set_parameter_meta", id, kind: e.target.value }], `Art ${id}`)}>{Object.entries({ length: "Länge (mm)", wall: "Wand (mm)", clearance: "Spiel (mm)", angle: "Winkel (°)", count: "Anzahl", factor: "Faktor" }).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Row>
         <Row label="Betrifft"><span data-testid="param-affects">{aff.length ? aff.map((a) => model.parts.find((x: any) => x.id === a)?.label ?? a).join(", ") : "keine Teile"}</span></Row>
         {derivedOf(model, id).length > 0 && <Row label="Abhängige Werte"><span className="small">{derivedOf(model, id).map((d) => `${d} = ${fmt(vals[d])}`).join(", ")}</span></Row>}
       </div>

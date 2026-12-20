@@ -1,8 +1,8 @@
 [
  {
-  "id": "F-LERN",
-  "name": "Kalibrierkörper, Messreihe aus Sollwerten, Korrekturvorschlag mit Datenbasis, Notiz mit Fehlschlag/Stelle/Foto",
+  "id": "A-UI",
+  "name": "Einheiten bei der Eingabe, anpassbare Kürzel mit Konfliktprüfung, Layout einklappen/ziehen/merken/zurücksetzen",
   "status": "pass",
-  "ms": 27210
+  "ms": 21458
  }
 ]

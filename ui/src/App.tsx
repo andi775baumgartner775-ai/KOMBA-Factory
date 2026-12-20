@@ -36,6 +36,17 @@ export default function App() {
   const [reportOpen, setReportOpen] = useState(false);
   const [pinStatus, setPinStatus] = useState<Record<string, any>>({});
   const [sel, setSel] = useState<Selection>({});
+  const [layout, setLayoutState] = useState<Layout>(() => loadLayout());
+  const setLayout = (l: Layout) => { setLayoutState(l); try { localStorage.setItem("kf.layout", JSON.stringify(l)); } catch { /* privat */ } };
+  const dragSplit = (side: "left" | "right") => (e: React.MouseEvent) => {
+    e.preventDefault();
+    const x0 = e.clientX, w0 = layout[side];
+    const mv = (ev: MouseEvent) => setLayoutState((l) => ({ ...l, [side]: Math.max(180, Math.min(620, w0 + (side === "left" ? ev.clientX - x0 : x0 - ev.clientX))) }));
+    const up = () => { window.removeEventListener("mousemove", mv); window.removeEventListener("mouseup", up); setLayoutState((l) => { try { localStorage.setItem("kf.layout", JSON.stringify(l)); } catch { /* privat */ } return l; }); };
+    window.addEventListener("mousemove", mv); window.addEventListener("mouseup", up);
+  };
+  const [keymap, setKeymapState] = useState<Record<string, string>>(() => loadKeymap());
+  const setKeymap = (m: Record<string, string>) => { setKeymapState(m); try { localStorage.setItem("kf.keymap", JSON.stringify(m)); } catch { /* privat */ } };
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const [isolatePrev, setIsolatePrev] = useState<Set<string> | null>(null);
   const [mode, setMode] = useState<"assembly" | "print">("assembly");
@@ -371,15 +382,15 @@ export default function App() {
     { id: "mirror", label: "Spiegeln", run: actions.mirror, enabled: !!model?.parts.length },
     { id: "sweep", label: "Sweep (Profil entlang Pfad)", run: actions.sweep, enabled: !!model },
     { id: "loft", label: "Loft (Übergang durch Querschnitte)", run: actions.loft, enabled: !!model },
-    { id: "extrude", label: "Extrusion", key: "E", run: actions.extrude, enabled: !!model },
+    { id: "extrude", label: "Extrusion", key: keymap.extrude.toUpperCase(), run: actions.extrude, enabled: !!model },
     { id: "hole", label: "Bohrung", run: actions.hole, enabled: !!model?.parts.length },
-    { id: "fillet", label: "Rundung", key: "F", run: actions.fillet, enabled: !!model },
-    { id: "chamfer", label: "Fase", key: "C", run: actions.chamfer, enabled: !!model },
-    { id: "move", label: "Verschieben", key: "M", run: actions.move, enabled: !!sel.part },
+    { id: "fillet", label: "Rundung", key: keymap.fillet.toUpperCase(), run: actions.fillet, enabled: !!model },
+    { id: "chamfer", label: "Fase", key: keymap.chamfer.toUpperCase(), run: actions.chamfer, enabled: !!model },
+    { id: "move", label: "Verschieben", key: keymap.move.toUpperCase(), run: actions.move, enabled: !!sel.part },
     { id: "dup", label: "Duplizieren", run: actions.duplicate, enabled: !!sel.part },
-    { id: "measure", label: "Messen", key: "I", run: actions.measure, enabled: !!model },
-    { id: "pin", label: "Pin setzen", key: "P", run: actions.pin, enabled: !!model },
-    { id: "vis", label: "Sichtbarkeit umschalten", key: "V", run: () => sel.part && toggleHidden(sel.part), enabled: !!sel.part },
+    { id: "measure", label: "Messen", key: keymap.measure.toUpperCase(), run: actions.measure, enabled: !!model },
+    { id: "pin", label: "Pin setzen", key: keymap.pin.toUpperCase(), run: actions.pin, enabled: !!model },
+    { id: "vis", label: "Sichtbarkeit umschalten", key: keymap.vis.toUpperCase(), run: () => sel.part && toggleHidden(sel.part), enabled: !!sel.part },
     { id: "section", label: "Schnittebene ein/aus", run: () => setSection({ ...section, enabled: !section.enabled }), enabled: !!model },
     { id: "param", label: "Parameter anlegen", run: () => setDialog({ t: "param" }), enabled: !!model },
     { id: "check", label: "Prüfen", run: () => { setReportOpen(true); loadReport(); }, enabled: !!model },
@@ -398,7 +409,10 @@ export default function App() {
     { id: "print", label: "Ansicht: Drucklage", run: () => setMode("print") },
     { id: "asm", label: "Ansicht: Montagelage", run: () => setMode("assembly") },
     { id: "worker", label: "CAD-Worker neu starten", run: async () => { await api.post("/api/worker/restart").catch(() => undefined); refresh(); } },
-    { id: "help", label: "Tastenkürzel", run: () => setDialog({ t: "help" }) },
+    { id: "help", label: "Tastenkürzel anzeigen und ändern", run: () => setDialog({ t: "help" }) },
+    { id: "layout-reset", label: "Layout zurücksetzen", run: () => setLayout({ ...DEFAULT_LAYOUT }) },
+    { id: "layout-left", label: "Linken Bereich ein-/ausklappen", run: () => setLayout({ ...layout, leftOpen: !layout.leftOpen }) },
+    { id: "layout-right", label: "Rechten Bereich ein-/ausklappen", run: () => setLayout({ ...layout, rightOpen: !layout.rightOpen }) },
     { id: "quit", label: "Beenden", run: async () => { await api.post("/api/shutdown").catch(() => undefined); setInfo("Beendet. Fenster kann geschlossen werden."); } },
   ];
 
@@ -416,11 +430,12 @@ export default function App() {
       if (!model) return;
       const views: Record<string, string> = { "1": "front", "2": "back", "3": "left", "4": "right", "5": "top", "6": "bottom", "0": "iso" };
       if (views[e.key]) { viewer.current?.setView(views[e.key]); return; }
-      const map: Record<string, () => void> = {
-        e: actions.extrude, k: actions.sketch, f: actions.fillet, c: actions.chamfer, m: actions.move, i: actions.measure, p: actions.pin,
-        v: () => sel.part && toggleHidden(sel.part), s: () => setDialog({ t: "palette" }),
+      const run: Record<string, () => void> = {
+        extrude: actions.extrude, sketch: actions.sketch, fillet: actions.fillet, chamfer: actions.chamfer, move: actions.move, measure: actions.measure,
+        pin: actions.pin, vis: () => { if (sel.part) toggleHidden(sel.part); }, palette: () => setDialog({ t: "palette" }),
       };
-      if (map[k]) { e.preventDefault(); map[k](); }
+      const act = Object.keys(keymap).find((a) => keymap[a] === k);
+      if (act && run[act]) { e.preventDefault(); run[act](); }
     };
     window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);
@@ -474,7 +489,7 @@ export default function App() {
         <button data-testid="tool-import" onClick={() => setDialog({ t: "import" })} title="STEP, STL, 3MF oder DXF importieren">Import</button>
         <button data-testid="tool-chamfer" onClick={actions.chamfer} title="C">Fase</button>
         <button data-testid="tool-fillet" onClick={actions.fillet} title="F">Rundung</button>
-        <button data-testid="tool-measure" className={tool === "measure" ? "on" : ""} onClick={actions.measure} title="I">Messen</button>
+        <button data-testid="tool-measure" className={tool === "measure" ? "on" : ""} onClick={actions.measure} title={keymap.measure.toUpperCase()}>Messen</button>
         <button data-testid="tool-pin" className={tool === "pin" ? "on" : ""} onClick={actions.pin} title="P">Pin</button>
         <button data-testid="tool-section" className={section.enabled ? "on" : ""} onClick={() => setSection({ ...section, enabled: !section.enabled })}>Schnitt</button>
         <span className="sep" />
@@ -487,7 +502,9 @@ export default function App() {
         <button onClick={() => setDialog({ t: "palette" })} title="S">⌘ Befehle</button>
       </div>
       <div className="main">
-        <div className="left">
+        {!layout.leftOpen && <button className="side-open sol" data-testid="left-open" onClick={() => setLayout({ ...layout, leftOpen: true })} title="Baum und Parameter einblenden" aria-label="Linken Bereich einblenden">›</button>}
+        <div className="left" style={{ width: layout.left, display: layout.leftOpen ? undefined : "none" }} data-testid="left-pane">
+          <button className="side-close" data-testid="left-close" onClick={() => setLayout({ ...layout, leftOpen: false })} title="Bereich einklappen" aria-label="Linken Bereich einklappen">‹</button>
           {model && <Tree model={model} build={build} sel={sel} setSel={setSel} hidden={hidden} toggleHidden={toggleHidden} isolate={isolate} isolated={!!isolatePrev} />}
           {model && <ParamList model={model} build={shown} favorites={favorites} setFavorites={(f) => updateAnn({ action: "set_favorites", favorites: f })} sel={sel} setSel={setSel} commit={commit} preview={preview} onAdd={() => setDialog({ t: "param" })} />}
           {srv && <ProposalPanel proposals={srv.proposals ?? []} active={activeProp} setActive={setActiveProp} diff={diff} showAfter={showAfter} setShowAfter={setShowAfter} errors={propErrors}
@@ -562,7 +579,10 @@ export default function App() {
             </div>
           )}
         </div>
-        <div className="right">
+        {layout.leftOpen && <div className="splitter" data-testid="split-left" onMouseDown={dragSplit("left")} onDoubleClick={() => setLayout({ ...layout, left: DEFAULT_LAYOUT.left })} title="Breite ziehen, Doppelklick: Standard" />}
+        {layout.rightOpen && <div className="splitter" data-testid="split-right" onMouseDown={dragSplit("right")} onDoubleClick={() => setLayout({ ...layout, right: DEFAULT_LAYOUT.right })} title="Breite ziehen, Doppelklick: Standard" />}
+        {!layout.rightOpen && <button className="side-open sor" data-testid="right-open" onClick={() => setLayout({ ...layout, rightOpen: true })} title="Eigenschaften einblenden" aria-label="Rechten Bereich einblenden">‹</button>}
+        <div className="right" style={{ width: layout.right, display: layout.rightOpen ? undefined : "none" }} data-testid="right-pane">
           <div className="panel-h tabsbar"><span className="tabs" style={{ marginLeft: 0 }}>
             <button data-testid="tab-props" className={rightTab === "props" ? "on" : ""} onClick={() => setRightTab("props")}>Eigenschaften</button>
             <button data-testid="tab-print" className={rightTab === "print" ? "on" : ""} onClick={() => { setRightTab("print"); setMode("print"); }}>Drucken</button>
@@ -613,7 +633,7 @@ export default function App() {
         setDialog(null); setTool(null);
       }} />}
       {dialog?.t === "palette" && <Palette commands={commands} onClose={() => setDialog(null)} />}
-      {dialog?.t === "help" && <HelpDialog onClose={() => setDialog(null)} />}
+      {dialog?.t === "help" && <HelpDialog keymap={keymap} setKeymap={setKeymap} onClose={() => setDialog(null)} />}
       {dialog?.t === "shell" && <ShellDialog model={model} pick={dialog.pick} selectedPart={sel.part} commit={commit} onClose={() => setDialog(null)} />}
       {dialog?.t === "pattern" && <PatternDialog model={model} selectedPart={sel.part} selectedFeature={sel.feature} commit={commit} onClose={() => setDialog(null)} />}
       {dialog?.t === "mirror" && <MirrorDialog model={model} selectedPart={sel.part} commit={commit} onClose={() => setDialog(null)} />}
@@ -623,17 +643,53 @@ export default function App() {
   );
 }
 
-function HelpDialog(props: { onClose: () => void }) {
+type Layout = { left: number; right: number; leftOpen: boolean; rightOpen: boolean };
+const DEFAULT_LAYOUT: Layout = { left: 270, right: 320, leftOpen: true, rightOpen: true };
+function loadLayout(): Layout {
+  try {
+    const l = JSON.parse(localStorage.getItem("kf.layout") ?? "null");
+    if (l && typeof l.left === "number" && typeof l.right === "number") return { ...DEFAULT_LAYOUT, ...l, left: Math.max(180, Math.min(620, l.left)), right: Math.max(180, Math.min(620, l.right)) };
+  } catch { /* Standard */ }
+  return { ...DEFAULT_LAYOUT };
+}
+
+export const DEFAULT_KEYS: Record<string, string> = { palette: "s", extrude: "e", sketch: "k", fillet: "f", chamfer: "c", move: "m", measure: "i", pin: "p", vis: "v" };
+const KEY_LABEL: Record<string, string> = { palette: "Befehle durchsuchen", extrude: "Extrusion", sketch: "Skizze", fillet: "Rundung", chamfer: "Fase", move: "Verschieben", measure: "Messen", pin: "Pin setzen", vis: "Sichtbarkeit" };
+const RESERVED = new Set(["0", "1", "2", "3", "4", "5", "6", "escape", " "]);
+function loadKeymap(): Record<string, string> {
+  try {
+    const m = JSON.parse(localStorage.getItem("kf.keymap") ?? "null");
+    if (m && typeof m === "object" && Object.keys(DEFAULT_KEYS).every((k) => typeof m[k] === "string" && m[k].length === 1)) return m;
+  } catch { /* Standard */ }
+  return { ...DEFAULT_KEYS };
+}
+
+function HelpDialog(props: { onClose: () => void; keymap: Record<string, string>; setKeymap: (m: Record<string, string>) => void }) {
+  const [err, setErr] = useState<string | null>(null);
   const rows = [
     ["Mittlere Maustaste ziehen", "Verschieben"], ["Umschalt + mittlere Maustaste", "Orbit um Trefferpunkt"], ["Mausrad", "Zoom zum Cursor"],
-    ["Doppelklick mittlere Maustaste", "Alles einpassen"], ["Rechtsklick", "Kontextmenü"], ["S", "Befehle durchsuchen"],
-    ["E / F / C / M", "Extrusion / Rundung / Fase / Verschieben"], ["K", "Skizze (in der Skizze: L Linie, R Rechteck, K Kreis, B Bogen, A Auswahl)"], ["I / P / V", "Messen / Pin / Sichtbarkeit"],
+    ["Doppelklick mittlere Maustaste", "Alles einpassen"], ["Rechtsklick", "Kontextmenü"], ["In der Skizze", "L Linie, R Rechteck, K Kreis, B Bogen, A Auswahl"],
     ["1–6, 0", "Vorne, Hinten, Links, Rechts, Oben, Unten, Iso"], ["Strg+Z / Strg+Y / Esc", "Rückgängig / Wiederholen / Abbrechen"],
   ];
+  const set = (a: string, v: string) => {
+    const k = v.slice(-1).toLowerCase();
+    if (!k) return;
+    if (!/^[a-zäöüß]$/.test(k) || RESERVED.has(k)) { setErr(`„${k}“ ist nicht erlaubt (nur Buchstaben; Ziffern sind Ansichten)`); return; }
+    const other = Object.keys(props.keymap).find((x) => x !== a && props.keymap[x] === k);
+    if (other) { setErr(`„${k.toUpperCase()}“ ist schon ${KEY_LABEL[other]} zugeordnet`); return; }
+    setErr(null);
+    props.setKeymap({ ...props.keymap, [a]: k });
+  };
   return (
     <div className="modal-bg" onMouseDown={(e) => e.target === e.currentTarget && props.onClose()}>
-      <div className="modal"><div className="modal-h"><b>Tastenkürzel</b><button className="mini" onClick={props.onClose}>✕</button></div>
-        <div className="modal-b"><table>{rows.map(([a, b]) => <tr key={a}><td><kbd>{a}</kbd></td><td>{b}</td></tr>)}</table></div></div>
+      <div className="modal" data-testid="dlg-help"><div className="modal-h"><b>Tastenkürzel</b><button className="mini" onClick={props.onClose} aria-label="Schließen">✕</button></div>
+        <div className="modal-b">
+          <table><tbody>{Object.keys(DEFAULT_KEYS).map((a) => <tr key={a}><td><input aria-label={`Taste für ${KEY_LABEL[a]}`} data-testid={`key-${a}`} className="keyin" value={props.keymap[a].toUpperCase()} onChange={(e) => set(a, e.target.value)} onFocus={(e) => e.target.select()} /></td><td>{KEY_LABEL[a]}</td></tr>)}
+            {rows.map(([a, b]) => <tr key={a}><td><kbd>{a}</kbd></td><td>{b}</td></tr>)}</tbody></table>
+          {err && <div className="warnbox" data-testid="key-err">{err}</div>}
+          <div className="btnrow"><button className="mini" data-testid="key-reset" onClick={() => { props.setKeymap({ ...DEFAULT_KEYS }); setErr(null); }}>Standard wiederherstellen</button>
+            <span className="muted small">Kürzel wirken nicht beim Tippen in Feldern.</span></div>
+        </div></div>
     </div>
   );
 }

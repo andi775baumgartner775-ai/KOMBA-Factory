@@ -20,8 +20,8 @@ export function NumField(props: {
   const cancelPending = () => { window.clearTimeout(timer.current); timer.current = undefined; };
   useEffect(() => cancelPending, []);
   const check = (t: string): number | null => {
-    const v = parseNum(t);
-    if (v == null) { setErr("Zahl erwartet"); return null; }
+    const v = parseNum(t, props.unit);
+    if (v == null) { setErr(props.unit === "mm" ? "Zahl erwartet (Einheit mm, cm, m, in)" : props.unit === "°" ? "Zahl erwartet (Einheit °, rad)" : "Zahl erwartet"); return null; }
     if (props.min != null && v < props.min) { setErr(`Minimum ${fmt(props.min)}`); return null; }
     if (props.max != null && v > props.max) { setErr(`Maximum ${fmt(props.max)}`); return null; }
     setErr(null);
@@ -33,7 +33,12 @@ export function NumField(props: {
     if (v != null && v !== props.value) {
       // abgelehnte Übernahme (Konflikt, Worker-Neustart, Prüfung): keinen nicht übernommenen Wert stehen lassen
       Promise.resolve(props.onCommit(v)).then((ok) => { if (ok === false && !focused.current) showModel(); }, () => { if (!focused.current) showModel(); });
-    } else if (v == null) { setText(props.value == null ? "" : fmt(props.value, 6)); setErr(null); props.onPreview?.(null); }
+    } else if (v == null) {
+      // ungültig: Modellwert wieder anzeigen, Grund kurz stehen lassen (nichts übernommen)
+      setText(props.value == null ? "" : fmt(props.value, 6)); props.onPreview?.(null);
+      setErr((e) => (e ? `${e} – nicht übernommen` : e));
+      window.setTimeout(() => setErr(null), 4000);
+    }
     else props.onPreview?.(null); // unverändert: Vorschau verwerfen
   };
   return (
@@ -53,7 +58,7 @@ export function NumField(props: {
             timer.current = window.setTimeout(() => {
               timer.current = undefined;
               if (!focused.current) return; // inzwischen übernommen oder abgebrochen
-              const v = parseNum(t);
+              const v = parseNum(t, props.unit);
               onPreview(v != null && (props.min == null || v >= props.min) && (props.max == null || v <= props.max) ? v : null);
             }, 150);
           }

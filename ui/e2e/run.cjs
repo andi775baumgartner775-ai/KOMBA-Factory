@@ -1167,6 +1167,56 @@ async function clickWorld(page, p, opts = {}) { const s = await screen(page, p);
       await p.close();
     });
 
+    await test("A-UI", "Einheiten bei der Eingabe, anpassbare Kürzel mit Konfliktprüfung, Layout einklappen/ziehen/merken/zurücksetzen", async () => {
+      const dirU = init("Bedienung", "enclosure");
+      const p = await open(browser, await start(dirU));
+      // Einheiten: 3,5 cm -> 35 mm, 1 in -> 25,4 mm, falsche Einheit abgewiesen
+      const pid = await p.evaluate(() => fetch("/api/state", { headers: { "X-CAD-UI": "1" } }).then((r) => r.json()).then((j) => Object.entries(j.data.model.parameters).find(([, v]) => v.value !== undefined && !v.locked && (v.kind ?? "length") === "length" && (v.max == null || v.max >= 40))[0]));
+      const val = () => p.evaluate((id) => fetch("/api/state", { headers: { "X-CAD-UI": "1" } }).then((r) => r.json()).then((j) => j.data.model.parameters[id].value), pid);
+      let old = await rev(p);
+      await p.fill(`[data-testid=param-input-${pid}]`, "9 cm"); await p.press(`[data-testid=param-input-${pid}]`, "Enter");
+      await waitRevChange(p, old);
+      assert(Math.abs((await val()) - 90) < 1e-9, `9 cm -> ${await val()}`);
+      old = await rev(p);
+      await p.fill(`[data-testid=param-input-${pid}]`, "3,5in"); await p.press(`[data-testid=param-input-${pid}]`, "Enter");
+      await waitRevChange(p, old);
+      assert(Math.abs((await val()) - 88.9) < 1e-9, `3,5 in -> ${await val()}`);
+      await p.fill(`[data-testid=param-input-${pid}]`, "2 rad"); await p.press(`[data-testid=param-input-${pid}]`, "Tab");
+      assert(await p.$(`[data-testid=param-input-${pid}].invalid`), "falsche Einheit markiert");
+      assert(Math.abs((await val()) - 88.9) < 1e-9, "Wert unverändert");
+      await p.press(`[data-testid=param-input-${pid}]`, "Escape");
+      await p.click("[data-testid=viewer]", { position: { x: 5, y: 5 } }).catch(() => {});
+      // Kürzel ändern: Messen von I auf J; Konflikt mit E abgewiesen
+      await p.keyboard.press("s"); await p.fill("[data-testid=palette] input", "Tastenkürzel"); await p.keyboard.press("Enter");
+      await p.waitForSelector("[data-testid=dlg-help]");
+      await p.fill("[data-testid=key-measure]", "e");
+      assert((await p.textContent("[data-testid=key-err]")).includes("Extrusion"), "Konflikt gemeldet");
+      await p.fill("[data-testid=key-measure]", "j");
+      assert(await p.inputValue("[data-testid=key-measure]") === "J", "Kürzel gesetzt");
+      await p.keyboard.press("Escape").catch(() => {});
+      await p.click("[data-testid=dlg-help] .modal-h button");
+      await p.reload(); await p.waitForFunction(() => document.querySelector("[data-testid=revision]")?.textContent?.startsWith("r"));
+      await p.click("[data-testid=viewer]", { position: { x: 5, y: 5 } }).catch(() => {});
+      await p.keyboard.press("j");
+      await p.waitForFunction(() => document.querySelector("[data-testid=tool-hint]")?.textContent?.startsWith("Messen"), null, { timeout: 5000 });
+      // Layout: links einklappen, rechts breiter ziehen, nach Neuladen erhalten, zurücksetzen
+      await p.keyboard.press("Escape");
+      await p.click("[data-testid=left-close]");
+      assert(!(await p.isVisible("[data-testid=left-pane]")), "links eingeklappt");
+      const sr = await (await p.$("[data-testid=split-right]")).boundingBox();
+      await p.mouse.move(sr.x + 2, sr.y + 100); await p.mouse.down(); await p.mouse.move(sr.x - 98, sr.y + 100, { steps: 5 }); await p.mouse.up();
+      const w1 = (await (await p.$("[data-testid=right-pane]")).boundingBox()).width;
+      assert(Math.abs(w1 - 420) < 3, `rechte Breite ${w1}`);
+      await p.reload(); await p.waitForFunction(() => document.querySelector("[data-testid=revision]")?.textContent?.startsWith("r"));
+      assert(!(await p.isVisible("[data-testid=left-pane]")) && await p.isVisible("[data-testid=left-open]"), "Einklappen gemerkt");
+      assert(Math.abs((await (await p.$("[data-testid=right-pane]")).boundingBox()).width - 420) < 3, "Breite gemerkt");
+      await p.screenshot({ path: path.join(__dirname, "layout-eingeklappt.png") });
+      await p.keyboard.press("s"); await p.fill("[data-testid=palette] input", "Layout zurücksetzen"); await p.keyboard.press("Enter");
+      await p.waitForSelector("[data-testid=left-pane]", { state: "visible" });
+      assert(Math.abs((await (await p.$("[data-testid=right-pane]")).boundingBox()).width - 320) < 3, "zurückgesetzt");
+      await p.close();
+    });
+
     await test("B-UI", "Geisto mit echtem lokalem Modell: Bitte -> Vorschlag -> Vergleich -> Annahme durch den Menschen -> Undo", async () => {
       const dirG = init("G Geisto", "enclosure");
       const pg = await open(browser, await start(dirG));

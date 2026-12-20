@@ -1,12 +1,26 @@
 // Hilfsfunktionen: Zahleneingabe mit Komma oder Punkt, Ausdrucksanzeige, Abhängigkeiten.
 export type Expr = number | { ref: string } | { add: [Expr, Expr] } | { sub: [Expr, Expr] } | { mul: [Expr, Expr] } | { div: [Expr, Expr] };
 
-export function parseNum(s: string): number | null {
-  const t = s.trim().replace(/\s/g, "").replace(",", ".");
-  if (!/^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/.test(t)) return null;
-  const v = Number(t);
-  return Number.isFinite(v) ? v : null;
+// Einheiten bei der Eingabe: intern immer mm bzw. Grad
+const LEN: Record<string, number> = { mm: 1, cm: 10, m: 1000, in: 25.4, "\"": 25.4, zoll: 25.4, um: 0.001, "µm": 0.001 };
+const ANG: Record<string, number> = { "°": 1, deg: 1, grad: 1, rad: 180 / Math.PI };
+export function unitFactor(unit: string | undefined, suffix: string): number | null {
+  if (!suffix) return 1;
+  const u = suffix.toLowerCase();
+  if (unit === "mm") return LEN[u] ?? null;
+  if (unit === "°") return ANG[u] ?? null;
+  return null; // ohne Einheit (Anzahl, Faktor) keine Umrechnung
 }
+export function parseNum(s: string, unit?: string): number | null {
+  const t = s.trim().replace(/\s/g, "").replace(",", ".");
+  const m = /^([-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)([a-zA-Zµ°"]*)$/.exec(t);
+  if (!m) return null;
+  const f = unitFactor(unit, m[2]);
+  if (f == null) return null;
+  const v = Number(m[1]) * f;
+  return Number.isFinite(v) ? Math.round(v * 1e9) / 1e9 : null;
+}
+export const KIND_UNIT: Record<string, string | undefined> = { length: "mm", wall: "mm", clearance: "mm", angle: "°", count: undefined, factor: undefined };
 
 export function fmt(v: number | null | undefined, digits = 3): string {
   if (v == null || !Number.isFinite(v)) return "–";
