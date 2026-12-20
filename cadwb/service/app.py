@@ -1525,11 +1525,12 @@ def create_app(state: State) -> FastAPI:
         return handle(request, lambda: state.assistant.pause(bool(b.get("pause", True))), ui_only=True)
 
     @app.get("/api/printcheck")
-    def get_printcheck(request: Request) -> JSONResponse:
+    def get_printcheck(request: Request, proposal: str | None = None) -> JSONResponse:
         def fn() -> Any:
             p = state.require_project()
             st = Fertigung(p).status()
-            res = state.engine.call("printcheck", timeout=120, model_data=dump_model(p.require_model()),
+            m, _ = model_for(proposal)                  # auch Stand eines Vorschlags (vor der Annahme)
+            res = state.engine.call("printcheck", timeout=120, model_data=dump_model(m),
                                     threshold_deg=st.get("threshold_deg"), limits=st.get("limits"), walls=st.get("walls"))
             res["threshold_source"] = (f"Profil „{st['settings'].get('process')}“: support_threshold_angle"
                                        if st.get("threshold_deg") is not None else None)

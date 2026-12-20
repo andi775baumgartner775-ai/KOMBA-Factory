@@ -123,8 +123,9 @@ def build_tools() -> list[Tool]:
                   _schema({"base_revision": {"type": "string"}, "summary": {"type": "string", "maxLength": 200},
                            "commands": {"type": "array", "items": {"type": "object"}}}, ["base_revision", "commands"]),
                   propose, read_only=False))
-    T.append(Tool("schnellpruefung", "Druck-Schnellprüfung in Drucklage (Prognose): Auflage, Überhang nach Profilschwelle, Bauraum.",
-                  _schema(), get("/api/printcheck", _short_printcheck)))
+    T.append(Tool("schnellpruefung", "Druck-Schnellprüfung in Drucklage (Prognose): Auflage, Überhang nach Profilschwelle, Bauraum. "
+                  "Mit proposal: Stand eines Vorschlags vor der Annahme.",
+                  _schema({"proposal": _PROP}), get("/api/printcheck", _short_printcheck)))
 
     def slice_start(b: Any, a: dict[str, Any]) -> dict[str, Any]:
         return b.request("POST", "/api/slice", {k: a[k] for k in ("parts",) if k in a})

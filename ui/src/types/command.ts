@@ -27,10 +27,11 @@ export type Value = number | null;
  */
 export type Expr = Expr1 | null;
 /**
- * Zahl, Parameterreferenz oder binärer Rechenausdruck (add, sub, mul, div)
+ * Zahl, Parameterreferenz oder binärer Rechenausdruck (add, sub, mul, div). Beim Einlesen auch Formeltext wie "3*breite/4" – nur in Befehlen; gespeichert wird immer der Baum.
  */
 export type Expr1 =
   | number
+  | string
   | {
       ref: string;
     }

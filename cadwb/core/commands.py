@@ -188,7 +188,9 @@ def parse_commands(raw: Any) -> list[Any]:
         raise CadError("SCHEMA_INVALID", "commands muss eine Liste sein", path="commands")
     if len(raw) > MAX_COMMANDS:
         raise CadError("INPUT_TOO_LARGE", f"Höchstens {MAX_COMMANDS} Befehle je Stapel", path="commands")
+    from .model import ALLOW_FORMULA_TEXT
     ta = TypeAdapter(list[Command])
+    tok = ALLOW_FORMULA_TEXT.set(True)              # Formeltext in Befehlen erlaubt, im Modell nicht
     try:
         return ta.validate_python(raw)
     except ValidationError as e:
@@ -200,6 +202,8 @@ def parse_commands(raw: Any) -> list[Any]:
                 msg = f"Unbekanntes Feld '{loc.split('/')[-1]}'"
             issues.append(Issue("SCHEMA_INVALID", msg, loc))
         raise CadError.many(issues) from None
+    finally:
+        ALLOW_FORMULA_TEXT.reset(tok)
 
 
 def parse_batch(raw: Any) -> Batch:

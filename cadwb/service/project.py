@@ -61,6 +61,7 @@ Prüfe einen Vorschlag immer auch im Bild (vorher/nachher). Über MCP (`cad-mcp`
 `ansicht`, `abstand`, `skizze_loesen`, `zugang_pruefen` und `referenz_kandidaten`.
 
 Die spitzen Klammern sind Platzhalter. `base_revision` in change.json ist die aktuelle Revision aus `context`.
+Maße dürfen als Formeltext stehen, z. B. `"size": ["breite", "breite/2", 4]` (Zahlen, Parameter-IDs, + - * /, Klammern).
 Annehmen oder Verwerfen eines Vorschlags erfolgt ausschließlich durch den Benutzer in der Oberfläche.
 
 Diese Regeln koordinieren kooperative Agenten. Sie sind keine Zugriffssperre für externe Programme.

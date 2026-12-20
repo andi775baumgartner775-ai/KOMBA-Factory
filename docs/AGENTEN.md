@@ -90,6 +90,13 @@ Protokolle 2025-06-18, 2025-03-26 und 2024-11-05. Jede Antwort enthält einen ku
 | **`skizze_loesen`** | Skizze lösen ohne zu speichern: Bestimmtheit, Konflikte, geschlossene Profile mit Fläche |
 | **`zugang_pruefen`**, **`referenz_kandidaten`** | Werkzeugzugang prüfen; Ersatzbezüge für verlorene Kanten/Flächen |
 
+### Formeln in Befehlen
+
+Statt Ausdrucksbäumen dürfen Befehle Formeltext enthalten: `"size": ["breite", "breite/2", 4]`,
+`"at": ["3*breite/4", 17, "staerke"]`. Erlaubt sind Zahlen, Parameter-IDs, `+ - * /` und Klammern. Die App
+übersetzt den Text beim Einlesen in den Baum (`{"div":[{"mul":[3,{"ref":"breite"}]},4]}`) und speichert nur
+diesen. `schnellpruefung` nimmt außerdem `proposal` an, um einen Vorschlag vor der Annahme zu prüfen.
+
 ### Arbeitsweise mit Bild (für Claude und andere Agenten mit Bildeingabe)
 
 1. `kontext`, dann `ansicht` mit `views: ["iso","oben","vorne"]`: Aufbau verstehen.

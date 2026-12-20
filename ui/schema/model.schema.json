@@ -2807,10 +2807,15 @@
       "type": "object"
     },
     "Expr": {
-      "description": "Zahl, Parameterreferenz oder binärer Rechenausdruck (add, sub, mul, div)",
+      "description": "Zahl, Parameterreferenz oder binärer Rechenausdruck (add, sub, mul, div). Beim Einlesen auch Formeltext wie \"3*breite/4\" – nur in Befehlen; gespeichert wird immer der Baum.",
       "anyOf": [
         {
           "type": "number"
+        },
+        {
+          "type": "string",
+          "description": "Formel: Zahlen, Parameter-IDs, + - * /, Klammern",
+          "maxLength": 200
         },
         {
           "type": "object",

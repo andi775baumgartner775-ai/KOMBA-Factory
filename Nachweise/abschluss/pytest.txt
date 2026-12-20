@@ -1,6 +1,2 @@
-........................................................................ [ 33%]
-......................s................................................. [ 67%]
-....................................................................     [100%]
-211 passed, 1 skipped in 185.89s (0:03:05)
-**** ERR StepFile : Undefined Parsing: Line 2: Incorrect syntax: unexpected TYPE, expecting HEADER    ****
-
+212 passed, 2 skipped in 319.80s (0:05:19)
+(übersprungen: Symlink-Recht fehlt; Echtmodell-Test, weil LM Studio nach dem Abschluss beendet ist – mit LM Studio: bestanden, siehe e2e B-UI)

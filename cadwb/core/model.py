@@ -37,10 +37,52 @@ def _validate_number(v: Any) -> float:
     return float(v)
 
 
+_FORMULA_OPS = {"Add": "add", "Sub": "sub", "Mult": "mul", "Div": "div"}
+# Formeltext nur beim Einlesen von Befehlen (Agenten, Oberfläche). model.json bleibt streng: nur Ausdrucksbäume.
+import contextvars
+ALLOW_FORMULA_TEXT: contextvars.ContextVar[bool] = contextvars.ContextVar("allow_formula_text", default=False)
+MAX_FORMULA_LEN = 200
+
+
+def parse_formula(text: str) -> Any:
+    """Formeltext wie "3*breite/4 - staerke" in den Ausdrucksbaum übersetzen (nur + - * /, Klammern, Zahlen,
+    Parameter-IDs). Sicher: Python-ast wird nur gelesen, nie ausgeführt; alles andere wird abgewiesen."""
+    import ast
+    t = text.strip()
+    if not t or len(t) > MAX_FORMULA_LEN:
+        raise ValueError(f"Formel leer oder länger als {MAX_FORMULA_LEN} Zeichen")
+    if t in ("min", "max"):                      # Kantenwahl 'min'/'max' ist kein Ausdruck
+        raise ValueError("Zahl oder Ausdruck erwartet")
+    try:
+        node = ast.parse(t, mode="eval").body
+    except SyntaxError:
+        raise ValueError(f"Formel nicht lesbar: '{t}' (erlaubt: Zahlen, Parameter-IDs, + - * /, Klammern)") from None
+
+    def conv(n: Any) -> Any:
+        if isinstance(n, ast.Constant) and isinstance(n.value, (int, float)) and not isinstance(n.value, bool):
+            return float(n.value)
+        if isinstance(n, ast.Name):
+            if not ID_RE.match(n.id):
+                raise ValueError(f"'{n.id}' ist keine gültige Parameter-ID")
+            return {"ref": n.id}
+        if isinstance(n, ast.BinOp) and type(n.op).__name__ in _FORMULA_OPS:
+            return {_FORMULA_OPS[type(n.op).__name__]: [conv(n.left), conv(n.right)]}
+        if isinstance(n, ast.UnaryOp) and isinstance(n.op, (ast.USub, ast.UAdd)):
+            inner = conv(n.operand)
+            if isinstance(n.op, ast.UAdd):
+                return inner
+            return -inner if isinstance(inner, float) else {"sub": [0.0, inner]}
+        raise ValueError(f"In Formeln nicht erlaubt: '{ast.unparse(n)}' (nur Zahlen, Parameter-IDs, + - * /, Klammern)")
+    return conv(node)
+
+
 def validate_expr(v: Any, depth: int = 0) -> Any:
-    """Ausdruck als Datenbaum: Zahl, {"ref": id} oder {"add"|"sub"|"mul"|"div": [a, b]}."""
+    """Ausdruck als Datenbaum: Zahl, {"ref": id} oder {"add"|"sub"|"mul"|"div": [a, b]}. Formeltext
+    ("3*breite/4") wird beim Einlesen in diesen Baum übersetzt; gespeichert wird immer der Baum."""
     if depth > MAX_EXPR_DEPTH:
         raise ValueError(f"EXPR_TOO_DEEP: Ausdruck tiefer als {MAX_EXPR_DEPTH} Ebenen")
+    if isinstance(v, str) and depth == 0 and ALLOW_FORMULA_TEXT.get():
+        return validate_expr(parse_formula(v), 0)
     if isinstance(v, bool):
         raise ValueError("Wahrheitswert ist keine Länge")
     if isinstance(v, (int, float)):
@@ -63,9 +105,11 @@ def validate_expr(v: Any, depth: int = 0) -> Any:
 
 EXPR_JSON_SCHEMA = {"x-cadwb-expr": True}
 EXPR_DEF = {
-    "description": "Zahl, Parameterreferenz oder binärer Rechenausdruck (add, sub, mul, div)",
+    "description": "Zahl, Parameterreferenz oder binärer Rechenausdruck (add, sub, mul, div). Beim Einlesen auch "
+                   "Formeltext wie \"3*breite/4\" – nur in Befehlen; gespeichert wird immer der Baum.",
     "anyOf": [
         {"type": "number"},
+        {"type": "string", "description": "Formel: Zahlen, Parameter-IDs, + - * /, Klammern", "maxLength": MAX_FORMULA_LEN},
         {"type": "object", "properties": {"ref": {"type": "string", "pattern": ID_RE.pattern}},
          "required": ["ref"], "additionalProperties": False},
         *[{"type": "object", "properties": {op: {"type": "array", "items": {"$ref": "#/$defs/Expr"},

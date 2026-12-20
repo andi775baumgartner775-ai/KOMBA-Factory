@@ -1,0 +1,17 @@
+{"base_revision": "r8480f5edfb73117f", "summary": "L-Wandwinkel 40x30x30, s=4, r=3, 4x Bohrung 4,5",
+ "commands": [
+  {"op":"add_parameter","id":"breite","parameter":{"value":40,"min":20,"max":200,"label":"Breite"}},
+  {"op":"add_parameter","id":"tiefe","parameter":{"value":30,"label":"Tiefe Grundplatte"}},
+  {"op":"add_parameter","id":"hoehe","parameter":{"value":30,"label":"Gesamthöhe"}},
+  {"op":"add_parameter","id":"staerke","parameter":{"value":4,"label":"Materialstärke"}},
+  {"op":"add_parameter","id":"radius","parameter":{"value":3,"label":"Innenrundung"}},
+  {"op":"add_parameter","id":"bohrung","parameter":{"value":4.5,"label":"Bohrung"}},
+  {"op":"add_part","part":{"id":"winkel","label":"Wandwinkel","features":[
+    {"id":"grund","op":"box","size":["breite","tiefe","staerke"],"at":[0,0,0]},
+    {"id":"steg","op":"add_box","size":["breite","staerke","hoehe"],"at":[0,0,0]},
+    {"id":"rundung","op":"fillet","size":"radius","edges":{"type":"line","parallel":"X","at":{"y":"staerke","z":"staerke"}}},
+    {"id":"loch_g1","op":"hole","diameter":"bohrung","at":["breite/4",17,"staerke"],"direction":"-Z","through":true},
+    {"id":"loch_g2","op":"hole","diameter":"bohrung","at":["3*breite/4",17,"staerke"],"direction":"-Z","through":true},
+    {"id":"loch_s1","op":"hole","diameter":"bohrung","at":["breite/4","staerke",19],"direction":"-Y","through":true},
+    {"id":"loch_s2","op":"hole","diameter":"bohrung","at":["3*breite/4","staerke",19],"direction":"-Y","through":true}
+  ]}}]}

@@ -1,5 +1,6 @@
 """MCP über stdio (B-09/B-10/B-19/B-20): echter Prozess, echtes Protokoll, gleiche Rechte wie die CLI."""
 import json
+import math
 import os
 import subprocess
 import sys
@@ -231,3 +232,44 @@ def test_cli_ansicht_and_abstand(tmp_path):
     r = subprocess.run(cmd + ["abstand", "koerper", "zu_gross"], capture_output=True, text=True, encoding="utf-8", env=env, cwd=str(ROOT))
     d = json.loads(r.stdout)
     assert d["ok"] and d["data"]["state"] == "frei" and d["data"]["distance_mm"] > 0
+
+
+def test_formula_text_in_commands_and_printcheck_on_proposal(tmp_path):
+    """Realtest-Befund: Formeltext in Befehlen (sicher übersetzt) und Druck-Schnellprüfung eines Vorschlags."""
+    import pytest
+    from cadwb.core.model import ALLOW_FORMULA_TEXT, validate_expr
+    with pytest.raises(ValueError):
+        validate_expr("3*breite/4")                                      # model.json bleibt streng
+    tok = ALLOW_FORMULA_TEXT.set(True)
+    try:
+        assert validate_expr("3*breite/4") == {"div": [{"mul": [3.0, {"ref": "breite"}]}, 4.0]}
+        assert validate_expr("-s + 2") == {"add": [{"sub": [0.0, {"ref": "s"}]}, 2.0]}
+        for bad in ("__import__('os')", "a**2", "min", "x.y", "f(1)", "a if b else c", "", "1" * 300):
+            with pytest.raises(ValueError):
+                validate_expr(bad)
+    finally:
+        ALLOW_FORMULA_TEXT.reset(tok)
+    proj = create_project(tmp_path / "Formel", "empty")
+    p = Project(proj, InProcessEngine())
+    try:
+        prop = p.create_proposal({"base_revision": p.revision, "summary": "Platte mit Formel", "commands": [
+            {"op": "add_parameter", "id": "breite", "parameter": {"value": 40}},
+            {"op": "add_part", "part": {"id": "platte", "label": "Platte", "features": [
+                {"id": "k", "op": "box", "size": ["breite", "breite/2", 4], "at": [0, 0, 0]},
+                {"id": "l", "op": "hole", "diameter": 5, "at": ["3*breite/4", "breite/4", 4], "direction": "-Z", "through": True}]}}]},
+            origin="agent")
+        stored = p.get_proposal(prop["id"])["commands"][1]["part"]["features"][0]["size"]
+        assert stored[1] == {"div": [{"ref": "breite"}, 2.0]}            # gespeichert als Baum, nicht als Text
+        pid = prop["id"]
+    finally:
+        p.close()
+    env = {**os.environ, "PYTHONPATH": str(ROOT), "CADWB_STATE_DIR": os.environ["CADWB_STATE_DIR"]}
+    c = Client(proj, env)
+    try:
+        c.rpc("initialize", {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "t", "version": "1"}})
+        s, err = c.tool("schnellpruefung", proposal=pid)
+        assert not err and abs(s["data"]["parts"]["platte"]["area_mm2"]["auflage"] - (800 - math.pi * 6.25)) < 0.5
+        s, err = c.tool("schnellpruefung")
+        assert not err and s["data"]["parts"] == {}                      # Projekt selbst ist noch leer
+    finally:
+        c.close()
