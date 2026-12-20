@@ -1,21 +1,19 @@
 [
  {
-  "id": "A10-UI",
-  "name": "Worker beenden, zehn schnelle Änderungen, UI bleibt bedienbar",
+  "id": "E-01-UI",
+  "name": "Profilwerte: Gruppen sichtbar, Schichthöhe überschreiben, ungültig abgewiesen, Zurücksetzen auf Profilwert",
   "status": "pass",
-  "ms": 7339,
+  "ms": 23832,
   "detail": {
-   "depth_after_rapid": 51,
-   "settle_ms": 5684
-  }
- },
- {
-  "id": "ARCH-04-UI",
-  "name": "Neuaufbau scheitert (Zeitlimit): letzte gültige Ansicht bleibt mit Hinweis, Erneut berechnen holt den aktuellen Stand",
-  "status": "pass",
-  "ms": 18013,
-  "detail": {
-   "hinweis": "Ansicht zeigt den letzten gültigen Stand (r51b0459c182427c2) – die Berechnung von rde5ba27c077ba4e0 ist gescheitert: Geometrieberechnung hat das Zeitlimit übers"
+   "gruppen": [
+    "Schicht",
+    "Wände",
+    "Füllung",
+    "Material",
+    "Kühlung",
+    "Brücken",
+    "Support"
+   ]
   }
  }
 ]

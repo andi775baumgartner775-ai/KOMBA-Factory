@@ -2146,6 +2146,39 @@ async function clickWorld(page, p, opts = {}) { const s = await screen(page, p);
       return { hinweis: txt.trim().slice(0, 160) };
     });
 
+    await test("E-01-UI", "Profilwerte: Gruppen sichtbar, Schichthöhe überschreiben, ungültig abgewiesen, Zurücksetzen auf Profilwert", async () => {
+      const dirP = init("Profilwerte", "pruefkoerper");
+      const pp = await open(browser, await start(dirP));
+      await pp.click("[data-testid=tab-print]");
+      await pp.waitForSelector("[data-testid=print-panel]");
+      if (await pp.$("[data-testid=engine-missing]")) return { skipped: "keine Engine" };
+      await pp.selectOption("[data-testid=sel-machine]", "Bambu Lab X2D 0.4 nozzle");
+      await pp.waitForFunction(() => !document.querySelector("[data-testid=sel-process]")?.hasAttribute("disabled"));
+      await pp.selectOption("[data-testid=sel-process]", "0.20mm Standard @BBL X2D");
+      await pp.waitForTimeout(300);
+      await pp.selectOption("[data-testid=sel-filament]", "Bambu PLA Basic @BBL X2D 0.4 nozzle");
+      await pp.waitForSelector("[data-testid=profile-values]", { timeout: 15000 });
+      await pp.click("[data-testid=profile-values] summary");
+      const groups = await pp.$$eval(".pv-gh", (xs) => xs.map((x) => x.textContent));
+      assert(["Schicht", "Wände", "Füllung", "Material", "Kühlung", "Brücken", "Support"].every((g) => groups.includes(g)), groups.join(","));
+      assert((await pp.inputValue("[data-testid=pv-layer_height]")) === "0.2", "Profilwert sichtbar");
+      await pp.fill("[data-testid=pv-layer_height]", "0,28"); await pp.press("[data-testid=pv-layer_height]", "Enter");
+      await pp.waitForSelector("[data-testid=pv-reset-layer_height]", { timeout: 15000 });
+      const f = () => JSON.parse(fs.readFileSync(path.join(dirP, ".cad", "fertigung.json"), "utf8"));
+      const file = fs.existsSync(path.join(dirP, ".cad", "fertigung.json")) ? f() : JSON.parse(fs.readFileSync(path.join(dirP, "fertigung.json"), "utf8"));
+      assert(file.overrides.layer_height === "0.28", JSON.stringify(file.overrides));
+      assert(/0,28|0\.28/.test(await pp.textContent("[data-testid=profile-state]")), "Kurzinfo zeigt wirksamen Wert");
+      await pp.screenshot({ path: path.join(__dirname, "profilwerte.png") });
+      // ungültig: dicker als 80 % der Düse
+      await pp.fill("[data-testid=pv-layer_height]", "0.4"); await pp.press("[data-testid=pv-layer_height]", "Enter");
+      await pp.waitForFunction(() => /OUT_OF_RANGE|Düse/.test(document.querySelector("[data-testid=print-panel]")?.textContent ?? ""), null, { timeout: 15000 });
+      // Zurücksetzen
+      await pp.click("[data-testid=pv-reset-layer_height]");
+      await pp.waitForSelector("[data-testid=pv-reset-layer_height]", { state: "detached", timeout: 15000 });
+      assert((await pp.inputValue("[data-testid=pv-layer_height]")) === "0.2", "zurück auf Profilwert");
+      return { gruppen: groups };
+    });
+
     await test("B-UI", "Geisto mit echtem lokalem Modell: Bitte -> Vorschlag -> Vergleich -> Annahme durch den Menschen -> Undo", async () => {
       const dirG = init("G Geisto", "enclosure");
       const pg = await open(browser, await start(dirG));

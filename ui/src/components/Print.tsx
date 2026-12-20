@@ -248,6 +248,8 @@ export function PrintPanel(props: { revision: string | null; readOnly: boolean; 
           {fert.process_values && <div className="muted">Schicht {fert.process_values.layer_height} mm · Wände {fert.process_values.wall_loops} · Düse {fert.nozzle} mm ·
             Überhangschwelle {fert.threshold_deg != null ? `${fert.threshold_deg}°` : "Engine-Automatik (ungeprüft)"} · Bauraum {fert.limits?.area?.[2]?.join(" × ")} × {fert.limits?.height ?? "?"} mm</div>}
         </div>
+        {fert.values && <ProfileValues values={fert.values} readOnly={!!props.readOnly}
+          set={(k, v) => { const o = { ...(s.overrides ?? {}) }; if (v == null) delete o[k]; else o[k] = v; return save({ overrides: o }); }} />}
       </>}
       <Errors errors={errors} />
 
@@ -320,5 +322,36 @@ export function PrintPanel(props: { revision: string | null; readOnly: boolean; 
         </div>}
       </div>
     </div>
+  );
+}
+
+
+/** E-01: einstellbare Profilwerte je Gruppe. Leer = Profilwert; jede Überschreibung ist sichtbar und einzeln zurücksetzbar. */
+function ProfileValues(props: { values: any[]; readOnly: boolean; set: (k: string, v: string | null) => Promise<void> }) {
+  const groups = [...new Set(props.values.map((v) => v.group))];
+  const n = props.values.filter((v) => v.override != null).length;
+  const show = (x: any) => (Array.isArray(x) ? x.join(" / ") : x ?? "–");
+  return (
+    <details className="pad small profile-values" data-testid="profile-values" open={n > 0}>
+      <summary>Profilwerte {n ? <b>({n} überschrieben)</b> : <span className="muted">(alle aus dem Profil)</span>}</summary>
+      {groups.map((g) => <div key={g} className="pv-group"><div className="pv-gh">{g}</div>
+        {props.values.filter((v) => v.group === g).map((v) => <div key={v.key} className={v.override != null ? "pv-row over" : "pv-row"}>
+          <label htmlFor={`pv-${v.key}`} title={v.key}>{v.label}</label>
+          {v.type === "enum"
+            ? <select id={`pv-${v.key}`} data-testid={`pv-${v.key}`} disabled={props.readOnly} value={String(v.effective ?? "")}
+                onChange={(e) => props.set(v.key, e.target.value === String(v.profile) ? null : e.target.value)}>
+                {v.effective == null && <option value="">–</option>}
+                {v.range.map((o: string) => <option key={o} value={o}>{o === "1" ? "ja" : o === "0" ? "nein" : o}</option>)}</select>
+            : <input id={`pv-${v.key}`} data-testid={`pv-${v.key}`} disabled={props.readOnly} defaultValue={String(show(v.effective)).replace("%", "")}
+                key={`${v.key}:${v.effective}`} inputMode="decimal" aria-describedby={`pv-h-${v.key}`}
+                onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); if (e.key === "Escape") { (e.target as HTMLInputElement).value = String(show(v.effective)).replace("%", ""); (e.target as HTMLInputElement).blur(); } }}
+                onBlur={(e) => { const t = e.target.value.trim(); if (t === String(show(v.effective)).replace("%", "")) return; props.set(v.key, t === "" ? null : t); }} />}
+          <span className="pv-unit">{v.unit}</span>
+          <span id={`pv-h-${v.key}`} className="muted pv-prof">{v.override != null ? `Profil: ${show(v.profile)}` : v.type === "enum" ? "" : `${v.range[0]}–${v.range[1]}`}</span>
+          {v.override != null && !props.readOnly && <button className="mini" data-testid={`pv-reset-${v.key}`} title="Profilwert verwenden" onClick={() => props.set(v.key, null)}>↺</button>}
+        </div>)}
+      </div>)}
+      <div className="muted">Maschine, Bauraum und Düse kommen nur aus dem Maschinenprofil. Jede Änderung ändert den Profil-Fingerabdruck und macht Schichtergebnisse veraltet.</div>
+    </details>
   );
 }

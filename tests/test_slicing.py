@@ -246,3 +246,48 @@ def test_cancel_and_supersede(tmp_path, worker):
     finally:
         st.slices.cancel()
         st.project.close()
+
+
+@needs_engine
+def test_profile_values_editable_checked_and_reach_engine(tmp_path, worker):
+    """E-01: Schicht, Wände, Füllung, Material, Kühlung, Brücken, Support überschreibbar und geprüft; Maschine/Bauraum/Düse nie."""
+    st, c = _svc(tmp_path, worker)
+    try:
+        base = {"machine": M, "process": P, "filament": F}
+        f0 = c.post("/api/fertigung", json=base).json()["data"]
+        vals = {v["key"]: v for v in f0["values"]}
+        assert {v["group"] for v in f0["values"]} == {"Schicht", "Wände", "Füllung", "Material", "Kühlung", "Brücken", "Support"}
+        assert vals["layer_height"]["effective"] == "0.2" and vals["nozzle_temperature"]["profile"] == "220"
+        assert f0["machine_values"]["Düse"] == "0.4" and f0["machine_values"]["Bauraum"]["height"] == 261.0
+        # ungültig: zu dick für die Düse, außerhalb Bereich, nicht überschreibbar (Maschine), Unsinn
+        for ov, code in (({"layer_height": 0.4}, "OUT_OF_RANGE"), ({"nozzle_temperature": 500}, "OUT_OF_RANGE"),
+                         ({"printable_height": 400}, "SCHEMA_INVALID"), ({"nozzle_diameter": "0.6"}, "SCHEMA_INVALID"),
+                         ({"wall_loops": 2.5}, "SCHEMA_INVALID"), ({"post_process": "cmd"}, "SCHEMA_INVALID")):
+            r = c.post("/api/fertigung", json={**base, "overrides": ov}).json()
+            assert not r["ok"] and r["errors"][0]["code"] == code, (ov, r)
+        # Agenten dürfen Profile nie ändern
+        agent = TestClient(c.app, base_url=BASE, headers={"X-CAD-Token": st.cli_token})
+        assert agent.post("/api/fertigung", json={**base, "overrides": {"wall_loops": 4}}).status_code == 403
+        fp0 = f0["fingerprint"]
+        ov = {"layer_height": "0,28", "wall_loops": 3, "sparse_infill_density": 25, "nozzle_temperature": 215, "fan_max_speed": 80}
+        f1 = c.post("/api/fertigung", json={**base, "overrides": ov}).json()["data"]
+        assert f1["settings"]["overrides"] == {"layer_height": "0.28", "wall_loops": "3", "sparse_infill_density": "25%",
+                                               "nozzle_temperature": "215", "fan_max_speed": "80"}
+        v1 = {v["key"]: v for v in f1["values"]}
+        assert v1["layer_height"]["effective"] == "0.28" and v1["layer_height"]["profile"] == "0.2"
+        assert v1["nozzle_temperature"]["effective"] == "215" and f1["fingerprint"] != fp0
+        assert c.post("/api/slice", json={}).json()["ok"]
+        v = _wait(c)
+        assert v["status"]["state"] == "fertig", v["status"]
+        s = v["result"]["summary"]
+        assert s["layer_count"] == pytest.approx(20 / 0.28, abs=2), s["layer_count"]  # 0,28-mm-Schichten statt 0,2
+        assert v["result"]["fingerprint"] == f1["fingerprint"]
+        job = list(Path(st.project.root).rglob("Bambu PLA Basic*.json"))
+        fil = json.loads(job[-1].read_text(encoding="utf-8"))
+        assert set(fil["nozzle_temperature"]) == {"215"} and set(fil["fan_max_speed"]) == {"80"}
+        # Überschreibung entfernen: zurück auf Profilwert
+        f2 = c.post("/api/fertigung", json={**base, "overrides": {}}).json()["data"]
+        assert f2["fingerprint"] == fp0
+    finally:
+        st.slices.cancel()
+        st.project.close()

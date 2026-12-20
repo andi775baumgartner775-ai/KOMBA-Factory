@@ -32,6 +32,20 @@ def _default() -> dict[str, Any]:
             "fingerprints": {}, "engine_version": None}
 
 
+def _num(v: Any) -> float | None:
+    try:
+        return float(str(v).rstrip("%"))
+    except (TypeError, ValueError):
+        return None
+
+
+def _one(v: Any) -> Any:
+    """Listenwert (je Extruder/Variante) als ein Wert, wenn alle Einträge gleich sind."""
+    if isinstance(v, list):
+        return v[0] if v and all(x == v[0] for x in v) else v
+    return v
+
+
 class Fertigung:
     """Lesen/Schreiben von fertigung.json und Profilauflösung."""
 
@@ -63,7 +77,15 @@ class Fertigung:
             comp = prof[k].data.get("compatible_printers") or []
             if comp and m not in comp:
                 raise CadError("PROFILE_INVALID", f"{k.capitalize()} „{prof[k].name}“ ist laut Profil nicht für „{m}“ freigegeben")
-        prof["process"] = bambu.apply_overrides(prof["process"], s.get("overrides") or {})
+        ov = s.get("overrides") or {}
+        prof["process"] = bambu.apply_overrides(prof["process"], ov, "process")
+        prof["filament"] = bambu.apply_overrides(prof["filament"], ov, "filament")
+        noz = _num(_one(prof["machine"].data.get("nozzle_diameter")))
+        for k in ("layer_height", "initial_layer_print_height"):
+            lh = _num(_one(prof["process"].data.get(k)))
+            if noz and lh and lh > 0.8 * noz + 1e-9:
+                raise CadError("OUT_OF_RANGE", f"{bambu.OVERRIDE_SPEC[k]['label']} {lh:g} mm > 80 % der Düse {noz:g} mm",
+                               hint="Kleinere Schichthöhe oder Maschinenprofil mit größerer Düse wählen")
         return e, prof
 
     def status(self) -> dict[str, Any]:
@@ -96,6 +118,15 @@ class Fertigung:
                                  ("layer_height", "initial_layer_print_height", "wall_loops", "enable_support", "support_type", "support_threshold_angle",
                                   "sparse_infill_density")}
         out["nozzle"] = (prof["machine"].data.get("nozzle_diameter") or [None])[0]
+        # E-01: alle einstellbaren Werte mit Profilwert, Überschreibung, wirksamem Wert, Bereich und Gruppe
+        raw = {"process": bambu.resolve_profile(e, "process", s["process"]), "filament": bambu.resolve_profile(e, "filament", s["filament"])}
+        ov = s.get("overrides") or {}
+        out["values"] = [{"key": k, **{x: sp[x] for x in ("kind", "group", "label", "unit", "type")},
+                          "range": list(sp["range"]), "profile": _one(raw[sp["kind"]].data.get(k)),
+                          "override": ov.get(k), "effective": _one(prof[sp["kind"]].data.get(k))}
+                         for k, sp in bambu.OVERRIDE_SPEC.items()]
+        out["machine_values"] = {"Bauraum": bambu.machine_limits(prof["machine"]), "Düse": out["nozzle"],
+                                 "Druckhöhe": bambu.process_value(prof["machine"], "printable_height")}
         lw = bambu.process_value(prof["process"], "outer_wall_line_width") or bambu.process_value(prof["process"], "line_width")
         try:
             lwf = float(lw) if lw is not None and not str(lw).endswith("%") else None
@@ -107,7 +138,8 @@ class Fertigung:
     def save(self, machine: str | None, process: str | None, filament: str | None, overrides: dict[str, Any]) -> dict[str, Any]:
         self.p._require_writable()
         s = _default()
-        s.update({"machine": machine, "process": process, "filament": filament, "overrides": overrides or {}})
+        ov = {k: bambu.normalize_override(k, v) for k, v in (overrides or {}).items() if v is not None and v != ""}
+        s.update({"machine": machine, "process": process, "filament": filament, "overrides": ov})
         if machine and process and filament:
             e, prof = self.resolve(s)  # prüft Existenz, Kompatibilität, Skripte, erlaubte Varianten
             s["fingerprints"] = {k: prof[k].fingerprint for k in prof}

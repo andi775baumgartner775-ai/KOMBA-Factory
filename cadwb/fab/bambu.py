@@ -30,10 +30,34 @@ from ..core.errors import CadError
 PINNED_VERSIONS = ("02.09.01.70",)
 VENDOR = "BBL"
 DEFAULT_TIMEOUT = 600.0
-# Nur diese Schlüssel dürfen über eine Druckvariante gesetzt werden (bewusst kleine Liste).
-OVERRIDABLE = {
-    "process": {"enable_support": ("0", "1"), "support_type": ("normal(auto)", "tree(auto)", "normal(manual)", "tree(manual)")},
-}
+# Nur diese Schlüssel dürfen über eine Druckvariante gesetzt werden (bewusst begrenzte, geprüfte Liste).
+# Maschine, Bauraum und Düse sind nie überschreibbar: sie kommen nur aus dem gewählten Maschinenprofil.
+_OV: list[tuple[str, str, str, str, str, str, Any]] = [
+    # key, Profil, Gruppe, Bezeichnung, Einheit, Art, Bereich/Werte
+    ("layer_height", "process", "Schicht", "Schichthöhe", "mm", "float", (0.04, 0.6)),
+    ("initial_layer_print_height", "process", "Schicht", "Erste Schicht", "mm", "float", (0.05, 0.6)),
+    ("wall_loops", "process", "Wände", "Wandlinien", "", "int", (1, 20)),
+    ("top_shell_layers", "process", "Wände", "Deckschichten oben", "", "int", (0, 50)),
+    ("bottom_shell_layers", "process", "Wände", "Bodenschichten", "", "int", (0, 50)),
+    ("sparse_infill_density", "process", "Füllung", "Fülldichte", "%", "percent", (0, 100)),
+    ("sparse_infill_pattern", "process", "Füllung", "Füllmuster", "", "enum",
+     ("grid", "gyroid", "honeycomb", "line", "rectilinear", "cubic", "triangles", "zig-zag")),
+    ("nozzle_temperature", "filament", "Material", "Düsentemperatur", "°C", "int", (150, 350)),
+    ("nozzle_temperature_initial_layer", "filament", "Material", "Düsentemperatur erste Schicht", "°C", "int", (150, 350)),
+    ("hot_plate_temp", "filament", "Material", "Betttemperatur (Hot Plate)", "°C", "int", (0, 120)),
+    ("fan_min_speed", "filament", "Kühlung", "Lüfter min.", "%", "int", (0, 100)),
+    ("fan_max_speed", "filament", "Kühlung", "Lüfter max.", "%", "int", (0, 100)),
+    ("overhang_fan_speed", "filament", "Kühlung", "Lüfter bei Überhang", "%", "int", (0, 100)),
+    ("bridge_speed", "process", "Brücken", "Brückengeschwindigkeit", "mm/s", "float", (1, 500)),
+    ("bridge_flow", "process", "Brücken", "Brückenfluss", "", "float", (0.5, 2.0)),
+    ("enable_support", "process", "Support", "Stützen erzeugen", "", "enum", ("0", "1")),
+    ("support_type", "process", "Support", "Stützenart", "", "enum", ("normal(auto)", "tree(auto)", "normal(manual)", "tree(manual)")),
+    ("support_threshold_angle", "process", "Support", "Überhangwinkel für Stützen", "°", "int", (0, 90)),
+]
+OVERRIDE_SPEC = {k: {"kind": kind, "group": g, "label": lab, "unit": u, "type": t, "range": r}
+                 for k, kind, g, lab, u, t, r in _OV}
+OVERRIDABLE = {"process": {k: v["range"] for k, v in OVERRIDE_SPEC.items() if v["kind"] == "process"},
+               "filament": {k: v["range"] for k, v in OVERRIDE_SPEC.items() if v["kind"] == "filament"}}
 # Schlüssel, die Programme starten oder Dateien außerhalb des Arbeitsordners schreiben könnten.
 FORBIDDEN_NONEMPTY = ("post_process",)
 
@@ -214,14 +238,41 @@ def fingerprint(engine: Engine, profiles: list[Profile], overrides: dict[str, An
     return h.hexdigest()[:16]
 
 
-def apply_overrides(proc: Profile, overrides: dict[str, Any]) -> Profile:
+def normalize_override(k: str, v: Any) -> str:
+    """Prüft einen überschriebenen Profilwert gegen die erlaubte Liste und gibt ihn in Profilschreibweise zurück."""
+    spec = OVERRIDE_SPEC.get(k)
+    if spec is None:
+        raise CadError("SCHEMA_INVALID", f"Profilwert '{k}' ist nicht überschreibbar",
+                       hint="Überschreibbar: " + ", ".join(OVERRIDE_SPEC))
+    t, r = spec["type"], spec["range"]
+    if t == "enum":
+        if str(v) not in r:
+            raise CadError("OUT_OF_RANGE", f"{spec['label']}: '{v}' nicht erlaubt", hint="Erlaubt: " + ", ".join(r))
+        return str(v)
+    try:
+        x = float(str(v).rstrip("%").replace(",", "."))
+    except ValueError:
+        raise CadError("SCHEMA_INVALID", f"{spec['label']}: Zahl erwartet, '{v}' erhalten") from None
+    if not math.isfinite(x) or not (r[0] <= x <= r[1]):
+        raise CadError("OUT_OF_RANGE", f"{spec['label']}: {x:g} {spec['unit']} außerhalb {r[0]:g} … {r[1]:g}".strip())
+    if t == "int":
+        if x != int(x):
+            raise CadError("SCHEMA_INVALID", f"{spec['label']}: ganze Zahl erwartet")
+        return str(int(x))
+    if t == "percent":
+        return f"{x:g}%"
+    return f"{x:g}"
+
+
+def apply_overrides(proc: Profile, overrides: dict[str, Any], kind: str = "process") -> Profile:
+    """Setzt die erlaubten Werte dieses Profils; Listenwerte (je Extruder/Variante) werden einheitlich gesetzt."""
     data = dict(proc.data)
     for k, v in (overrides or {}).items():
-        allowed = OVERRIDABLE["process"].get(k)
-        if allowed is None or str(v) not in allowed:
-            raise CadError("SCHEMA_INVALID", f"Nicht erlaubte Druckvariante {k}={v!r}",
-                           hint="Erlaubt: " + ", ".join(f"{a} ∈ {list(b)}" for a, b in OVERRIDABLE["process"].items()))
-        data[k] = str(v)
+        val = normalize_override(k, v)
+        if OVERRIDE_SPEC[k]["kind"] != kind:
+            continue
+        old = data.get(k)
+        data[k] = [val] * len(old) if isinstance(old, list) and old else ([val] if kind == "filament" else val)
     return Profile(proc.kind, proc.name, data, proc.chain, proc.fingerprint)
 
 
