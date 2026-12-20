@@ -168,9 +168,14 @@ export function HoleDialog(props: { model: any; pick?: Pick | null; selectedPart
   const [dir, setDir] = useState(dir0);
   const [through, setThrough] = useState(true);
   const [depth, setDepth] = useState(5);
+  const [sink, setSink] = useState<"none" | "counterbore" | "countersink">("none");
+  const [sd, setSd] = useState(6);
+  const [sdep, setSdep] = useState(3);
+  const [sang, setSang] = useState(90);
   const ok = async () => {
     const feature: any = { id: newId("hole", featureIds(props.model, part)), op: "hole", diameter: d, at, direction: dir };
     if (through) feature.through = true; else feature.depth = depth;
+    if (sink !== "none") { feature.sink = sink; feature.sink_diameter = sd; if (sink === "counterbore") feature.sink_depth = sdep; else feature.sink_angle = sang; }
     if (await props.commit([{ op: "add_feature", part, feature }], `Bohrung ${d} mm`)) props.onClose();
   };
   return (
@@ -182,6 +187,10 @@ export function HoleDialog(props: { model: any; pick?: Pick | null; selectedPart
       <Row label="Richtung"><select value={dir} onChange={(e) => setDir(e.target.value)}>{["+X", "-X", "+Y", "-Y", "+Z", "-Z"].map((x) => <option key={x}>{x}</option>)}</select></Row>
       <Row label="Art"><label><input type="checkbox" data-testid="hole-through" checked={through} onChange={(e) => setThrough(e.target.checked)} /> durchgehend</label></Row>
       {!through && <Row label="Tiefe"><NumField value={depth} onCommit={setDepth} min={0.001} unit="mm" /></Row>}
+      <Row label="Senkung"><select data-testid="hole-sink" value={sink} onChange={(e) => setSink(e.target.value as any)}><option value="none">keine</option><option value="counterbore">Senkbohrung (zylindrisch)</option><option value="countersink">Kegelsenkung</option></select></Row>
+      {sink !== "none" && <Row label="Senkdurchmesser"><NumField value={sd} onCommit={setSd} min={0.001} unit="mm" testid="hole-sink-d" /></Row>}
+      {sink === "counterbore" && <Row label="Senktiefe"><NumField value={sdep} onCommit={setSdep} min={0.001} unit="mm" testid="hole-sink-depth" /></Row>}
+      {sink === "countersink" && <Row label="Senkwinkel"><NumField value={sang} onCommit={setSang} min={30} max={150} unit="°" testid="hole-sink-angle" /></Row>}
     </Dialog>
   );
 }
@@ -189,7 +198,7 @@ export function HoleDialog(props: { model: any; pick?: Pick | null; selectedPart
 export function EdgeOpDialog(props: { op: "fillet" | "chamfer"; part: string; selector: any; model: any; commit: Commit; onClose: () => void }) {
   const [size, setSize] = useState(1);
   const s = props.selector;
-  const desc = `gerade, parallel ${s.parallel}` + Object.entries(s.at).map(([k, v]) => `, ${k.toUpperCase()} = ${v === "min" ? "Minimum" : v === "max" ? "Maximum" : v}`).join("") + `, genau ${s.count} Treffer`;
+  const desc = (s.type === "circle" ? `Kreiskante R ${s.radius} mm, Achse ${s.parallel}, Mitte` : `gerade, parallel ${s.parallel}`) + Object.entries(s.at).map(([k, v]) => `, ${k.toUpperCase()} = ${v === "min" ? "Minimum" : v === "max" ? "Maximum" : v}`).join("") + `, genau ${s.count} Treffer`;
   const ok = async () => {
     const feature = { id: newId(props.op, featureIds(props.model, props.part)), op: props.op, size, edges: s };
     if (await props.commit([{ op: "add_feature", part: props.part, feature }], `${props.op === "fillet" ? "Rundung" : "Fase"} ${size} mm`)) props.onClose();

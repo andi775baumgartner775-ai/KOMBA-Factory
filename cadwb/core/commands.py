@@ -64,6 +64,7 @@ class UpdatePart(_Cmd):
     role: Literal["print", "reference"] | None = None
     color: str | None = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
     material_label: str | None = None
+    rollback: Id | Literal[""] | None = Field(default=None, description="Rücksprung auf diesen Schritt; \"\" hebt ihn auf")
 
 
 class RemovePart(_Cmd):
@@ -296,6 +297,10 @@ def apply_commands(model: Model, commands: list[Any], origin: Literal["user", "a
                 v = getattr(c, k)
                 if v is not None:
                     p[k] = v
+            if c.rollback == "":
+                p.pop("rollback", None)
+            elif c.rollback is not None:
+                p["rollback"] = c.rollback
         elif op == "remove_part":
             p = _find_part(data, c.id, path)
             data["parts"].remove(p)
@@ -319,9 +324,10 @@ def apply_commands(model: Model, commands: list[Any], origin: Literal["user", "a
             if any(f["id"] == c.feature.id for f in p["features"]):
                 raise CadError("ID_EXISTS", f"Feature '{c.feature.id}' existiert bereits in '{c.part}'", path=path,
                                ids=[c.part, c.feature.id])
-            if c.feature.op in ("box", "cylinder", "extrude", "revolve"):
+            from .model import START_OPS
+            if c.feature.op in START_OPS:
                 raise CadError("SCHEMA_INVALID", "Startkörper nur über add_part. Für Vereinigung add_box/add_cylinder/"
-                               "add_extrude/add_revolve",
+                               "add_extrude/add_revolve/add_sweep/add_loft",
                                path=path)
             p["features"].append(c.feature.model_dump(mode="json", exclude_defaults=True) | {"op": c.feature.op, "id": c.feature.id})
         elif op == "update_feature":
@@ -343,7 +349,13 @@ def apply_commands(model: Model, commands: list[Any], origin: Literal["user", "a
             if i == 0:
                 raise CadError("HAS_DEPENDENTS", "Letzter Schritt eines Teils: Teil statt Feature entfernen", path=path,
                                ids=[c.part])
+            users = [x["id"] for x in p["features"] if c.id in (x.get("features") or [])]
+            if users:
+                raise CadError("HAS_DEPENDENTS", f"Schritt '{c.id}' wird von Muster/Spiegeln verwendet: {', '.join(users)}",
+                               path=path, ids=[c.part, c.id] + users, hint="Zuerst den abhängigen Schritt anpassen oder löschen")
             p["features"].pop(i)
+            if p.get("rollback") == c.id:
+                p.pop("rollback")
         elif op == "set_pose":
             p = _find_part(data, c.part, path)
             key = "assembly_pose" if c.kind == "assembly" else "print_pose"

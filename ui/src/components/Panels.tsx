@@ -189,7 +189,20 @@ export function Properties(props: {
               {sk && <> · <b className={sk.status === "widersprüchlich" ? "bad" : ""}>{sk.status}</b>{sk.status === "unterbestimmt" ? ` (${sk.dof} FG)` : ""}</>}
               {f.sketch.plane?.face ? ` · auf Fläche ${f.sketch.plane.face.normal} ${f.sketch.plane.face.at}` : ` · Ebene ${f.sketch.plane?.base ?? "XY"}`}</span></Row>); })()}
         </>}
+        {f.op === "shell" && <>{scalar("thickness", "Wandstärke")}
+          <Row label="Richtung"><select value={f.side ?? "inside"} onChange={(e) => set("side", e.target.value)}><option value="inside">nach innen</option><option value="outside">nach außen</option></select></Row>
+          <Row label="Offene Flächen"><span>{(f.open ?? []).map((o: any) => `${o.normal} ${o.at ?? "max"}`).join(", ") || "keine (geschlossen)"}</span></Row></>}
+        {f.op === "pattern" && <>{scalar("count", "Anzahl")}
+          {f.kind === "linear" ? <>{scalar("spacing", "Abstand")}<Row label="Richtung"><span>{f.direction}{f.direction2 ? ` und ${f.direction2}` : ""}</span></Row>{f.direction2 && <>{scalar("count2", "Anzahl 2")}{scalar("spacing2", "Abstand 2")}</>}</>
+            : <>{scalar("angle", "Winkel")}<Row label="Achse"><span>{f.axis} durch {(f.center ?? [0, 0, 0]).join(" / ")}</span></Row></>}
+          <Row label="Schritte"><span>{f.features.join(", ")}</span></Row></>}
+        {f.op === "mirror" && <><Row label="Ebene"><span>{f.plane.base}</span></Row><Row label="Versatz"><ExprField value={f.plane.offset ?? 0} resolved={resolve(f.plane.offset ?? 0, vals)} params={paramIds} onChange={(v) => set("plane", { ...f.plane, offset: v })} /></Row>
+          <Row label="Was"><span>{f.features?.length ? f.features.join(", ") : "ganzer Körper"}</span></Row></>}
+        {f.op === "hole" && f.sink && f.sink !== "none" && <>{scalar("sink_diameter", "Senkdurchmesser")}{f.sink === "counterbore" ? scalar("sink_depth", "Senktiefe") : scalar("sink_angle", "Senkwinkel")}</>}
+        {(f.op.includes("sweep") || f.op.includes("loft")) && <Row label="Skizzen"><span>{f.op.includes("sweep") ? "Profil + Pfad" : `${f.sections.length} Querschnitte${f.ruled ? ", regelflächig" : ""}`}</span></Row>}
         <div className="btnrow">
+          {part.features[0].id !== f.id && <button data-testid="feat-suppress" onClick={() => props.commit([{ op: "update_feature", part: part.id, id: f.id, set: { suppressed: f.suppressed ? null : true } }], f.suppressed ? `${f.id} aktiviert` : `${f.id} unterdrückt`)}>{f.suppressed ? "Aktivieren" : "Unterdrücken"}</button>}
+          <button data-testid="feat-rollback" onClick={() => props.commit([{ op: "update_part", id: part.id, rollback: part.rollback === f.id ? "" : f.id }], part.rollback === f.id ? "Rücksprung aufgehoben" : `Rücksprung auf ${f.id}`)}>{part.rollback === f.id ? "Rücksprung aufheben" : "Rücksprung hierher"}</button>
           {f.sketch && <button data-testid="feat-edit-sketch" onClick={props.actions.editSketch}>Skizze bearbeiten</button>}
           {f.op !== "fillet" && f.op !== "chamfer" && !f.sketch && <button onClick={props.actions.move}>Verschieben (M)</button>}
           <button className="danger" data-testid="feat-delete" onClick={props.actions.deleteFeature}>Schritt löschen</button>
@@ -268,12 +281,13 @@ export function Timeline(props: { model: any; build: BuildData | null; sel: Sele
       {part.features.map((f: any, i: number) => {
         const st = b?.steps.find((s: any) => s.id === f.id);
         const bad = st && !st.ok;
-        return (
-          <button key={f.id} data-testid={`tl-${f.id}`} className={"tl-step" + (props.sel.feature === f.id && props.sel.part === part.id ? " sel" : "") + (bad ? " bad" : "") + (!st && b && !b.ok ? " skipped" : "")}
-            title={bad ? st.errors.map((e: any) => e.message).join("\n") : f.id} onClick={() => props.setSel({ part: part.id, feature: f.id })}>
+        return (<span key={f.id} className="tl-wrap">
+          <button data-testid={`tl-${f.id}`} className={"tl-step" + (props.sel.feature === f.id && props.sel.part === part.id ? " sel" : "") + (bad ? " bad" : "") + (!st && b && !b.ok ? " skipped" : "") + (f.suppressed ? " suppressed" : "") + (st?.rolled_back ? " rolled" : "")}
+            title={bad ? st.errors.map((e: any) => e.message).join("\n") : f.suppressed ? `${f.id} (unterdrückt)` : st?.rolled_back ? `${f.id} (nach dem Rücksprung, nicht aufgebaut)` : f.id} onClick={() => props.setSel({ part: part.id, feature: f.id })}>
             <small>{i + 1}</small> {OP_LABEL[f.op] ?? f.op}<span className="muted"> {f.label ?? f.id}</span>
           </button>
-        );
+          {part.rollback === f.id && <span className="tl-marker" data-testid="tl-rollback" title="Rücksprung: spätere Schritte werden nicht aufgebaut">▌</span>}
+        </span>);
       })}
     </div>
   );

@@ -142,18 +142,22 @@ export function SketchEditor(props: {
   /** bestehender Skizzenschritt zum Bearbeiten */
   edit?: { part: string; feature: string } | null;
   pick?: Pick | null; selectedPart?: string;
+  /** Nur Skizze liefern (Querschnitt/Pfad für Sweep und Loft), kein eigener Körper */
+  sketchOnly?: { purpose: "profile" | "path"; initial: any | null; title: string; onDone: (sketch: any) => void };
 }) {
+  const so = props.sketchOnly;
   const parts = props.model.parts;
   const editF = props.edit ? parts.find((p: any) => p.id === props.edit!.part)?.features.find((f: any) => f.id === props.edit!.feature) : null;
   const params = Object.keys(props.model.parameters ?? {});
   const initPlane = () => {
+    if (so?.initial) return so.initial.plane ?? { base: "XY", offset: 0 };
     if (editF) return editF.sketch.plane ?? { base: "XY", offset: 0 };
     if (props.pick?.kind === "face") return planeFromPick(props.pick, props.build).plane;
     return { base: "XY", offset: 0 };
   };
   const [plane, setPlane] = useState<any>(initPlane);
-  const [ents, setEnts] = useState<Ent[]>(() => editF ? structuredClone(editF.sketch.entities) : []);
-  const [cons, setCons] = useState<Con[]>(() => editF ? structuredClone(editF.sketch.constraints) : []);
+  const [ents, setEnts] = useState<Ent[]>(() => so?.initial ? structuredClone(so.initial.entities) : editF ? structuredClone(editF.sketch.entities) : []);
+  const [cons, setCons] = useState<Con[]>(() => so?.initial ? structuredClone(so.initial.constraints) : editF ? structuredClone(editF.sketch.constraints) : []);
   const [ver, setVer] = useState(0); // zählt Benutzeränderungen; Lösungen zählen nicht
   const [tool, setTool] = useState<Tool>("line");
   const [construction, setConstruction] = useState(false);
@@ -193,7 +197,7 @@ export function SketchEditor(props: {
   }, []);
 
   // Körperkanten in der Ebene (Fangen, Orientierung). Schnappschuss: Projektion ist nicht assoziativ.
-  const planePart = mode === "new" && !editF ? "" : part;
+  const planePart = so ? (props.selectedPart ?? "") : mode === "new" && !editF ? "" : part;
   useEffect(() => {
     let alive = true;
     const b: any = { part: planePart, plane };
@@ -556,7 +560,7 @@ export function SketchEditor(props: {
     <div className="modal-bg sketch-bg" data-testid="sketch-editor" role="dialog" aria-label="Skizze">
       <div className="sketch">
         <div className="sketch-top">
-          <b>{editF ? `Skizze bearbeiten · ${editF.label ?? editF.id}` : "Neue Skizze"}</b>
+          <b>{so ? `Skizze · ${so.title}` : editF ? `Skizze bearbeiten · ${editF.label ?? editF.id}` : "Neue Skizze"}</b>
           <span className="sketch-tools">
             {([["select", "Auswahl", "A"], ["line", "Linie", "L"], ["rect", "Rechteck", "R"], ["circle", "Kreis", "K"], ["arc", "Bogen", "B"], ["point", "Punkt", ""]] as const).map(([t, l, k]) => (
               <button key={t} data-testid={`sk-tool-${t}`} className={tool === t ? "on" : ""} title={k ? `Taste ${k}` : undefined} onClick={() => { setTool(t); setPending(null); setChainFrom(null); }}>{l}</button>
@@ -607,7 +611,7 @@ export function SketchEditor(props: {
                 {status === "unterbestimmt" && <div className="small">Frei: {res.free.join(", ")}</div>}
                 {res.redundant?.length > 0 && <div className="small" data-testid="sk-redundant">Redundant: {res.redundant.map((id: string) => <button key={id} className="linkbtn" onClick={() => { setCons((c) => c.filter((x) => x.id !== id)); bump(); }} title="Entfernen">{labelOf(cons, id)} ✕</button>)}</div>}
                 {status === "widersprüchlich" && <div className="small" data-testid="sk-conflict">Beteiligt: {res.conflicting.map((id: string) => <button key={id} className="linkbtn" onClick={() => { setCons((c) => c.filter((x) => x.id !== id)); bump(); }} title="Diese Bedingung entfernen">{labelOf(cons, id)} ✕</button>)}</div>}
-                {res.profile_error && <div className="small" data-testid="sk-profile-error">Profil: {res.profile_error.message}</div>}
+                {res.profile_error && so?.purpose !== "path" && <div className="small" data-testid="sk-profile-error">Profil: {res.profile_error.message}</div>}
                 {res.profiles?.length > 0 && <div className="small" data-testid="sk-profiles">{res.profiles.length} Profil{res.profiles.length > 1 ? "e" : ""} · Fläche {fmt(res.profiles.reduce((a: number, p: any) => a + p.area, 0))} mm²</div>}
               </>}
             </div>
@@ -639,6 +643,11 @@ export function SketchEditor(props: {
                   {SK_LABEL[c.type]} <small>{c.refs.join("·")}</small>
                   <button className="mini" onClick={() => { setCons((x) => x.filter((y) => y.id !== c.id)); bump(); }} aria-label="Bedingung entfernen">✕</button>
                 </span>))}</div></>}
+            {so ? <div className="sk-finish">
+              <button onClick={props.onClose}>Abbrechen</button>
+              <button className="primary" data-testid="sk-take" disabled={solving || !res || res.status === "widersprüchlich" || (so.purpose === "profile" && !res.profiles?.length)}
+                onClick={() => so.onDone(sketchData())}>Skizze übernehmen</button>
+            </div> : <>
             <div className="panel-h">Körper aus Skizze</div>
             {!editF && <Row label="Ergebnis">
               <select data-testid="sk-mode" value={mode} onChange={(e) => setMode(e.target.value as any)}>
@@ -671,6 +680,7 @@ export function SketchEditor(props: {
                 title={blocked ? (status === "widersprüchlich" ? "Skizze ist widersprüchlich" : !res?.profiles?.length ? "Kein geschlossenes Profil" : op === "revolve" && !axis ? "Drehachse wählen" : mode === "new" && plane.face ? "Ein neues Teil braucht eine Grundebene (XY, XZ, YZ)" : "") : ""}>
                 {editF ? "Änderung übernehmen" : "Körper erzeugen"}</button>
             </div>
+            </>}
           </div>
         </div>
       </div>

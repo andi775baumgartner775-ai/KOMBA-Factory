@@ -19,18 +19,27 @@
               "add_box": "#/$defs/BoxFeature",
               "add_cylinder": "#/$defs/CylinderFeature",
               "add_extrude": "#/$defs/ExtrudeFeature",
+              "add_loft": "#/$defs/LoftFeature",
               "add_revolve": "#/$defs/RevolveFeature",
+              "add_sweep": "#/$defs/SweepFeature",
               "box": "#/$defs/BoxFeature",
               "chamfer": "#/$defs/EdgeFeature",
               "cut_box": "#/$defs/BoxFeature",
               "cut_cylinder": "#/$defs/CylinderFeature",
               "cut_extrude": "#/$defs/ExtrudeFeature",
+              "cut_loft": "#/$defs/LoftFeature",
               "cut_revolve": "#/$defs/RevolveFeature",
+              "cut_sweep": "#/$defs/SweepFeature",
               "cylinder": "#/$defs/CylinderFeature",
               "extrude": "#/$defs/ExtrudeFeature",
               "fillet": "#/$defs/EdgeFeature",
               "hole": "#/$defs/HoleFeature",
-              "revolve": "#/$defs/RevolveFeature"
+              "loft": "#/$defs/LoftFeature",
+              "mirror": "#/$defs/MirrorFeature",
+              "pattern": "#/$defs/PatternFeature",
+              "revolve": "#/$defs/RevolveFeature",
+              "shell": "#/$defs/ShellFeature",
+              "sweep": "#/$defs/SweepFeature"
             },
             "propertyName": "op"
           },
@@ -52,6 +61,21 @@
             },
             {
               "$ref": "#/$defs/RevolveFeature"
+            },
+            {
+              "$ref": "#/$defs/ShellFeature"
+            },
+            {
+              "$ref": "#/$defs/MirrorFeature"
+            },
+            {
+              "$ref": "#/$defs/PatternFeature"
+            },
+            {
+              "$ref": "#/$defs/SweepFeature"
+            },
+            {
+              "$ref": "#/$defs/LoftFeature"
             }
           ],
           "title": "Feature"
@@ -130,6 +154,12 @@
           "default": null,
           "title": "Label"
         },
+        "suppressed": {
+          "default": false,
+          "description": "Unterdrückt: Schritt wird beim Aufbau übersprungen",
+          "title": "Suppressed",
+          "type": "boolean"
+        },
         "op": {
           "enum": [
             "box",
@@ -207,6 +237,12 @@
           ],
           "default": null,
           "title": "Label"
+        },
+        "suppressed": {
+          "default": false,
+          "description": "Unterdrückt: Schritt wird beim Aufbau übersprungen",
+          "title": "Suppressed",
+          "type": "boolean"
         },
         "op": {
           "enum": [
@@ -347,6 +383,12 @@
           "default": null,
           "title": "Label"
         },
+        "suppressed": {
+          "default": false,
+          "description": "Unterdrückt: Schritt wird beim Aufbau übersprungen",
+          "title": "Suppressed",
+          "type": "boolean"
+        },
         "op": {
           "enum": [
             "fillet",
@@ -376,8 +418,12 @@
       "description": "Selektor am Körper unmittelbar vor der Operation.\n\nBeispiel: gerade Kante parallel Z bei X-Minimum und Y-Minimum, genau ein Treffer.\n'at' bezieht sich auf die Bounding-Box des Körpers vor der Operation (\"min\"/\"max\")\noder auf eine Koordinate in mm.",
       "properties": {
         "type": {
-          "const": "line",
           "default": "line",
+          "description": "line: gerade Kante parallel zur Achse, 'at' für die Kantenmitte; circle: Kreiskante (Vollkreis oder Bogen) mit Achse parallel 'parallel', 'at' für den Kreismittelpunkt",
+          "enum": [
+            "line",
+            "circle"
+          ],
           "title": "Type",
           "type": "string"
         },
@@ -415,6 +461,19 @@
           "title": "At",
           "type": "object"
         },
+        "radius": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Expr"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "nur circle: Radius der Kante",
+          "title": "Radius"
+        },
         "count": {
           "default": 1,
           "maximum": 64,
@@ -449,6 +508,12 @@
           ],
           "default": null,
           "title": "Label"
+        },
+        "suppressed": {
+          "default": false,
+          "description": "Unterdrückt: Schritt wird beim Aufbau übersprungen",
+          "title": "Suppressed",
+          "type": "boolean"
         },
         "op": {
           "enum": [
@@ -546,6 +611,12 @@
           "default": null,
           "title": "Label"
         },
+        "suppressed": {
+          "default": false,
+          "description": "Unterdrückt: Schritt wird beim Aufbau übersprungen",
+          "title": "Suppressed",
+          "type": "boolean"
+        },
         "op": {
           "const": "hole",
           "title": "Op",
@@ -601,6 +672,53 @@
           "default": false,
           "title": "Through",
           "type": "boolean"
+        },
+        "sink": {
+          "default": "none",
+          "description": "counterbore: Senkbohrung (sink_diameter, sink_depth); countersink: Kegelsenkung (sink_diameter, sink_angle, Standard 90°)",
+          "enum": [
+            "none",
+            "counterbore",
+            "countersink"
+          ],
+          "title": "Sink",
+          "type": "string"
+        },
+        "sink_diameter": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Expr"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sink Diameter"
+        },
+        "sink_depth": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Expr"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sink Depth"
+        },
+        "sink_angle": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Expr"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sink Angle"
         }
       },
       "required": [
@@ -610,6 +728,66 @@
         "at"
       ],
       "title": "HoleFeature",
+      "type": "object"
+    },
+    "LoftFeature": {
+      "additionalProperties": false,
+      "description": "Übergang durch ≥ 2 Querschnitte (je eine geschlossene Kontur ohne Loch), in der angegebenen Reihenfolge.",
+      "properties": {
+        "id": {
+          "pattern": "^[a-z][a-z0-9_]{0,47}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Label"
+        },
+        "suppressed": {
+          "default": false,
+          "description": "Unterdrückt: Schritt wird beim Aufbau übersprungen",
+          "title": "Suppressed",
+          "type": "boolean"
+        },
+        "op": {
+          "enum": [
+            "loft",
+            "add_loft",
+            "cut_loft"
+          ],
+          "title": "Op",
+          "type": "string"
+        },
+        "sections": {
+          "items": {
+            "$ref": "#/$defs/Sketch"
+          },
+          "maxItems": 12,
+          "minItems": 2,
+          "title": "Sections",
+          "type": "array"
+        },
+        "ruled": {
+          "default": false,
+          "title": "Ruled",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "op",
+        "sections"
+      ],
+      "title": "LoftFeature",
       "type": "object"
     },
     "ManualCheck": {
@@ -631,6 +809,82 @@
         "text"
       ],
       "title": "ManualCheck",
+      "type": "object"
+    },
+    "MirrorFeature": {
+      "additionalProperties": false,
+      "description": "Spiegeln: ohne 'features' wird der ganze Körper gespiegelt und vereinigt, sonst die Werkzeuge der genannten\nfrüheren Schritte (Vereinigen/Abziehen/Bohrung wie im Original).",
+      "properties": {
+        "id": {
+          "pattern": "^[a-z][a-z0-9_]{0,47}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Label"
+        },
+        "suppressed": {
+          "default": false,
+          "description": "Unterdrückt: Schritt wird beim Aufbau übersprungen",
+          "title": "Suppressed",
+          "type": "boolean"
+        },
+        "op": {
+          "const": "mirror",
+          "title": "Op",
+          "type": "string"
+        },
+        "plane": {
+          "$ref": "#/$defs/MirrorPlane"
+        },
+        "features": {
+          "items": {
+            "pattern": "^[a-z][a-z0-9_]{0,47}$",
+            "type": "string"
+          },
+          "maxItems": 32,
+          "title": "Features",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "op",
+        "plane"
+      ],
+      "title": "MirrorFeature",
+      "type": "object"
+    },
+    "MirrorPlane": {
+      "additionalProperties": false,
+      "properties": {
+        "base": {
+          "enum": [
+            "XY",
+            "XZ",
+            "YZ"
+          ],
+          "title": "Base",
+          "type": "string"
+        },
+        "offset": {
+          "$ref": "#/$defs/Expr"
+        }
+      },
+      "required": [
+        "base"
+      ],
+      "title": "MirrorPlane",
       "type": "object"
     },
     "Parameter": {
@@ -797,18 +1051,27 @@
                 "add_box": "#/$defs/BoxFeature",
                 "add_cylinder": "#/$defs/CylinderFeature",
                 "add_extrude": "#/$defs/ExtrudeFeature",
+                "add_loft": "#/$defs/LoftFeature",
                 "add_revolve": "#/$defs/RevolveFeature",
+                "add_sweep": "#/$defs/SweepFeature",
                 "box": "#/$defs/BoxFeature",
                 "chamfer": "#/$defs/EdgeFeature",
                 "cut_box": "#/$defs/BoxFeature",
                 "cut_cylinder": "#/$defs/CylinderFeature",
                 "cut_extrude": "#/$defs/ExtrudeFeature",
+                "cut_loft": "#/$defs/LoftFeature",
                 "cut_revolve": "#/$defs/RevolveFeature",
+                "cut_sweep": "#/$defs/SweepFeature",
                 "cylinder": "#/$defs/CylinderFeature",
                 "extrude": "#/$defs/ExtrudeFeature",
                 "fillet": "#/$defs/EdgeFeature",
                 "hole": "#/$defs/HoleFeature",
-                "revolve": "#/$defs/RevolveFeature"
+                "loft": "#/$defs/LoftFeature",
+                "mirror": "#/$defs/MirrorFeature",
+                "pattern": "#/$defs/PatternFeature",
+                "revolve": "#/$defs/RevolveFeature",
+                "shell": "#/$defs/ShellFeature",
+                "sweep": "#/$defs/SweepFeature"
               },
               "propertyName": "op"
             },
@@ -830,6 +1093,21 @@
               },
               {
                 "$ref": "#/$defs/RevolveFeature"
+              },
+              {
+                "$ref": "#/$defs/ShellFeature"
+              },
+              {
+                "$ref": "#/$defs/MirrorFeature"
+              },
+              {
+                "$ref": "#/$defs/PatternFeature"
+              },
+              {
+                "$ref": "#/$defs/SweepFeature"
+              },
+              {
+                "$ref": "#/$defs/LoftFeature"
               }
             ]
           },
@@ -837,6 +1115,20 @@
           "minItems": 1,
           "title": "Features",
           "type": "array"
+        },
+        "rollback": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z][a-z0-9_]{0,47}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Rücksprung: Aufbau endet nach diesem Schritt (Zeitachse)",
+          "title": "Rollback"
         }
       },
       "required": [
@@ -845,6 +1137,192 @@
         "features"
       ],
       "title": "Part",
+      "type": "object"
+    },
+    "PatternFeature": {
+      "additionalProperties": false,
+      "description": "Muster der Werkzeuge früherer Schritte. linear: 'direction' (+ optional zweite Richtung); circular: um 'axis'\ndurch 'center', 'count' Exemplare über 'angle' Grad (360 = gleichmäßig verteilt, sonst Endexemplar auf 'angle').",
+      "properties": {
+        "id": {
+          "pattern": "^[a-z][a-z0-9_]{0,47}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Label"
+        },
+        "suppressed": {
+          "default": false,
+          "description": "Unterdrückt: Schritt wird beim Aufbau übersprungen",
+          "title": "Suppressed",
+          "type": "boolean"
+        },
+        "op": {
+          "const": "pattern",
+          "title": "Op",
+          "type": "string"
+        },
+        "features": {
+          "items": {
+            "pattern": "^[a-z][a-z0-9_]{0,47}$",
+            "type": "string"
+          },
+          "maxItems": 32,
+          "minItems": 1,
+          "title": "Features",
+          "type": "array"
+        },
+        "kind": {
+          "enum": [
+            "linear",
+            "circular"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "count": {
+          "$ref": "#/$defs/Expr"
+        },
+        "direction": {
+          "anyOf": [
+            {
+              "enum": [
+                "+X",
+                "-X",
+                "+Y",
+                "-Y",
+                "+Z",
+                "-Z"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Direction"
+        },
+        "spacing": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Expr"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Spacing"
+        },
+        "direction2": {
+          "anyOf": [
+            {
+              "enum": [
+                "+X",
+                "-X",
+                "+Y",
+                "-Y",
+                "+Z",
+                "-Z"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Direction2"
+        },
+        "count2": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Expr"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Count2"
+        },
+        "spacing2": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Expr"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Spacing2"
+        },
+        "axis": {
+          "anyOf": [
+            {
+              "enum": [
+                "X",
+                "Y",
+                "Z"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Axis"
+        },
+        "center": {
+          "anyOf": [
+            {
+              "maxItems": 3,
+              "minItems": 3,
+              "prefixItems": [
+                {
+                  "$ref": "#/$defs/Expr"
+                },
+                {
+                  "$ref": "#/$defs/Expr"
+                },
+                {
+                  "$ref": "#/$defs/Expr"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Center"
+        },
+        "angle": {
+          "$ref": "#/$defs/Expr"
+        }
+      },
+      "required": [
+        "id",
+        "op",
+        "features",
+        "kind",
+        "count"
+      ],
+      "title": "PatternFeature",
       "type": "object"
     },
     "Pose": {
@@ -1062,6 +1540,12 @@
           ],
           "default": null,
           "title": "Label"
+        },
+        "suppressed": {
+          "default": false,
+          "description": "Unterdrückt: Schritt wird beim Aufbau übersprungen",
+          "title": "Suppressed",
+          "type": "boolean"
         },
         "op": {
           "enum": [
@@ -1364,6 +1848,68 @@
         }
       },
       "title": "Settings",
+      "type": "object"
+    },
+    "ShellFeature": {
+      "additionalProperties": false,
+      "description": "Wandung: Körper aushöhlen. 'open' sind Flächen, die entfernt werden (leer = geschlossener Hohlkörper).",
+      "properties": {
+        "id": {
+          "pattern": "^[a-z][a-z0-9_]{0,47}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Label"
+        },
+        "suppressed": {
+          "default": false,
+          "description": "Unterdrückt: Schritt wird beim Aufbau übersprungen",
+          "title": "Suppressed",
+          "type": "boolean"
+        },
+        "op": {
+          "const": "shell",
+          "title": "Op",
+          "type": "string"
+        },
+        "thickness": {
+          "$ref": "#/$defs/Expr"
+        },
+        "open": {
+          "items": {
+            "$ref": "#/$defs/FaceSelector"
+          },
+          "maxItems": 12,
+          "title": "Open",
+          "type": "array"
+        },
+        "side": {
+          "default": "inside",
+          "enum": [
+            "inside",
+            "outside"
+          ],
+          "title": "Side",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "op",
+        "thickness"
+      ],
+      "title": "ShellFeature",
       "type": "object"
     },
     "SkArc": {
@@ -1778,6 +2324,68 @@
       "title": "SketchPlane",
       "type": "object"
     },
+    "SweepFeature": {
+      "additionalProperties": false,
+      "description": "Profil (geschlossen) entlang eines Pfades (offene Kette aus Linien/Bögen einer zweiten Skizze).",
+      "properties": {
+        "id": {
+          "pattern": "^[a-z][a-z0-9_]{0,47}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Label"
+        },
+        "suppressed": {
+          "default": false,
+          "description": "Unterdrückt: Schritt wird beim Aufbau übersprungen",
+          "title": "Suppressed",
+          "type": "boolean"
+        },
+        "op": {
+          "enum": [
+            "sweep",
+            "add_sweep",
+            "cut_sweep"
+          ],
+          "title": "Op",
+          "type": "string"
+        },
+        "sketch": {
+          "$ref": "#/$defs/Sketch"
+        },
+        "path": {
+          "$ref": "#/$defs/Sketch"
+        },
+        "transition": {
+          "default": "right",
+          "enum": [
+            "round",
+            "right"
+          ],
+          "title": "Transition",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "op",
+        "sketch",
+        "path"
+      ],
+      "title": "SweepFeature",
+      "type": "object"
+    },
     "UpdateFeature": {
       "additionalProperties": false,
       "description": "Felder eines Features teilweise ersetzen. 'id' und 'op' sind unveränderlich.",
@@ -1877,6 +2485,24 @@
           ],
           "default": null,
           "title": "Material Label"
+        },
+        "rollback": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z][a-z0-9_]{0,47}$",
+              "type": "string"
+            },
+            {
+              "const": "",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Rücksprung auf diesen Schritt; \"\" hebt ihn auf",
+          "title": "Rollback"
         }
       },
       "required": [

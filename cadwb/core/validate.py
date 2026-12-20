@@ -5,7 +5,8 @@ from typing import Any
 
 from .errors import CadError, Issue
 from .expr import Env
-from .model import BoxFeature, CylinderFeature, EdgeFeature, ExtrudeFeature, HoleFeature, Model, RevolveFeature, collect_refs
+from .model import (BoxFeature, CylinderFeature, EdgeFeature, ExtrudeFeature, HoleFeature, LoftFeature, MirrorFeature, Model,
+                    PatternFeature, RevolveFeature, ShellFeature, SweepFeature, collect_refs)
 from .sketch import check_structure, dimension_values
 
 
@@ -49,8 +50,34 @@ def validate_semantics(model: Model) -> Env:
                 _positive(env, f.diameter, f"{base}/diameter", ids, issues, "Bohrungsdurchmesser")
                 if f.depth is not None:
                     _positive(env, f.depth, f"{base}/depth", ids, issues, "Bohrtiefe")
+                if f.sink_diameter is not None:
+                    _positive(env, f.sink_diameter, f"{base}/sink_diameter", ids, issues, "Senkdurchmesser")
+                if f.sink_depth is not None:
+                    _positive(env, f.sink_depth, f"{base}/sink_depth", ids, issues, "Senktiefe")
             elif isinstance(f, EdgeFeature):
                 _positive(env, f.size, f"{base}/size", ids, issues, "Fasen-/Rundungsmaß")
+            elif isinstance(f, ShellFeature):
+                _positive(env, f.thickness, f"{base}/thickness", ids, issues, "Wandstärke")
+            elif isinstance(f, PatternFeature):
+                _positive(env, f.count, f"{base}/count", ids, issues, "Anzahl")
+                if f.spacing is not None:
+                    _positive(env, f.spacing, f"{base}/spacing", ids, issues, "Abstand")
+                if f.spacing2 is not None:
+                    _positive(env, f.spacing2, f"{base}/spacing2", ids, issues, "Abstand 2")
+            elif isinstance(f, MirrorFeature):
+                try:
+                    env.evaluate(f.plane.offset, f"{base}/plane/offset")
+                except CadError as e:
+                    issues.extend(e.issues)
+            elif isinstance(f, (SweepFeature, LoftFeature)):
+                sks = [("sketch", f.sketch), ("path", f.path)] if isinstance(f, SweepFeature) else \
+                    [(f"sections/{k}", s) for k, s in enumerate(f.sections)]
+                for sub, sk in sks:
+                    issues.extend(check_structure(sk, f"{base}/{sub}", ids))
+                    try:
+                        dimension_values(sk, env.evaluate, f"{base}/{sub}")
+                    except CadError as e:
+                        issues.extend(e.issues)
             elif isinstance(f, (ExtrudeFeature, RevolveFeature)):
                 issues.extend(check_structure(f.sketch, f"{base}/sketch", ids))
                 try:

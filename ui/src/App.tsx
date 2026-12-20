@@ -6,6 +6,7 @@ import { AddParamDialog, DuplicateDialog, EdgeOpDialog, ExtrudeDialog, HoleDialo
 import { Errors, ExportDialog, NotesDialog, Palette, PinDialog, ProjectDialog, ProposalPanel, SettingsDialog, StartScreen, TestfitDialog, VariantDialog } from "./components/Project";
 import { fmt } from "./util";
 import { SketchEditor } from "./components/Sketch";
+import { MirrorDialog, PatternDialog, ShellDialog, SweepLoftDialog } from "./components/Features";
 import { GeistoPanel } from "./components/Geisto";
 import { CHECK_COLORS, FEATURE_COLORS, PrintPanel, type PrintViewState } from "./components/Print";
 
@@ -14,7 +15,8 @@ type DialogState =
   | { t: "extrude" } | { t: "hole" } | { t: "edgeop"; op: "fillet" | "chamfer"; part: string; selector: any } | { t: "move" }
   | { t: "dup" } | { t: "param" } | { t: "export" } | { t: "testfit" } | { t: "settings" } | { t: "notes" } | { t: "variant" }
   | { t: "pin"; pick: Pick } | { t: "palette" } | { t: "help" }
-  | { t: "sketch"; edit?: { part: string; feature: string } | null; pick?: Pick | null };
+  | { t: "sketch"; edit?: { part: string; feature: string } | null; pick?: Pick | null }
+  | { t: "shell"; pick?: Pick | null } | { t: "pattern" } | { t: "mirror" } | { t: "sweep" } | { t: "loft" };
 
 declare global { interface Window { __cad?: any } }
 
@@ -341,6 +343,10 @@ export default function App() {
     chamfer: () => selectedEdgeOp("chamfer"), fillet: () => selectedEdgeOp("fillet"),
     extrude: () => setDialog({ t: "extrude" }), hole: () => setDialog({ t: "hole" }),
     sketch: () => setDialog({ t: "sketch", pick: pickFromSel() }),
+    shell: () => model?.parts.length && setDialog({ t: "shell", pick: pickFromSel() }),
+    pattern: () => model?.parts.length && setDialog({ t: "pattern" }),
+    mirror: () => model?.parts.length && setDialog({ t: "mirror" }),
+    sweep: () => setDialog({ t: "sweep" }), loft: () => setDialog({ t: "loft" }),
     editSketch: () => sel.part && sel.feature && setDialog({ t: "sketch", edit: { part: sel.part, feature: sel.feature } }),
     move: () => sel.part && setDialog({ t: "move" }), duplicate: () => sel.part && setDialog({ t: "dup" }),
     measure: () => { setTool(tool === "measure" ? null : "measure"); setMeasure({ picks: [] }); },
@@ -355,6 +361,11 @@ export default function App() {
     { id: "box", label: "Quader", run: () => setDialog({ t: "primitive", kind: "box" }), enabled: !!model },
     { id: "cyl", label: "Zylinder", run: () => setDialog({ t: "primitive", kind: "cylinder" }), enabled: !!model },
     { id: "sketch", label: "Skizze (Extrusion/Rotation)", run: actions.sketch, enabled: !!model },
+    { id: "shell", label: "Wandung (aushöhlen)", run: actions.shell, enabled: !!model?.parts.length },
+    { id: "pattern", label: "Muster (linear/kreisförmig)", run: actions.pattern, enabled: !!model?.parts.length },
+    { id: "mirror", label: "Spiegeln", run: actions.mirror, enabled: !!model?.parts.length },
+    { id: "sweep", label: "Sweep (Profil entlang Pfad)", run: actions.sweep, enabled: !!model },
+    { id: "loft", label: "Loft (Übergang durch Querschnitte)", run: actions.loft, enabled: !!model },
     { id: "extrude", label: "Extrusion", key: "E", run: actions.extrude, enabled: !!model },
     { id: "hole", label: "Bohrung", run: actions.hole, enabled: !!model?.parts.length },
     { id: "fillet", label: "Rundung", key: "F", run: actions.fillet, enabled: !!model },
@@ -445,6 +456,11 @@ export default function App() {
         <button data-testid="tool-sketch" onClick={actions.sketch} title="K">Skizze</button>
         <button data-testid="tool-extrude" onClick={actions.extrude} title="E">Extrusion</button>
         <button data-testid="tool-hole" onClick={actions.hole} disabled={!model?.parts.length}>Bohrung</button>
+        <button data-testid="tool-shell" onClick={actions.shell} disabled={!model?.parts.length}>Wandung</button>
+        <button data-testid="tool-pattern" onClick={actions.pattern} disabled={!model?.parts.length}>Muster</button>
+        <button data-testid="tool-mirror" onClick={actions.mirror} disabled={!model?.parts.length}>Spiegeln</button>
+        <button data-testid="tool-sweep" onClick={actions.sweep}>Sweep</button>
+        <button data-testid="tool-loft" onClick={actions.loft}>Loft</button>
         <button data-testid="tool-chamfer" onClick={actions.chamfer} title="C">Fase</button>
         <button data-testid="tool-fillet" onClick={actions.fillet} title="F">Rundung</button>
         <button data-testid="tool-measure" className={tool === "measure" ? "on" : ""} onClick={actions.measure} title="I">Messen</button>
@@ -502,7 +518,7 @@ export default function App() {
           {ctx && (
             <div className="ctxmenu" style={{ left: ctx.x, top: ctx.y }} data-testid="ctxmenu" onMouseLeave={() => setCtx(null)}>
               {ctx.pick?.kind === "edge" && <><div onClick={() => { setCtx(null); actions.chamfer(); }}>Fase</div><div onClick={() => { setCtx(null); actions.fillet(); }}>Rundung</div></>}
-              {ctx.pick?.kind === "face" && <><div data-testid="ctx-sketch" onClick={() => { const pk = ctx.pick; setCtx(null); setDialog({ t: "sketch", pick: pk }); }}>Skizze auf dieser Fläche</div><div onClick={() => { setCtx(null); actions.extrude(); }}>Extrusion von dieser Fläche</div><div onClick={() => { setCtx(null); actions.hole(); }}>Bohrung hier</div><div onClick={() => { setCtx(null); setDialog({ t: "pin", pick: ctx.pick! }); }}>Pin hier setzen</div></>}
+              {ctx.pick?.kind === "face" && <><div data-testid="ctx-sketch" onClick={() => { const pk = ctx.pick; setCtx(null); setDialog({ t: "sketch", pick: pk }); }}>Skizze auf dieser Fläche</div><div data-testid="ctx-shell" onClick={() => { const pk = ctx.pick; setCtx(null); setDialog({ t: "shell", pick: pk }); }}>Wandung, diese Fläche offen</div><div onClick={() => { setCtx(null); actions.extrude(); }}>Extrusion von dieser Fläche</div><div onClick={() => { setCtx(null); actions.hole(); }}>Bohrung hier</div><div onClick={() => { setCtx(null); setDialog({ t: "pin", pick: ctx.pick! }); }}>Pin hier setzen</div></>}
               {ctx.pick && <><div onClick={() => { setCtx(null); setSel({ part: ctx.pick!.part }); setDialog({ t: "move" }); }}>Teil verschieben</div><div onClick={() => { setCtx(null); isolate(ctx.pick!.part); }}>Isolieren</div><div onClick={() => { setCtx(null); toggleHidden(ctx.pick!.part); }}>Ausblenden</div></>}
               <div onClick={() => { setCtx(null); viewer.current?.fitAll(); }}>Alles einpassen</div>
               <div onClick={() => { setCtx(null); setDialog({ t: "palette" }); }}>Befehle… (S)</div>
@@ -566,6 +582,10 @@ export default function App() {
       }} />}
       {dialog?.t === "palette" && <Palette commands={commands} onClose={() => setDialog(null)} />}
       {dialog?.t === "help" && <HelpDialog onClose={() => setDialog(null)} />}
+      {dialog?.t === "shell" && <ShellDialog model={model} pick={dialog.pick} selectedPart={sel.part} commit={commit} onClose={() => setDialog(null)} />}
+      {dialog?.t === "pattern" && <PatternDialog model={model} selectedPart={sel.part} selectedFeature={sel.feature} commit={commit} onClose={() => setDialog(null)} />}
+      {dialog?.t === "mirror" && <MirrorDialog model={model} selectedPart={sel.part} commit={commit} onClose={() => setDialog(null)} />}
+      {(dialog?.t === "sweep" || dialog?.t === "loft") && <SweepLoftDialog kind={dialog.t} model={model} build={build} selectedPart={sel.part} commit={commit} onClose={() => setDialog(null)} />}
       {dialog?.t === "sketch" && <SketchEditor model={model} build={build} commit={commit} edit={dialog.edit} pick={dialog.pick} selectedPart={sel.part} onClose={() => setDialog(null)} />}
     </div>
   );

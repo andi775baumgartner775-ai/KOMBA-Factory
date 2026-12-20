@@ -75,4 +75,6 @@ export const OP_LABEL: Record<string, string> = {
   cut_cylinder: "− Zylinder", hole: "Bohrung", fillet: "Rundung", chamfer: "Fase",
   extrude: "Skizze · Extrusion", add_extrude: "+ Skizze · Extrusion", cut_extrude: "− Skizze · Extrusion",
   revolve: "Skizze · Rotation", add_revolve: "+ Skizze · Rotation", cut_revolve: "− Skizze · Rotation",
+  shell: "Wandung", mirror: "Spiegeln", pattern: "Muster",
+  sweep: "Sweep", add_sweep: "+ Sweep", cut_sweep: "− Sweep", loft: "Loft", add_loft: "+ Loft", cut_loft: "− Loft",
 };

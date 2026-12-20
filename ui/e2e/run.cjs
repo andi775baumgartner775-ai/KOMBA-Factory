@@ -799,6 +799,85 @@ async function clickWorld(page, p, opts = {}) { const s = await screen(page, p);
       return { status: "unter- / voll bestimmt / widersprüchlich erkannt", profile: prof.trim(), volumes: [v1, v2, v3, vr].map((v) => v.toFixed(3)), face: face.trim() };
     });
 
+    // ---------------------------------------------------------------- A-07..A-11, A-16 neue Schritte
+    await test("A-FEAT", "Muster, Spiegeln, Unterdrücken, Rücksprung, Wandung, Senkung und Loft per Oberfläche", async () => {
+      const dirF = init("Schritte", "empty");
+      const p = await open(browser, await start(dirF));
+      const api = (cmds) => p.evaluate(async (c) => {
+        const st = await fetch("/api/state", { headers: { "X-CAD-UI": "1" } }).then((r) => r.json());
+        return fetch("/api/commands", { method: "POST", headers: { "X-CAD-UI": "1", "Content-Type": "application/json" }, body: JSON.stringify({ base_revision: st.revision, summary: "Vorbereitung", commands: c }) }).then((r) => r.json());
+      }, cmds);
+      const volOf = (pid) => p.evaluate(async (id) => (await fetch("/api/build?quality=preview", { headers: { "X-CAD-UI": "1" } }).then((r) => r.json())).data.parts[id]?.metrics?.volume, pid);
+      const near = (a, b) => Math.abs(a - b) < 1e-6 * Math.max(1, Math.abs(b));
+      const r = await api([{ op: "add_part", part: { id: "block", label: "Block", features: [{ id: "b", op: "box", size: [40, 30, 20] }, { id: "h", op: "hole", diameter: 4, at: [5, 5, 20], through: true, sink: "countersink", sink_diameter: 8 }] } }]);
+      assert(r.ok, JSON.stringify(r.errors));
+      await p.reload(); await p.waitForFunction(() => document.querySelector("[data-testid=revision]")?.textContent?.startsWith("r"));
+      const hole = 24000 - Math.PI * 4 * 20 - (Math.PI * 2 / 3 * 28 - Math.PI * 4 * 2);
+      const v0 = await volOf("block");
+      assert(near(v0, hole), `Senkung ${v0}`);
+      // Muster über den Dialog
+      await p.click("[data-testid=tl-h]");
+      let old = await rev(p);
+      await p.click("[data-testid=tool-pattern]");
+      await p.waitForSelector("[data-testid=dlg-pattern]");
+      assert(await p.isChecked("[data-testid=pattern-src-h]"), "gewählter Schritt vorbelegt");
+      await p.fill("[data-testid=pattern-count]", "3"); await p.press("[data-testid=pattern-count]", "Enter");
+      await p.fill("[data-testid=pattern-spacing]", "15"); await p.press("[data-testid=pattern-spacing]", "Enter");
+      await p.click("[data-testid=tool-ok]"); await waitRevChange(p, old);
+      const one = 24000 - hole;
+      const v1 = await volOf("block");
+      assert(near(v1, 24000 - 3 * one), `Muster ${v1}`);
+      // Spiegeln ganzer Körper an YZ
+      old = await rev(p);
+      await p.click("[data-testid=tool-mirror]"); await p.waitForSelector("[data-testid=dlg-mirror]");
+      await p.click("[data-testid=tool-ok]"); await waitRevChange(p, old);
+      const v2 = await volOf("block");
+      assert(near(v2, 2 * v1), `Spiegeln ${v2}`);
+      // Unterdrücken des Spiegelns über Zeitachse + Eigenschaften
+      const mid = JSON.parse(fs.readFileSync(path.join(dirF, "model.json"), "utf8")).parts[0].features.find((f) => f.op === "mirror").id;
+      await p.click(`[data-testid=tl-${mid}]`);
+      old = await rev(p); await p.click("[data-testid=feat-suppress]"); await waitRevChange(p, old);
+      assert(near(await volOf("block"), v1), "unterdrückt");
+      assert(await p.$eval(`[data-testid=tl-${mid}]`, (e) => e.classList.contains("suppressed")), "Zeitachse zeigt Unterdrückung");
+      // Rücksprung auf die Bohrung
+      await p.click("[data-testid=tl-h]");
+      old = await rev(p); await p.click("[data-testid=feat-rollback]"); await waitRevChange(p, old);
+      assert(near(await volOf("block"), hole), "Rücksprung");
+      await p.waitForSelector("[data-testid=tl-rollback]");
+      old = await rev(p); await p.click("[data-testid=undo]"); await waitRevChange(p, old);
+      assert(near(await volOf("block"), v1), "Undo Rücksprung");
+      // Wandung an neuem Teil
+      await api([{ op: "add_part", part: { id: "kasten", label: "Kasten", features: [{ id: "b", op: "box", size: [40, 30, 20], at: [0, 60, 0] }] } }]);
+      await p.reload(); await p.waitForFunction(() => document.querySelector("[data-testid=revision]")?.textContent?.startsWith("r"));
+      await p.click("[data-testid=tl-b]").catch(() => undefined);
+      old = await rev(p);
+      await p.click("[data-testid=tool-shell]"); await p.waitForSelector("[data-testid=dlg-shell]");
+      await p.selectOption("[data-testid=feat-part]", "kasten");
+      await p.click("[data-testid=tool-ok]"); await waitRevChange(p, old);
+      const vs = await volOf("kasten");
+      assert(near(vs, 24000 - 36 * 26 * 18), `Wandung ${vs}`);
+      // Loft aus zwei skizzierten Querschnitten
+      await p.click("[data-testid=tool-loft]"); await p.waitForSelector("[data-testid=dlg-loft]");
+      await p.selectOption("[data-testid=sl-mode]", "new");
+      const sk = async (x, y) => p.evaluate((pt) => window.__cad.sketch.screenOf(pt), [x, y]);
+      const clickSk = async (x, y) => { const s = await sk(x, y); await p.mouse.click(s.x, s.y); await p.waitForTimeout(120); };
+      const settle = async () => { await p.waitForTimeout(250); await p.waitForFunction(() => document.querySelector("[data-testid=sk-status]")?.getAttribute("data-busy") === "0", null, { timeout: 15000 }); };
+      for (const [i, z, a] of [[0, 0, 10], [1, 20, 4]]) {
+        await p.click(`[data-testid=sl-edit-${i}]`); await p.waitForSelector("[data-testid=sk-canvas]");
+        if (z) { await p.fill("[data-testid=sk-offset]", String(z)); await p.press("[data-testid=sk-offset]", "Enter"); }
+        await p.click("[data-testid=sk-tool-rect]"); await clickSk(-a, -a); await clickSk(a, a); await settle();
+        await p.click("[data-testid=sk-take]"); await p.waitForSelector("[data-testid=dlg-loft]");
+      }
+      await p.check("[data-testid=sl-ruled]");
+      old = await rev(p); await p.click("[data-testid=tool-ok]"); await waitRevChange(p, old);
+      const m = JSON.parse(fs.readFileSync(path.join(dirF, "model.json"), "utf8"));
+      const lp = m.parts.find((x) => x.features[0].op === "loft");
+      const vl = await volOf(lp.id);
+      assert(near(vl, 20 / 3 * (400 + 64 + 160)), `Loft ${vl}`);
+      await p.screenshot({ path: path.join(__dirname, "schritte.png") });
+      return { senkung: v0.toFixed(3), muster: v1.toFixed(3), spiegeln: v2.toFixed(3), wandung: vs.toFixed(3), loft: vl.toFixed(3) };
+    });
+
     await test("B-UI", "Geisto mit echtem lokalem Modell: Bitte -> Vorschlag -> Vergleich -> Annahme durch den Menschen -> Undo", async () => {
       const dirG = init("G Geisto", "enclosure");
       const pg = await open(browser, await start(dirG));

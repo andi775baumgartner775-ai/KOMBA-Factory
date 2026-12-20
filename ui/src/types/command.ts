@@ -98,11 +98,39 @@ export type Translation = [unknown, unknown, unknown];
  * @maxItems 200
  */
 export type Features = [
-  BoxFeature | CylinderFeature | HoleFeature | EdgeFeature | ExtrudeFeature | RevolveFeature,
-  ...(BoxFeature | CylinderFeature | HoleFeature | EdgeFeature | ExtrudeFeature | RevolveFeature)[]
+  (
+    | BoxFeature
+    | CylinderFeature
+    | HoleFeature
+    | EdgeFeature
+    | ExtrudeFeature
+    | RevolveFeature
+    | ShellFeature
+    | MirrorFeature
+    | PatternFeature
+    | SweepFeature
+    | LoftFeature
+  ),
+  ...(
+    | BoxFeature
+    | CylinderFeature
+    | HoleFeature
+    | EdgeFeature
+    | ExtrudeFeature
+    | RevolveFeature
+    | ShellFeature
+    | MirrorFeature
+    | PatternFeature
+    | SweepFeature
+    | LoftFeature
+  )[]
 ];
 export type Id5 = string;
 export type Label3 = string | null;
+/**
+ * Unterdrückt: Schritt wird beim Aufbau übersprungen
+ */
+export type Suppressed = boolean;
 export type Op5 = "box" | "add_box" | "cut_box";
 /**
  * @minItems 3
@@ -116,6 +144,10 @@ export type Size = [unknown, unknown, unknown];
 export type At = [unknown, unknown, unknown];
 export type Id6 = string;
 export type Label4 = string | null;
+/**
+ * Unterdrückt: Schritt wird beim Aufbau übersprungen
+ */
+export type Suppressed1 = boolean;
 export type Op6 = "cylinder" | "add_cylinder" | "cut_cylinder";
 /**
  * @minItems 3
@@ -125,6 +157,10 @@ export type At1 = [unknown, unknown, unknown];
 export type Axis = "X" | "Y" | "Z";
 export type Id7 = string;
 export type Label5 = string | null;
+/**
+ * Unterdrückt: Schritt wird beim Aufbau übersprungen
+ */
+export type Suppressed2 = boolean;
 export type Op7 = "hole";
 /**
  * Startpunkt auf der Bohrachse. Bei durchgehender Bohrung zählen nur die Koordinaten quer zur Achse.
@@ -136,14 +172,36 @@ export type At2 = [unknown, unknown, unknown];
 export type Direction = "+X" | "-X" | "+Y" | "-Y" | "+Z" | "-Z";
 export type Depth = Expr1 | null;
 export type Through = boolean;
+/**
+ * counterbore: Senkbohrung (sink_diameter, sink_depth); countersink: Kegelsenkung (sink_diameter, sink_angle, Standard 90°)
+ */
+export type Sink = "none" | "counterbore" | "countersink";
+export type SinkDiameter = Expr1 | null;
+export type SinkDepth = Expr1 | null;
+export type SinkAngle = Expr1 | null;
 export type Id8 = string;
 export type Label6 = string | null;
+/**
+ * Unterdrückt: Schritt wird beim Aufbau übersprungen
+ */
+export type Suppressed3 = boolean;
 export type Op8 = "fillet" | "chamfer";
-export type Type = "line";
+/**
+ * line: gerade Kante parallel zur Achse, 'at' für die Kantenmitte; circle: Kreiskante (Vollkreis oder Bogen) mit Achse parallel 'parallel', 'at' für den Kreismittelpunkt
+ */
+export type Type = "line" | "circle";
 export type Parallel = "X" | "Y" | "Z";
+/**
+ * nur circle: Radius der Kante
+ */
+export type Radius = Expr1 | null;
 export type Count = number;
 export type Id9 = string;
 export type Label7 = string | null;
+/**
+ * Unterdrückt: Schritt wird beim Aufbau übersprungen
+ */
+export type Suppressed4 = boolean;
 export type Op9 = "extrude" | "add_extrude" | "cut_extrude";
 export type Base = "XY" | "XZ" | "YZ";
 export type Normal = "+X" | "-X" | "+Y" | "-Y" | "+Z" | "-Z";
@@ -273,41 +331,199 @@ export type Constraints = SkConstraint[];
 export type Direction1 = "normal" | "reverse" | "symmetric";
 export type Id15 = string;
 export type Label8 = string | null;
+/**
+ * Unterdrückt: Schritt wird beim Aufbau übersprungen
+ */
+export type Suppressed5 = boolean;
 export type Op10 = "revolve" | "add_revolve" | "cut_revolve";
 /**
  * ID einer Linie der Skizze als Drehachse
  */
 export type Axis1 = string;
-export type Op11 = "update_part";
 export type Id16 = string;
 export type Label9 = string | null;
+/**
+ * Unterdrückt: Schritt wird beim Aufbau übersprungen
+ */
+export type Suppressed6 = boolean;
+export type Op11 = "shell";
+/**
+ * @maxItems 12
+ */
+export type Open =
+  | []
+  | [FaceSelector]
+  | [FaceSelector, FaceSelector]
+  | [FaceSelector, FaceSelector, FaceSelector]
+  | [FaceSelector, FaceSelector, FaceSelector, FaceSelector]
+  | [FaceSelector, FaceSelector, FaceSelector, FaceSelector, FaceSelector]
+  | [FaceSelector, FaceSelector, FaceSelector, FaceSelector, FaceSelector, FaceSelector]
+  | [FaceSelector, FaceSelector, FaceSelector, FaceSelector, FaceSelector, FaceSelector, FaceSelector]
+  | [FaceSelector, FaceSelector, FaceSelector, FaceSelector, FaceSelector, FaceSelector, FaceSelector, FaceSelector]
+  | [
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector
+    ]
+  | [
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector
+    ]
+  | [
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector
+    ]
+  | [
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector
+    ];
+export type Side = "inside" | "outside";
+export type Id17 = string;
+export type Label10 = string | null;
+/**
+ * Unterdrückt: Schritt wird beim Aufbau übersprungen
+ */
+export type Suppressed7 = boolean;
+export type Op12 = "mirror";
+export type Base1 = "XY" | "XZ" | "YZ";
+/**
+ * @maxItems 32
+ */
+export type Features1 = string[];
+export type Id18 = string;
+export type Label11 = string | null;
+/**
+ * Unterdrückt: Schritt wird beim Aufbau übersprungen
+ */
+export type Suppressed8 = boolean;
+export type Op13 = "pattern";
+/**
+ * @minItems 1
+ * @maxItems 32
+ */
+export type Features2 = [string, ...string[]];
+export type Kind2 = "linear" | "circular";
+export type Direction2 = ("+X" | "-X" | "+Y" | "-Y" | "+Z" | "-Z") | null;
+export type Spacing = Expr1 | null;
+export type Direction21 = ("+X" | "-X" | "+Y" | "-Y" | "+Z" | "-Z") | null;
+export type Count2 = Expr1 | null;
+export type Spacing2 = Expr1 | null;
+export type Axis2 = ("X" | "Y" | "Z") | null;
+export type Center2 = [unknown, unknown, unknown] | null;
+export type Id19 = string;
+export type Label12 = string | null;
+/**
+ * Unterdrückt: Schritt wird beim Aufbau übersprungen
+ */
+export type Suppressed9 = boolean;
+export type Op14 = "sweep" | "add_sweep" | "cut_sweep";
+export type Transition = "round" | "right";
+export type Id20 = string;
+export type Label13 = string | null;
+/**
+ * Unterdrückt: Schritt wird beim Aufbau übersprungen
+ */
+export type Suppressed10 = boolean;
+export type Op15 = "loft" | "add_loft" | "cut_loft";
+/**
+ * @minItems 2
+ * @maxItems 12
+ */
+export type Sections =
+  | [Sketch, Sketch]
+  | [Sketch, Sketch, Sketch]
+  | [Sketch, Sketch, Sketch, Sketch]
+  | [Sketch, Sketch, Sketch, Sketch, Sketch]
+  | [Sketch, Sketch, Sketch, Sketch, Sketch, Sketch]
+  | [Sketch, Sketch, Sketch, Sketch, Sketch, Sketch, Sketch]
+  | [Sketch, Sketch, Sketch, Sketch, Sketch, Sketch, Sketch, Sketch]
+  | [Sketch, Sketch, Sketch, Sketch, Sketch, Sketch, Sketch, Sketch, Sketch]
+  | [Sketch, Sketch, Sketch, Sketch, Sketch, Sketch, Sketch, Sketch, Sketch, Sketch]
+  | [Sketch, Sketch, Sketch, Sketch, Sketch, Sketch, Sketch, Sketch, Sketch, Sketch, Sketch]
+  | [Sketch, Sketch, Sketch, Sketch, Sketch, Sketch, Sketch, Sketch, Sketch, Sketch, Sketch, Sketch];
+export type Ruled = boolean;
+/**
+ * Rücksprung: Aufbau endet nach diesem Schritt (Zeitachse)
+ */
+export type Rollback = string | null;
+export type Op16 = "update_part";
+export type Id21 = string;
+export type Label14 = string | null;
 export type Role1 = ("print" | "reference") | null;
 export type Color1 = string | null;
 export type MaterialLabel1 = string | null;
-export type Op12 = "remove_part";
-export type Id17 = string;
-export type Op13 = "duplicate_part";
-export type Id18 = string;
+/**
+ * Rücksprung auf diesen Schritt; "" hebt ihn auf
+ */
+export type Rollback1 = string | "" | null;
+export type Op17 = "remove_part";
+export type Id22 = string;
+export type Op18 = "duplicate_part";
+export type Id23 = string;
 export type NewId = string;
-export type Label10 = string | null;
+export type Label15 = string | null;
 /**
  * @minItems 3
  * @maxItems 3
  */
 export type Offset = [unknown, unknown, unknown];
-export type Op14 = "add_feature";
+export type Op19 = "add_feature";
 export type Part1 = string;
-export type Feature = BoxFeature | CylinderFeature | HoleFeature | EdgeFeature | ExtrudeFeature | RevolveFeature;
-export type Op15 = "update_feature";
+export type Feature =
+  | BoxFeature
+  | CylinderFeature
+  | HoleFeature
+  | EdgeFeature
+  | ExtrudeFeature
+  | RevolveFeature
+  | ShellFeature
+  | MirrorFeature
+  | PatternFeature
+  | SweepFeature
+  | LoftFeature;
+export type Op20 = "update_feature";
 export type Part2 = string;
-export type Id19 = string;
-export type Op16 = "remove_feature";
+export type Id24 = string;
+export type Op21 = "remove_feature";
 export type Part3 = string;
-export type Id20 = string;
-export type Op17 = "set_pose";
+export type Id25 = string;
+export type Op22 = "set_pose";
 export type Part4 = string;
-export type Kind2 = "assembly" | "print";
-export type Op18 = "set_settings";
+export type Kind3 = "assembly" | "print";
+export type Op23 = "set_settings";
 /**
  * Mindestwandstärke für FDM-Hinweise in mm
  */
@@ -316,16 +532,16 @@ export type MinWall = number | null;
  * Nutzbare Druckfläche B x T x H in mm
  */
 export type Bed = [unknown, unknown, unknown] | null;
-export type Op19 = "set_requirement";
-export type Id21 = string;
-export type Label11 = string;
+export type Op24 = "set_requirement";
+export type Id26 = string;
+export type Label16 = string;
 export type Min2 = number | null;
 export type Max2 = number | null;
 export type Hard = boolean;
-export type Op20 = "remove_requirement";
-export type Id22 = string;
-export type Op21 = "set_manual_check";
-export type Id23 = string;
+export type Op25 = "remove_requirement";
+export type Id27 = string;
+export type Op26 = "set_manual_check";
+export type Id28 = string;
 export type Text = string;
 
 export interface AddParameter {
@@ -378,6 +594,7 @@ export interface Part {
   assembly_pose?: Pose | null;
   print_pose?: Pose | null;
   features: Features;
+  rollback?: Rollback;
 }
 export interface Pose {
   rotation?: Rotation;
@@ -386,6 +603,7 @@ export interface Pose {
 export interface BoxFeature {
   id: Id5;
   label?: Label3;
+  suppressed?: Suppressed;
   op: Op5;
   size: Size;
   at?: At;
@@ -393,6 +611,7 @@ export interface BoxFeature {
 export interface CylinderFeature {
   id: Id6;
   label?: Label4;
+  suppressed?: Suppressed1;
   op: Op6;
   diameter: Expr1;
   height: Expr1;
@@ -402,16 +621,22 @@ export interface CylinderFeature {
 export interface HoleFeature {
   id: Id7;
   label?: Label5;
+  suppressed?: Suppressed2;
   op: Op7;
   diameter: Expr1;
   at: At2;
   direction?: Direction;
   depth?: Depth;
   through?: Through;
+  sink?: Sink;
+  sink_diameter?: SinkDiameter;
+  sink_depth?: SinkDepth;
+  sink_angle?: SinkAngle;
 }
 export interface EdgeFeature {
   id: Id8;
   label?: Label6;
+  suppressed?: Suppressed3;
   op: Op8;
   size: Expr1;
   edges: EdgeSelector;
@@ -427,6 +652,7 @@ export interface EdgeSelector {
   type?: Type;
   parallel: Parallel;
   at?: At3;
+  radius?: Radius;
   count?: Count;
 }
 export interface At3 {
@@ -435,6 +661,7 @@ export interface At3 {
 export interface ExtrudeFeature {
   id: Id9;
   label?: Label7;
+  suppressed?: Suppressed4;
   op: Op9;
   sketch: Sketch;
   distance: Expr1;
@@ -506,32 +733,106 @@ export interface SkConstraint {
 export interface RevolveFeature {
   id: Id15;
   label?: Label8;
+  suppressed?: Suppressed5;
   op: Op10;
   sketch: Sketch;
   axis: Axis1;
   angle?: Expr1;
 }
-export interface UpdatePart {
-  op: Op11;
+/**
+ * Wandung: Körper aushöhlen. 'open' sind Flächen, die entfernt werden (leer = geschlossener Hohlkörper).
+ */
+export interface ShellFeature {
   id: Id16;
   label?: Label9;
+  suppressed?: Suppressed6;
+  op: Op11;
+  thickness: Expr1;
+  open?: Open;
+  side?: Side;
+}
+/**
+ * Spiegeln: ohne 'features' wird der ganze Körper gespiegelt und vereinigt, sonst die Werkzeuge der genannten
+ * früheren Schritte (Vereinigen/Abziehen/Bohrung wie im Original).
+ */
+export interface MirrorFeature {
+  id: Id17;
+  label?: Label10;
+  suppressed?: Suppressed7;
+  op: Op12;
+  plane: MirrorPlane;
+  features?: Features1;
+}
+export interface MirrorPlane {
+  base: Base1;
+  offset?: Expr1;
+}
+/**
+ * Muster der Werkzeuge früherer Schritte. linear: 'direction' (+ optional zweite Richtung); circular: um 'axis'
+ * durch 'center', 'count' Exemplare über 'angle' Grad (360 = gleichmäßig verteilt, sonst Endexemplar auf 'angle').
+ */
+export interface PatternFeature {
+  id: Id18;
+  label?: Label11;
+  suppressed?: Suppressed8;
+  op: Op13;
+  features: Features2;
+  kind: Kind2;
+  count: Expr1;
+  direction?: Direction2;
+  spacing?: Spacing;
+  direction2?: Direction21;
+  count2?: Count2;
+  spacing2?: Spacing2;
+  axis?: Axis2;
+  center?: Center2;
+  angle?: Expr1;
+}
+/**
+ * Profil (geschlossen) entlang eines Pfades (offene Kette aus Linien/Bögen einer zweiten Skizze).
+ */
+export interface SweepFeature {
+  id: Id19;
+  label?: Label12;
+  suppressed?: Suppressed9;
+  op: Op14;
+  sketch: Sketch;
+  path: Sketch;
+  transition?: Transition;
+}
+/**
+ * Übergang durch ≥ 2 Querschnitte (je eine geschlossene Kontur ohne Loch), in der angegebenen Reihenfolge.
+ */
+export interface LoftFeature {
+  id: Id20;
+  label?: Label13;
+  suppressed?: Suppressed10;
+  op: Op15;
+  sections: Sections;
+  ruled?: Ruled;
+}
+export interface UpdatePart {
+  op: Op16;
+  id: Id21;
+  label?: Label14;
   role?: Role1;
   color?: Color1;
   material_label?: MaterialLabel1;
+  rollback?: Rollback1;
 }
 export interface RemovePart {
-  op: Op12;
-  id: Id17;
+  op: Op17;
+  id: Id22;
 }
 export interface DuplicatePart {
-  op: Op13;
-  id: Id18;
+  op: Op18;
+  id: Id23;
   new_id: NewId;
-  label?: Label10;
+  label?: Label15;
   offset?: Offset;
 }
 export interface AddFeature {
-  op: Op14;
+  op: Op19;
   part: Part1;
   feature: Feature;
 }
@@ -539,30 +840,30 @@ export interface AddFeature {
  * Felder eines Features teilweise ersetzen. 'id' und 'op' sind unveränderlich.
  */
 export interface UpdateFeature {
-  op: Op15;
+  op: Op20;
   part: Part2;
-  id: Id19;
+  id: Id24;
   set: Set;
 }
 export interface Set {
   [k: string]: unknown;
 }
 export interface RemoveFeature {
-  op: Op16;
+  op: Op21;
   part: Part3;
-  id: Id20;
+  id: Id25;
 }
 export interface SetPose {
-  op: Op17;
+  op: Op22;
   part: Part4;
-  kind: Kind2;
+  kind: Kind3;
   pose?: Pose | null;
 }
 /**
  * Nur UI.
  */
 export interface SetSettings {
-  op: Op18;
+  op: Op23;
   settings: Settings;
 }
 export interface Settings {
@@ -573,26 +874,26 @@ export interface Settings {
  * Nur UI: Anforderung anlegen oder ersetzen.
  */
 export interface SetRequirement {
-  op: Op19;
+  op: Op24;
   requirement: Requirement;
 }
 export interface Requirement {
-  id: Id21;
-  label: Label11;
+  id: Id26;
+  label: Label16;
   expr: Expr1;
   min?: Min2;
   max?: Max2;
   hard?: Hard;
 }
 export interface RemoveRequirement {
-  op: Op20;
-  id: Id22;
+  op: Op25;
+  id: Id27;
 }
 export interface SetManualCheck {
-  op: Op21;
+  op: Op26;
   check: ManualCheck;
 }
 export interface ManualCheck {
-  id: Id23;
+  id: Id28;
   text: Text;
 }

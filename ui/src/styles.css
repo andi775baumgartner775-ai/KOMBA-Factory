@@ -243,3 +243,10 @@ kbd { font: 11px var(--font-mono); background: var(--panel-2); border: 1px solid
 .sk-finish { display: flex; justify-content: flex-end; gap: 6px; padding: 10px 8px 0; }
 .linkbtn { background: none; border: none; color: inherit; text-decoration: underline; padding: 0 4px; cursor: pointer; font-size: inherit; }
 .sk-status.solving { opacity: .7; transition: opacity var(--t-fast); }
+
+.tl-wrap { display: inline-flex; align-items: center; }
+.tl-step.suppressed { text-decoration: line-through; opacity: .6; }
+.tl-step.rolled { opacity: .4; }
+.tl-marker { color: var(--accent); font-weight: 700; padding: 0 2px; }
+.chkgrid { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.chkgrid label { display: inline-flex; gap: 4px; align-items: center; }

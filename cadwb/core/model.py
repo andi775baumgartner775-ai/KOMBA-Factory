@@ -113,6 +113,7 @@ class Pose(Strict):
 class _FeatureBase(Strict):
     id: Id
     label: str | None = Field(default=None, max_length=120)
+    suppressed: StrictBool = Field(default=False, description="Unterdrückt: Schritt wird beim Aufbau übersprungen")
 
 
 class BoxFeature(_FeatureBase):
@@ -136,11 +137,25 @@ class HoleFeature(_FeatureBase):
     direction: Direction = "-Z"
     depth: Expr | None = None
     through: StrictBool = False
+    sink: Literal["none", "counterbore", "countersink"] = Field(
+        default="none", description="counterbore: Senkbohrung (sink_diameter, sink_depth); "
+                                    "countersink: Kegelsenkung (sink_diameter, sink_angle, Standard 90°)")
+    sink_diameter: Expr | None = None
+    sink_depth: Expr | None = None
+    sink_angle: Expr | None = None
 
     @model_validator(mode="after")
     def _check(self) -> "HoleFeature":
         if self.through == (self.depth is not None):
             raise ValueError("Bohrung ist entweder 'through': true oder hat eine 'depth'")
+        if self.sink == "none" and any(v is not None for v in (self.sink_diameter, self.sink_depth, self.sink_angle)):
+            raise ValueError("sink_* nur mit 'sink': counterbore oder countersink")
+        if self.sink != "none" and self.sink_diameter is None:
+            raise ValueError("Senkung braucht 'sink_diameter'")
+        if self.sink == "counterbore" and (self.sink_depth is None or self.sink_angle is not None):
+            raise ValueError("Senkbohrung braucht 'sink_depth' und keinen 'sink_angle'")
+        if self.sink == "countersink" and self.sink_depth is not None:
+            raise ValueError("Kegelsenkung hat keine 'sink_depth' (Tiefe folgt aus Durchmesser und Winkel)")
         return self
 
 
@@ -154,15 +169,20 @@ class EdgeSelector(Strict):
     'at' bezieht sich auf die Bounding-Box des Körpers vor der Operation ("min"/"max")
     oder auf eine Koordinate in mm.
     """
-    type: Literal["line"] = "line"
+    type: Literal["line", "circle"] = Field(
+        default="line", description="line: gerade Kante parallel zur Achse, 'at' für die Kantenmitte; circle: Kreiskante "
+                                    "(Vollkreis oder Bogen) mit Achse parallel 'parallel', 'at' für den Kreismittelpunkt")
     parallel: Axis
     at: dict[Literal["x", "y", "z"], AtValue] = Field(default_factory=dict)
+    radius: Expr | None = Field(default=None, description="nur circle: Radius der Kante")
     count: StrictInt = Field(default=1, ge=1, le=64)
 
     @model_validator(mode="after")
     def _check(self) -> "EdgeSelector":
-        if self.parallel.lower() in self.at:
+        if self.type == "line" and self.parallel.lower() in self.at:
             raise ValueError("Lagekriterium entlang der Kantenrichtung ist nicht erlaubt")
+        if self.type == "line" and self.radius is not None:
+            raise ValueError("'radius' nur bei Kreiskanten")
         return self
 
 
@@ -301,8 +321,81 @@ class RevolveFeature(_FeatureBase):
     angle: Expr = 360.0
 
 
-START_OPS = {"box", "cylinder", "extrude", "revolve"}
-Feature = Annotated[Union[BoxFeature, CylinderFeature, HoleFeature, EdgeFeature, ExtrudeFeature, RevolveFeature],
+class ShellFeature(_FeatureBase):
+    """Wandung: Körper aushöhlen. 'open' sind Flächen, die entfernt werden (leer = geschlossener Hohlkörper)."""
+    op: Literal["shell"]
+    thickness: Expr
+    open: list[FaceSelector] = Field(default_factory=list, max_length=12)
+    side: Literal["inside", "outside"] = "inside"
+
+
+class MirrorPlane(Strict):
+    base: Literal["XY", "XZ", "YZ"]
+    offset: Expr = 0.0
+
+
+class MirrorFeature(_FeatureBase):
+    """Spiegeln: ohne 'features' wird der ganze Körper gespiegelt und vereinigt, sonst die Werkzeuge der genannten
+    früheren Schritte (Vereinigen/Abziehen/Bohrung wie im Original)."""
+    op: Literal["mirror"]
+    plane: MirrorPlane
+    features: list[Id] = Field(default_factory=list, max_length=32)
+
+
+class PatternFeature(_FeatureBase):
+    """Muster der Werkzeuge früherer Schritte. linear: 'direction' (+ optional zweite Richtung); circular: um 'axis'
+    durch 'center', 'count' Exemplare über 'angle' Grad (360 = gleichmäßig verteilt, sonst Endexemplar auf 'angle')."""
+    op: Literal["pattern"]
+    features: list[Id] = Field(min_length=1, max_length=32)
+    kind: Literal["linear", "circular"]
+    count: Expr
+    direction: Direction | None = None
+    spacing: Expr | None = None
+    direction2: Direction | None = None
+    count2: Expr | None = None
+    spacing2: Expr | None = None
+    axis: Axis | None = None
+    center: Vec3 | None = None
+    angle: Expr = 360.0
+
+    @model_validator(mode="after")
+    def _check(self) -> "PatternFeature":
+        if self.kind == "linear":
+            if self.direction is None or self.spacing is None:
+                raise ValueError("Lineares Muster braucht 'direction' und 'spacing'")
+            if self.axis is not None or self.center is not None:
+                raise ValueError("'axis'/'center' nur beim Kreismuster")
+            if (self.direction2 is None) != (self.count2 is None) or (self.count2 is None) != (self.spacing2 is None):
+                raise ValueError("Zweite Richtung braucht 'direction2', 'count2' und 'spacing2' gemeinsam")
+            if self.direction2 is not None and self.direction2[1] == self.direction[1]:
+                raise ValueError("Zweite Richtung muss eine andere Achse sein")
+        else:
+            if self.axis is None:
+                raise ValueError("Kreismuster braucht 'axis'")
+            if self.direction is not None or self.spacing is not None or self.direction2 is not None:
+                raise ValueError("'direction'/'spacing' nur beim linearen Muster")
+        return self
+
+
+class SweepFeature(_FeatureBase):
+    """Profil (geschlossen) entlang eines Pfades (offene Kette aus Linien/Bögen einer zweiten Skizze)."""
+    op: Literal["sweep", "add_sweep", "cut_sweep"]
+    sketch: Sketch
+    path: Sketch
+    transition: Literal["round", "right"] = "right"
+
+
+class LoftFeature(_FeatureBase):
+    """Übergang durch ≥ 2 Querschnitte (je eine geschlossene Kontur ohne Loch), in der angegebenen Reihenfolge."""
+    op: Literal["loft", "add_loft", "cut_loft"]
+    sections: list[Sketch] = Field(min_length=2, max_length=12)
+    ruled: StrictBool = False
+
+
+START_OPS = {"box", "cylinder", "extrude", "revolve", "sweep", "loft"}
+SKETCH_FEATURES = ("ExtrudeFeature", "RevolveFeature", "SweepFeature", "LoftFeature")
+Feature = Annotated[Union[BoxFeature, CylinderFeature, HoleFeature, EdgeFeature, ExtrudeFeature, RevolveFeature,
+                          ShellFeature, MirrorFeature, PatternFeature, SweepFeature, LoftFeature],
                     Field(discriminator="op")]
 
 
@@ -315,18 +408,26 @@ class Part(Strict):
     assembly_pose: Pose | None = None
     print_pose: Pose | None = None
     features: list[Feature] = Field(min_length=1, max_length=MAX_FEATURES)
+    rollback: Id | None = Field(default=None, description="Rücksprung: Aufbau endet nach diesem Schritt (Zeitachse)")
 
     @model_validator(mode="after")
     def _check(self) -> "Part":
         if self.features[0].op not in START_OPS:
-            raise ValueError("Erstes Feature muss ein Startkörper sein (box, cylinder, extrude oder revolve)")
+            raise ValueError("Erstes Feature muss ein Startkörper sein (box, cylinder, extrude, revolve, sweep oder loft)")
+        if self.features[0].suppressed:
+            raise ValueError("Der Startkörper kann nicht unterdrückt werden")
         seen = set()
         for i, f in enumerate(self.features):
             if i > 0 and f.op in START_OPS:
                 raise ValueError(f"Feature '{f.id}': nur ein Startkörper je Teil, danach add_/cut_-Operationen")
             if f.id in seen:
                 raise ValueError(f"Feature-ID '{f.id}' doppelt")
+            for ref in getattr(f, "features", None) or []:
+                if ref not in seen:
+                    raise ValueError(f"Feature '{f.id}' verweist auf '{ref}', der kein früherer Schritt ist")
             seen.add(f.id)
+        if self.rollback is not None and self.rollback not in seen:
+            raise ValueError(f"Rücksprung auf unbekannten Schritt '{self.rollback}'")
         return self
 
 
@@ -401,8 +502,19 @@ def dump_model(m: Model) -> dict[str, Any]:
             dp["features"][fi]["id"] = f.id
             if isinstance(f, EdgeFeature):
                 dp["features"][fi]["edges"]["parallel"] = f.edges.parallel
-            if isinstance(f, (ExtrudeFeature, RevolveFeature)):
+            if isinstance(f, (ExtrudeFeature, RevolveFeature, SweepFeature)):
                 dp["features"][fi]["sketch"] = dump_sketch(f.sketch)
+            if isinstance(f, SweepFeature):
+                dp["features"][fi]["path"] = dump_sketch(f.path)
+            if isinstance(f, LoftFeature):
+                dp["features"][fi]["sections"] = [dump_sketch(x) for x in f.sections]
+            if isinstance(f, MirrorFeature):
+                dp["features"][fi]["plane"]["base"] = f.plane.base
+            if isinstance(f, PatternFeature):
+                dp["features"][fi]["kind"] = f.kind
+                dp["features"][fi]["features"] = list(f.features)
+            if isinstance(f, ShellFeature) and f.open:
+                dp["features"][fi]["open"] = [o.model_dump(mode="json") for o in f.open]
     # Reihenfolge der Schlüssel lesbar halten
     order = ["schema_version", "units", "parameters", "parts", "requirements", "manual_checks", "settings"]
     return {k: d[k] for k in order if k in d}

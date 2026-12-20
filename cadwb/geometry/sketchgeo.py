@@ -352,3 +352,42 @@ def _crosses_axis(reg: dict[str, Any], axis_e: dict[str, Any]) -> bool:
     d = b - a
     sides = [float(d[0] * (p[1] - a[1]) - d[1] * (p[0] - a[0])) for p in reg["polygon"]]
     return min(sides) < -1e-7 and max(sides) > 1e-7
+
+
+def path_wire(entities: list[dict[str, Any]], fr: PlaneFrame, path: str, ids: list[str]) -> Wire:
+    """Pfad für Sweep: genau eine zusammenhängende Kette aus Linien/Bögen (offen oder geschlossen)."""
+    curves = [e for e in _curves(entities) if e["type"] != "circle"]
+    circles = [e for e in _curves(entities) if e["type"] == "circle"]
+    if circles and not curves and len(circles) == 1:
+        return Wire([_edge(circles[0], fr)])
+    if not curves or circles:
+        raise CadError("SKETCH_PROFILE", "Pfad braucht eine Kette aus Linien/Bögen (Kreise nur allein)", path=path, ids=ids)
+    nodes: list[tuple[float, float]] = []
+
+    def node(p) -> int:
+        for i, q in enumerate(nodes):
+            if abs(q[0] - p[0]) < NODE_TOL and abs(q[1] - p[1]) < NODE_TOL:
+                return i
+        nodes.append(tuple(p))
+        return len(nodes) - 1
+    ends = [(node(a), node(b)) for a, b in (_ends(e) for e in curves)]
+    deg: dict[int, list[int]] = {}
+    for ci, (a, b) in enumerate(ends):
+        deg.setdefault(a, []).append(ci)
+        deg.setdefault(b, []).append(ci)
+    if any(len(v) > 2 for v in deg.values()):
+        raise CadError("SKETCH_PROFILE", "Pfad verzweigt sich", path=path, ids=ids)
+    starts = [n for n, v in deg.items() if len(v) == 1]
+    cur = starts[0] if starts else ends[0][0]
+    order, used = [], set()
+    ci = deg[cur][0]
+    while ci is not None and ci not in used:
+        used.add(ci)
+        order.append(curves[ci])
+        a, b = ends[ci]
+        cur = b if a == cur else a
+        nxt = [c for c in deg[cur] if c not in used]
+        ci = nxt[0] if nxt else None
+    if len(used) != len(curves):
+        raise CadError("SKETCH_PROFILE", "Pfad besteht aus mehreren getrennten Ketten", path=path, ids=ids)
+    return Wire([_edge(e, fr) for e in order])
