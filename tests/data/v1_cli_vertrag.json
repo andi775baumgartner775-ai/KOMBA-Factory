@@ -1,0 +1,138 @@
+{
+ "quelle": "Ausgangsstand 1204776 (v1/0.1)",
+ "exit": {
+  "EXIT_OK": 0,
+  "EXIT_INPUT": 2,
+  "EXIT_CONFLICT": 3,
+  "EXIT_GEOMETRY": 4,
+  "EXIT_CHECK": 5,
+  "EXIT_RUNTIME": 6
+ },
+ "codes": {
+  "JSON_INVALID": 2,
+  "DUPLICATE_KEY": 2,
+  "SCHEMA_INVALID": 2,
+  "SCHEMA_VERSION_UNSUPPORTED": 2,
+  "INPUT_TOO_LARGE": 2,
+  "REF_MISSING": 2,
+  "REF_CYCLE": 2,
+  "DIV_ZERO": 2,
+  "NOT_FINITE": 2,
+  "EXPR_TOO_DEEP": 2,
+  "OUT_OF_RANGE": 2,
+  "NOT_POSITIVE": 2,
+  "LOCKED": 2,
+  "FORBIDDEN_FOR_AGENT": 2,
+  "ID_EXISTS": 2,
+  "NOT_FOUND": 2,
+  "HAS_DEPENDENTS": 2,
+  "READ_ONLY": 2,
+  "INVALID_PATH": 2,
+  "NO_PROJECT": 2,
+  "PROPOSAL_INVALID": 2,
+  "REVISION_CONFLICT": 3,
+  "LOCK_BUSY": 3,
+  "TARGET_EXISTS": 3,
+  "PROPOSAL_CHANGED": 3,
+  "REFERENCE_UNRESOLVED": 4,
+  "GEOMETRY_INVALID": 4,
+  "GEOMETRY_ERROR": 4,
+  "REQUIREMENT_VIOLATED": 5,
+  "CHECK_FAILED": 5,
+  "WORKER_TIMEOUT": 6,
+  "WORKER_CRASHED": 6,
+  "WRITE_FAILED": 6,
+  "SERVICE_UNAVAILABLE": 6,
+  "INTERNAL": 6,
+  "SUPERSEDED": 6
+ },
+ "limits": {
+  "MAX_COMMANDS": 200,
+  "MAX_JSON_BYTES": 2097152,
+  "MAX_DEPTH": 64,
+  "SCHEMA_VERSION": 1,
+  "MAX_EXPR_DEPTH": 16,
+  "MAX_PARTS": 100,
+  "MAX_FEATURES": 200,
+  "MAX_PARAMETERS": 500,
+  "WIN_MAX_PATH": 259
+ },
+ "commands": {
+  "context": [
+   {
+    "name": "proposal",
+    "flags": []
+   },
+   {
+    "name": "offset",
+    "flags": []
+   }
+  ],
+  "schema": [],
+  "inspect": [
+   {
+    "name": "part",
+    "flags": []
+   },
+   {
+    "name": "proposal",
+    "flags": []
+   }
+  ],
+  "check": [
+   {
+    "name": "proposal",
+    "flags": []
+   }
+  ],
+  "propose": [
+   {
+    "name": "file",
+    "flags": [
+     "--file",
+     "-f"
+    ]
+   }
+  ],
+  "diff": [
+   {
+    "name": "proposal",
+    "flags": []
+   }
+  ],
+  "proposals": [],
+  "init": [
+   {
+    "name": "template",
+    "flags": []
+   },
+   {
+    "name": "directory",
+    "flags": []
+   }
+  ],
+  "testfit": [],
+  "export": [
+   {
+    "name": "format",
+    "flags": [
+     "--format"
+    ]
+   },
+   {
+    "name": "part",
+    "flags": [
+     "--part"
+    ]
+   },
+   {
+    "name": "step_per_part",
+    "flags": []
+   },
+   {
+    "name": "confirm",
+    "flags": []
+   }
+  ]
+ }
+}

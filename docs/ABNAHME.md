@@ -24,7 +24,7 @@ Pfade in „Nachweis“ sind relativ zum Entwicklungsordner `KOMBA Factory Entwi
 | ALT-08 | Referenzplatte 80×50×3, Volumen 12000−12π mm³ | bestanden | `test_a01_plate` | 11962,30089 mm³ · R | – |
 | ALT-09 | Referenzgehäuse 2 Körper, Montagehöhe 27 mm | bestanden | `test_enclosure_reference_dims` | grün · R | – |
 | ALT-10 | Alle v1-Browsertests (NAV, A02–A05, A10, A14, M4, START) unter Windows | bestanden | `PW_CHANNEL=chrome node ui/e2e/run.cjs` | 15 Tests inkl. E-UI, B-UI, A-SK: 14/15, B-UI ohne Modell übersprungen; mit Modell zuvor grün (2026-12-20) · M | headless SwiftShader, keine echte GPU |
-| ALT-11 | v1-CLI-Exitcodes, Fehlertypen, Grenzen bleiben | teil | Python-Tests | unverändert gegenüber 0.1; Vertragstest gegen neue Schichten folgt (ARCH-05) | – |
+| ALT-11 | v1-CLI-Exitcodes, Fehlertypen, Grenzen bleiben | bestanden | `tests/test_v1_vertrag.py` (7 Tests), Vertrag eingefroren in `tests/data/v1_cli_vertrag.json` aus Ausgangsstand 1204776 | Exitcodes 0/2/3/4/5/6 und alle 36 v1-Fehlerklassen unverändert zugeordnet; Grenzen (200 Befehle, 2 MiB JSON, Tiefe 64, 100 Teile, 200 Schritte, 500 Parameter, Ausdruckstiefe 16, Pfad 259, Schema 1) gleich; alle 10 v1-Befehle mit allen Optionen und Schaltern vorhanden; Fehlerwege liefern Exitcode 2 und den JSON-Umschlag {ok, revision, data, warnings, errors} | Neue Fehlercodes/Befehle sind Ergänzungen; v1-Projekte sind in der App schreibgeschützt bis zur Übernahme (ARCH-07), die CLI bleibt v1-kompatibel |
 
 ## ARCH · Architektur
 
