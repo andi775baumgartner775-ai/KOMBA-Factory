@@ -1,11 +1,11 @@
 [
  {
-  "id": "ARCH-07-UI",
-  "name": "v1-Projekt: schreibgeschützt mit Hinweis, Vorprüfung, Übernahme als Kopie, Original unverändert",
+  "id": "A-12",
+  "name": "Ziehgriffe: Teil wählen -> Griff ziehen mit Live-Vorschau und Maßanzeige -> Loslassen = ein Undo-Schritt; Esc bricht ab; gebundenes Maß ändert den Parameter",
   "status": "pass",
-  "ms": 13078,
+  "ms": 16418,
   "detail": {
-   "info": "Übernommen als Kopie „Altprojekt (Factory)“. Original unverändert: C:\\Users\\andi7\\AppData\\Local\\Temp\\cadwb-e2e-nEn24l\\Al"
+   "anzeige": "width = 90 mm (+10) · Esc bricht ab"
   }
  }
 ]

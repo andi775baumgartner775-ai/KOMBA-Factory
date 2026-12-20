@@ -2057,6 +2057,52 @@ async function clickWorld(page, p, opts = {}) { const s = await screen(page, p);
       return { befund: fid, karte: t.slice(0, 160) };
     });
 
+    await test("A-12", "Ziehgriffe: Teil wählen -> Griff ziehen mit Live-Vorschau und Maßanzeige -> Loslassen = ein Undo-Schritt; Esc bricht ab; gebundenes Maß ändert den Parameter", async () => {
+      const dirH = init("Griffe", "enclosure");
+      const ph = await open(browser, await start(dirH));
+      await ph.waitForFunction(() => window.__cad?.viewer?.parts?.size > 0, null, { timeout: 30000 });
+      await ph.click("[data-testid=view-iso]");
+      await ph.waitForTimeout(300);
+      await clickWorld(ph, [80, 25, 12]);   // Seitenfläche +X des Gehäuses
+      await ph.waitForFunction(() => window.__cad.viewer.handleWorld("0") != null, null, { timeout: 10000 });
+      const drag = async (mm, finish) => {
+        const h = await ph.evaluate(() => window.__cad.viewer.handleWorld("0"));
+        const a = await screen(ph, h.tip);
+        const b = await screen(ph, [h.tip[0] + mm * h.dir[0], h.tip[1] + mm * h.dir[1], h.tip[2] + mm * h.dir[2]]);
+        await ph.mouse.move(a.x, a.y);
+        await ph.mouse.down();
+        for (let k = 1; k <= 8; k++) await ph.mouse.move(a.x + (b.x - a.x) * k / 8, a.y + (b.y - a.y) * k / 8);
+        await ph.waitForSelector("[data-testid=handle-tip]");
+        const tip = await ph.textContent("[data-testid=handle-tip]");
+        await finish();
+        return tip;
+      };
+      const r0 = await rev(ph);
+      const tip = await drag(10, async () => {
+        // Live-Vorschau: das angezeigte Netz ist bereits 90 mm breit, gespeichert ist noch nichts
+        await ph.waitForFunction(() => { const po = window.__cad.viewer.parts.get("case"); po.mesh.geometry.computeBoundingBox(); return Math.abs(po.mesh.geometry.boundingBox.max.x - 90) < 0.01; }, null, { timeout: 15000 });
+        assert((await rev(ph)) === r0, "Vorschau ändert nichts");
+        await ph.screenshot({ path: path.join(__dirname, "ziehgriff.png") });
+        await ph.mouse.up();
+      });
+      assert(/width = 90/.test(tip), "Maßanzeige: " + tip);
+      await waitRevChange(ph, r0);
+      assert((await ph.inputValue("[data-testid=param-input-width]")) === "90", "Parameter width = 90");
+      // ein Undo-Schritt
+      const r1 = await rev(ph);
+      await ph.click("[data-testid=undo]");
+      await waitRevChange(ph, r1);
+      assert((await ph.inputValue("[data-testid=param-input-width]")) === "80" && (await rev(ph)) === r0, "Undo = Ausgang");
+      // Esc während des Ziehens: nichts übernommen
+      await clickWorld(ph, [80, 25, 12]);
+      await ph.waitForFunction(() => window.__cad.viewer.handleWorld("0") != null);
+      await drag(6, async () => { await ph.keyboard.press("Escape"); await ph.mouse.up(); });
+      await ph.waitForTimeout(800);
+      assert((await rev(ph)) === r0 && (await ph.inputValue("[data-testid=param-input-width]")) === "80", "Esc: unverändert");
+      assert(!(await ph.$("[data-testid=handle-tip]")), "Maßanzeige weg");
+      return { anzeige: tip };
+    });
+
     await test("B-UI", "Geisto mit echtem lokalem Modell: Bitte -> Vorschlag -> Vergleich -> Annahme durch den Menschen -> Undo", async () => {
       const dirG = init("G Geisto", "enclosure");
       const pg = await open(browser, await start(dirG));

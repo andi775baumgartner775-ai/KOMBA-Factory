@@ -94,6 +94,10 @@ export class ViewerCore {
   private selectionGroup = new THREE.Group();
   private hoverGroup = new THREE.Group();
   private pinGroup = new THREE.Group();
+  // A-12: Ziehgriffe (nur Darstellung + Ziehweg; das Maß ändert die App per Vorschau/Befehl)
+  private handleGroup = new THREE.Group();
+  private handleDrag: { id: string; o: THREE.Vector3; u: THREE.Vector3; t0: number; delta: number; pointer: number } | null = null;
+  private onHandle: ((id: string, delta: number | null, done: boolean, x: number, y: number) => void) | null = null;
   private clip = new THREE.Plane(new THREE.Vector3(0, 0, -1), 0);
   private section: Section = { enabled: false, axis: "Z", offset: 0, flip: false };
   private gizmoScene = new THREE.Scene();
@@ -128,7 +132,7 @@ export class ViewerCore {
     this.themeQuery.addEventListener("change", this.onTheme);
     const axes = new THREE.AxesHelper(20);
     this.scene.add(axes);
-    this.scene.add(this.selectionGroup, this.hoverGroup, this.pinGroup);
+    this.scene.add(this.selectionGroup, this.hoverGroup, this.pinGroup, this.handleGroup);
     // Achsenanzeige
     const g = new THREE.AxesHelper(1.2);
     this.gizmoScene.add(g);
@@ -655,6 +659,17 @@ export class ViewerCore {
       } else if (e.button === 0) {
         const rect = el.getBoundingClientRect();
         if (this.cubeClick(e.clientX - rect.left, e.clientY - rect.top)) return;
+        if (this.onHandle && this.handleGroup.children.length) {
+          this.raycaster.setFromCamera(this.ndc(e.clientX, e.clientY), this.camera);
+          const hh = this.raycaster.intersectObjects(this.handleGroup.children, true)[0];
+          if (hh) {
+            const ud = hh.object.userData;
+            const o = new THREE.Vector3(...ud.handleO), u = new THREE.Vector3(...ud.handleU);
+            this.handleDrag = { id: ud.handle, o, u, t0: this.axisParam(o, u, e.clientX, e.clientY), delta: 0, pointer: e.pointerId };
+            el.setPointerCapture(e.pointerId);
+            return;
+          }
+        }
         const pinHit = this.pickPin(e.clientX, e.clientY);
         if (pinHit) { this.cb.onPinClick(pinHit); return; }
         this.cb.onPick(this.pick(e.clientX, e.clientY), e);
@@ -663,6 +678,14 @@ export class ViewerCore {
       }
     });
     el.addEventListener("pointermove", (e) => {
+      if (this.handleDrag) {
+        const hd = this.handleDrag;
+        const raw = this.axisParam(hd.o, hd.u, e.clientX, e.clientY) - hd.t0;
+        const step = e.shiftKey ? 0.1 : 0.5;
+        const d = Math.round(raw / step) * step;
+        if (d !== hd.delta) { hd.delta = Number(d.toFixed(3)); this.onHandle?.(hd.id, hd.delta, false, e.clientX, e.clientY); }
+        return;
+      }
       if (!this.drag) { this.hoverPending = { x: e.clientX, y: e.clientY }; return; }
       const dx = e.clientX - this.drag.x, dy = e.clientY - this.drag.y;
       this.drag.x = e.clientX; this.drag.y = e.clientY;
@@ -671,6 +694,12 @@ export class ViewerCore {
       else this.orbit(dx, dy, this.drag.pivot);
     });
     const end = (e: PointerEvent) => {
+      if (this.handleDrag) {
+        const hd = this.handleDrag; this.handleDrag = null;
+        try { el.releasePointerCapture(e.pointerId); } catch { /* */ }
+        this.onHandle?.(hd.id, e.type === "pointercancel" ? null : hd.delta, true, e.clientX, e.clientY);
+        return;
+      }
       if (this.drag) {
         const dt = (performance.now() - this.stats.t0) / 1000;
         if (dt > 0.2) this.stats.fps = this.stats.frames / dt;
@@ -681,6 +710,14 @@ export class ViewerCore {
     };
     el.addEventListener("pointerup", end);
     el.addEventListener("pointercancel", end);
+    el.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && this.handleDrag) {  // Ziehen abbrechen: nichts übernehmen
+        const hd = this.handleDrag; this.handleDrag = null;
+        try { el.releasePointerCapture(hd.pointer); } catch { /* */ }
+        e.stopPropagation();
+        this.onHandle?.(hd.id, null, true, 0, 0);
+      }
+    });
     el.addEventListener("wheel", (e) => { e.preventDefault(); this.zoom(e.clientX, e.clientY, e.deltaY); }, { passive: false });
     el.addEventListener("auxclick", (e) => e.preventDefault());
   }
@@ -900,6 +937,66 @@ export class ViewerCore {
     this.raycaster.setFromCamera(this.ndc(x, y), this.camera);
     const h = this.raycaster.intersectObjects(this.pinGroup.children, false)[0];
     return h ? (h.object.userData.pin as string) : null;
+  }
+
+  /** Ziehgriffe in Teilkoordinaten setzen; Lage folgt der Teilmatrix. Leere Liste entfernt alle. */
+  setHandles(part: string | null, hs: { id: string; pos: number[]; dir: number[] }[], size: number,
+             cb: ((id: string, delta: number | null, done: boolean, x: number, y: number) => void) | null) {
+    this.clearGroup(this.handleGroup);
+    this.onHandle = cb;
+    const po = part ? this.parts.get(part) : undefined;
+    if (!po || !hs.length) { this.requestRender(); return; }
+    const col = token("--accent", 0xc2410c);
+    for (const h of hs) {
+      const dirL = new THREE.Vector3(...(h.dir as [number, number, number])).normalize();
+      const pos = new THREE.Vector3(...(h.pos as [number, number, number])).applyMatrix4(po.matrix);
+      const dir = dirL.clone().transformDirection(po.matrix);
+      const g = new THREE.Group();
+      const mat = new THREE.MeshBasicMaterial({ color: col, depthTest: false, transparent: true, opacity: 0.9 });
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(size * 0.08, size * 0.08, size, 10), mat);
+      stem.position.y = size / 2;
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(size * 0.28, size * 0.6, 16), mat);
+      tip.position.y = size * 1.25;
+      const knob = new THREE.Mesh(new THREE.SphereGeometry(size * 0.22, 12, 8), mat);
+      g.add(stem, tip, knob);
+      g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+      g.position.copy(pos);
+      g.renderOrder = 10;
+      g.traverse((o) => { o.userData.handle = h.id; o.userData.handleO = pos.toArray(); o.userData.handleU = dir.toArray(); (o as THREE.Mesh).renderOrder = 10; });
+      this.handleGroup.add(g);
+    }
+    this.requestRender();
+  }
+
+  /** Weltlage der Griffspitze und Achsrichtung (für Tests). */
+  handleWorld(id: string): { tip: number[]; dir: number[] } | null {
+    for (const g of this.handleGroup.children) {
+      if (g.children[0]?.userData.handle === id) {
+        const tip = new THREE.Vector3(); (g.children[1] as THREE.Object3D).getWorldPosition(tip);
+        return { tip: tip.toArray(), dir: g.children[0].userData.handleU };
+      }
+    }
+    return null;
+  }
+
+  /** Bildschirmpunkt eines Griffs (für Tests). */
+  handleScreen(id: string): { x: number; y: number } | null {
+    for (const g of this.handleGroup.children) {
+      if (g.children[0]?.userData.handle === id) {
+        const tip = new THREE.Vector3(); (g.children[1] as THREE.Object3D).getWorldPosition(tip);
+        return this.screenOf(tip.toArray());
+      }
+    }
+    return null;
+  }
+
+  /** Parameter t auf der Griffachse, der dem Mausstrahl am nächsten liegt. */
+  private axisParam(o: THREE.Vector3, u: THREE.Vector3, x: number, y: number): number {
+    this.raycaster.setFromCamera(this.ndc(x, y), this.camera);
+    const r = this.raycaster.ray, w0 = o.clone().sub(r.origin);
+    const b = u.dot(r.direction), d = u.dot(w0), e = r.direction.dot(w0);
+    const den = 1 - b * b;
+    return den < 1e-6 ? 0 : (b * e - d) / den;
   }
 
   /** Bildschirmkoordinaten eines Weltpunkts (für Tests und Overlays). */

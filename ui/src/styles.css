@@ -369,3 +369,4 @@ kbd { font: 11px var(--font-mono); background: var(--panel-2); border: 1px solid
 .finding-acts input:not([type=checkbox]) { min-width: 0; flex: 1; }
 .warn { color: var(--warn-ink, #a15c00); }
 .viewbtns { flex-wrap: wrap-reverse; max-width: calc(100% - 120px); row-gap: 2px; }
+.handle-tip { position: fixed; z-index: 30; pointer-events: none; background: var(--panel); border: 1px solid var(--accent-line); border-radius: var(--radius-s); padding: 2px 6px; font-size: 12px; box-shadow: 0 2px 6px rgba(0,0,0,.15); }

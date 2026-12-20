@@ -252,6 +252,46 @@ export default function App() {
 
   useEffect(() => { viewer.current?.setSection(section); }, [section]);
 
+  // A-12: Ziehgriffe am Quader des gewählten Teils. Ziehen = Live-Vorschau, Loslassen = ein Undo-Schritt, Esc = nichts.
+  // Ist das Maß an einen Parameter gebunden, ändert der Griff den Parameter (alle abhängigen Maße folgen).
+  const [handleTip, setHandleTip] = useState<{ x: number; y: number; text: string } | null>(null);
+  useEffect(() => {
+    const v = viewer.current;
+    if (!v) return;
+    const clear = () => v.setHandles(null, [], 0, null);
+    const part = model?.parts.find((p: any) => p.id === sel.part);
+    if (!part || srv?.project?.read_only || tool || activeProp || previewBuild && !handleTip) { if (!handleTip) clear(); return; }
+    const feat = (sel.feature && part.features.find((f: any) => f.id === sel.feature)) || part.features[0];
+    if (!feat || !["box", "add_box"].includes(feat.op) || feat.suppressed) { clear(); return; }
+    const vals = build?.parameters ?? {};
+    const num = (e: any): { v: number; ref: string | null } | null => typeof e === "number" ? { v: e, ref: null }
+      : e && typeof e === "object" && typeof e.ref === "string" && typeof vals[e.ref] === "number" ? { v: vals[e.ref], ref: e.ref } : null;
+    const size = (feat.size ?? []).map(num), at = (feat.at ?? [0, 0, 0]).map(num);
+    if (size.length !== 3 || size.some((x: any) => !x) || at.some((x: any) => !x)) { clear(); return; }
+    const S = size.map((x: any) => x.v), A = at.map((x: any) => x.v);
+    const names = ["X", "Y", "Z"];
+    const handles = [0, 1, 2].map((i) => {
+      const pos = [A[0] + S[0] / 2, A[1] + S[1] / 2, A[2] + S[2] / 2]; pos[i] = A[i] + S[i];
+      const dir = [0, 0, 0]; dir[i] = 1;
+      return { id: String(i), pos, dir };
+    });
+    const cmdsFor = (i: number, d: number) => {
+      const nv = Math.max(0.1, Number((S[i] + d).toFixed(3)));
+      if (size[i].ref) return { cmds: [{ op: "set_parameter", id: size[i].ref, value: nv }], label: `${size[i].ref} = ${fmt(nv)} mm` };
+      const ns = feat.size.map((x: any, k: number) => (k === i ? nv : x));
+      return { cmds: [{ op: "update_feature", part: part.id, id: feat.id, set: { size: ns } }], label: `${part.label ?? part.id} ${names[i]} = ${fmt(nv)} mm` };
+    };
+    v.setHandles(part.id, handles, Math.max(2, Math.min(12, Math.hypot(S[0], S[1], S[2]) * 0.08)), (id, d, done, x, y) => {
+      const i = Number(id);
+      if (!done) { const r = cmdsFor(i, d ?? 0); preview(r.cmds); setHandleTip({ x, y, text: `${r.label} (${(d ?? 0) >= 0 ? "+" : ""}${fmt(d ?? 0)})` }); return; }
+      setHandleTip(null);
+      preview(null);
+      if (d == null || d === 0) { setInfo(d == null ? "Ziehen abgebrochen – nichts übernommen" : ""); return; }
+      const r = cmdsFor(i, d);
+      commit(r.cmds, r.label);
+    });
+  }, [model, sel.part, sel.feature, build, tool, activeProp, srv?.project?.read_only, shown]);
+
   // Drucken: Prüf-Overlay auf den angezeigten Teilen (nach jedem Neuaufbau erneut), Schichtansicht
   useEffect(() => {
     const v = viewer.current;
@@ -604,6 +644,7 @@ export default function App() {
         </div>
         <div className="center">
           <div className="viewer" ref={viewerEl} data-testid="viewer" />
+          {handleTip && <div className="handle-tip" data-testid="handle-tip" style={{ left: handleTip.x + 14, top: handleTip.y - 28 }}>{handleTip.text} · Esc bricht ab</div>}
           <div className="viewbtns" data-testid="viewbtns">
             {[["1", "front", "Vorne"], ["2", "back", "Hinten"], ["3", "left", "Links"], ["4", "right", "Rechts"], ["5", "top", "Oben"], ["6", "bottom", "Unten"], ["0", "iso", "Iso"]].map(([k, v, l]) =>
               <button key={v} data-testid={`view-${v}`} title={`Taste ${k}`} onClick={() => viewer.current?.setView(v)}>{l}</button>)}
