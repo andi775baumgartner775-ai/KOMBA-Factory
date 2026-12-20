@@ -1,11 +1,15 @@
 [
  {
-  "id": "A-12",
-  "name": "Ziehgriffe: Teil wählen -> Griff ziehen mit Live-Vorschau und Maßanzeige -> Loslassen = ein Undo-Schritt; Esc bricht ab; gebundenes Maß ändert den Parameter",
+  "id": "E-02",
+  "name": "Drucklage je Instanz: Instanz mit eigener Drucklage anlegen, Montagelage unverändert, Export als eigenes Druckobjekt",
   "status": "pass",
-  "ms": 16418,
+  "ms": 13268,
   "detail": {
-   "anzeige": "width = 90 mm (+10) · Esc bricht ab"
+   "dateien": [
+    "plate.stl",
+    "plate__instanz.stl",
+    "teile.3mf"
+   ]
   }
  }
 ]

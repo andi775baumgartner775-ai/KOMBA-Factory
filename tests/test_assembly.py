@@ -250,3 +250,28 @@ def test_probe_cuts_only_the_region_in_print_pose(tmp_path):
     assert files["schlitten"]["volume"] < 600 and files["schlitten"]["volume"] > 0
     with pytest.raises(Exception):
         op_probe(m, "hub", 44, "zurück", ["wange_l"], c, 6, str(tmp_path / "leer"), "r1", {})
+
+
+def test_instance_has_own_print_pose_independent_of_assembly(tmp_path):
+    """E-02: Drucklage je Instanz; Montagelage bleibt, Export legt die Instanz in ihrer Drucklage ab."""
+    from cadwb.geometry.export import read_binary_stl
+    from cadwb.geometry.ops import op_build, op_export
+    d = M([box("lasche", (30, 10, 2))], {"instances": [
+        {"id": "i1", "part": "lasche", "pose": {"translation": [0, 40, 0]}, "print_pose": {"rotation": [90, 0, 0]}},
+        {"id": "i2", "part": "lasche", "pose": {"translation": [0, 80, 0]}}]})
+    b = op_build(d, mesh=False)
+    lo, hi = bbox(b, "lasche")
+    assert lo == [0, 0, 0] and hi == [30, 10, 2]
+    r = op_export(d, str(tmp_path / "out"), None, ["stl", "3mf", "bom"])["manifest"]
+    files = set(r["files"])
+    assert {"lasche.stl", "lasche__i1.stl", "teile.3mf"} <= files and not any("i2" in f for f in files)
+    _, v = read_binary_stl(tmp_path / "out" / "lasche__i1.stl")
+    pts = v.reshape(-1, 3)
+    size = pts.max(axis=0) - pts.min(axis=0)
+    assert size == pytest.approx([30, 2, 10], abs=1e-4) and pts[:, 2].min() == pytest.approx(0, abs=1e-6)
+    _, v0 = read_binary_stl(tmp_path / "out" / "lasche.stl")
+    assert (v0.reshape(-1, 3).max(axis=0) - v0.reshape(-1, 3).min(axis=0)) == pytest.approx([30, 10, 2], abs=1e-4)
+    assert len(r["threemf"]["objects"]) == 2
+    bom = next(f for f in r["files"] if "stueckliste" in f.lower() or f.endswith(".csv"))
+    txt = (tmp_path / "out" / bom).read_text(encoding="utf-8-sig")
+    assert any(";3;" in ln or ",3," in ln for ln in txt.splitlines() if "lasche" in ln.lower()), txt  # Anzahl 3 (Teil + 2 Instanzen)

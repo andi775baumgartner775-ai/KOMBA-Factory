@@ -112,7 +112,7 @@ export function AssemblyPanel(props: { model: any; build: any; commit: Commit; v
 
       {(instances.length > 0 || groups.length > 0) && <>
         <div className="panel-h">Instanzen und Baugruppen</div>
-        {instances.map((i) => <div key={i.id} className="asm-item" data-testid={`inst-${i.id}`}>{i.label ?? i.id} <span className="muted">Instanz von {i.part} bei {(i.pose?.translation ?? [0, 0, 0]).join(" / ")}</span> <button className="mini" onClick={() => remove("instance", i.id)} aria-label="Instanz entfernen">✕</button></div>)}
+        {instances.map((i) => <div key={i.id} className="asm-item" data-testid={`inst-${i.id}`}>{i.label ?? i.id} <span className="muted">Instanz von {i.part} bei {(i.pose?.translation ?? [0, 0, 0]).join(" / ")} · Drucklage {i.print_pose ? `eigene (${(i.print_pose.rotation ?? [0, 0, 0]).join("/")}°)` : "wie Teil"}</span> <button className="mini" onClick={() => remove("instance", i.id)} aria-label="Instanz entfernen">✕</button></div>)}
         {groups.map((g) => <div key={g.id} className="asm-item" data-testid={`group-${g.id}`}>{g.label} <span className="muted">{g.members.join(", ")} · Bezugssystem {(g.pose?.translation ?? [0, 0, 0]).join(" / ")}{g.pose?.rotation ? `, Drehung ${g.pose.rotation.join("/")}°` : ""}</span> <button className="mini" onClick={() => remove("group", g.id)} aria-label="Baugruppe entfernen">✕</button></div>)}
       </>}
 
@@ -197,6 +197,8 @@ function AsmForm(props: { kind: "joint" | "instance" | "group" | "motion"; model
   const [rot, setRot] = useState([0, 0, 0]);
   const [label, setLabel] = useState("Baugruppe");
   const [members, setMembers] = useState<string[]>([]);
+  const [ownPrint, setOwnPrint] = useState(false);
+  const [prot, setProt] = useState([0, 0, 0]);
   const drivable = joints.filter((j) => j.type !== "fixed" && !j.coupled);
   const [mj, setMj] = useState(drivable[0]?.id ?? "");
   const [ms, setMs] = useState(0), [me, setMe] = useState(90), [steps, setSteps] = useState(40), [ret, setRet] = useState(true);
@@ -208,7 +210,7 @@ function AsmForm(props: { kind: "joint" | "instance" | "group" | "motion"; model
       if (lim && type !== "fixed") { item.min = mn; item.max = mx; }
       if (cpl && type !== "fixed") item.coupled = { joint: cpl, ratio };
       if (k > 0 && type === "prismatic") item.spring = { k, free: 0 };
-    } else if (kind === "instance") item = { id, part, pose: { translation: tr, rotation: rot } };
+    } else if (kind === "instance") item = { id, part, pose: { translation: tr, rotation: rot }, ...(ownPrint ? { print_pose: { rotation: prot } } : {}) };
     else if (kind === "group") item = { id, label, members, pose: { translation: tr, rotation: rot } };
     else item = { id, joint: mj, start: ms, end: me, steps, return_stroke: ret };
     if (await props.commit([{ op: "set_assembly_item", kind, item }], `${kind === "joint" ? "Gelenk" : kind === "instance" ? "Instanz" : kind === "group" ? "Baugruppe" : "Bewegung"} ${id} angelegt`)) props.onDone(id);
@@ -231,6 +233,8 @@ function AsmForm(props: { kind: "joint" | "instance" | "group" | "motion"; model
         </>}
       </>}
       {props.kind === "instance" && <Row label="Teil"><select value={part} onChange={(e) => setPart(e.target.value)} data-testid="asm-inst-part">{parts.map((p: any) => <option key={p.id} value={p.id}>{p.label}</option>)}</select></Row>}
+      {props.kind === "instance" && <Row label="Drucklage" hint="Unabhängig von der Montagelage; Export als eigenes Druckobjekt"><label><input type="checkbox" data-testid="asm-inst-ownprint" checked={ownPrint} onChange={(e) => setOwnPrint(e.target.checked)} /> eigene Drucklage</label>
+        {ownPrint && <Vec3Field value={prot} onChange={setProt} testid="asm-inst-prot" />}</Row>}
       {props.kind === "group" && <>
         <Row label="Bezeichnung"><input value={label} onChange={(e) => setLabel(e.target.value)} /></Row>
         <Row label="Mitglieder"><span className="chkgrid">{props.placeable.map((x) => <label key={x}><input type="checkbox" checked={members.includes(x)} onChange={(e) => setMembers(e.target.checked ? [...members, x] : members.filter((y) => y !== x))} /> {x}</label>)}</span></Row>

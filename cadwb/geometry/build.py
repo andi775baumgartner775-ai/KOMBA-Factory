@@ -688,12 +688,19 @@ def build_model(model: Model, revision: str, env: Env) -> ModelBuild:
             matrices[p.id]["assembly"] = am[p.id]
         for i in a.instances:
             instances[i.id] = {"part": i.part, "assembly": am[i.id]}
+            if i.print_pose is not None:  # E-02: Drucklage je Instanz, unabhängig von der Montagelage
+                pb = parts.get(i.part)
+                instances[i.id]["print"] = print_matrix_pose(i.print_pose, env, pb.solid if pb else None)
     return ModelBuild(revision, env, parts, matrices, errors, instances, vals, stops)
 
 
 def print_matrix(p: Part, env: Env, solid: Any | None) -> np.ndarray:
     """Drucklage direkt aus dem lokalen Modell, danach Unterkante auf Z = 0."""
-    m = pose_matrix(p.print_pose, env)
+    return print_matrix_pose(p.print_pose, env, solid)
+
+
+def print_matrix_pose(pose: Any, env: Env, solid: Any | None) -> np.ndarray:
+    m = pose_matrix(pose, env)
     if solid is None:
         return m
     moved = apply_matrix(solid, m)

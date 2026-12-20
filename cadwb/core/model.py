@@ -500,6 +500,7 @@ class Instance(Strict):
     part: Id
     label: str | None = Field(default=None, max_length=120)
     pose: Pose = Field(default_factory=Pose)
+    print_pose: Pose | None = Field(default=None, description="Eigene Drucklage dieser Instanz; leer = wie das Teil")
 
 
 class Coupling(Strict):

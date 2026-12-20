@@ -2103,6 +2103,27 @@ async function clickWorld(page, p, opts = {}) { const s = await screen(page, p);
       return { anzeige: tip };
     });
 
+    await test("E-02", "Drucklage je Instanz: Instanz mit eigener Drucklage anlegen, Montagelage unverändert, Export als eigenes Druckobjekt", async () => {
+      const dirI = init("Instanzen", "plate");
+      const pi = await open(browser, await start(dirI));
+      await pi.click("[data-testid=tool-motion]");
+      await pi.click("[data-testid=asm-add-instance]");
+      await pi.fill("[data-testid=asm-tr-y]", "80"); await pi.press("[data-testid=asm-tr-y]", "Enter");
+      await pi.check("[data-testid=asm-inst-ownprint]");
+      await pi.fill("[data-testid=asm-inst-prot-x]", "90"); await pi.press("[data-testid=asm-inst-prot-x]", "Enter");
+      const old = await rev(pi); await pi.click("[data-testid=asm-ok]"); await waitRevChange(pi, old);
+      const item = await pi.textContent("[data-testid^=inst-]");
+      assert(item.includes("eigene (90/0/0°)") && item.includes("0 / 80 / 0"), item);
+      const m = JSON.parse(fs.readFileSync(path.join(dirI, "model.json"), "utf8"));
+      const inst = m.assembly.instances[0];
+      assert(inst.print_pose.rotation[0] === 90 && inst.pose.translation[1] === 80, JSON.stringify(inst));
+      const ex = await pi.evaluate(() => fetch("/api/export", { method: "POST", headers: { "X-CAD-UI": "1", "Content-Type": "application/json" }, body: JSON.stringify({ formats: ["stl", "3mf"], confirm: true }) }).then((r) => r.json()));
+      assert(ex.ok, JSON.stringify(ex.errors));
+      const files = ex.data.manifest.files;
+      assert(files.some((f) => f.includes("__" + inst.id)) && ex.data.manifest.threemf.objects.length === 2, files.join(","));
+      return { dateien: files };
+    });
+
     await test("B-UI", "Geisto mit echtem lokalem Modell: Bitte -> Vorschlag -> Vergleich -> Annahme durch den Menschen -> Undo", async () => {
       const dirG = init("G Geisto", "enclosure");
       const pg = await open(browser, await start(dirG));

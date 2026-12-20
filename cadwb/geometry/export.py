@@ -220,6 +220,21 @@ def export_model(model: Model, mb: ModelBuild, out_dir: Path, parts: list[str] |
                     run.step(apply_matrix(pb.solid, prn), f"{name}.step", f"STEP '{p.id}'")
                     entry["step_file"] = f"{name}.step"
                     files.append(f"{name}.step")
+            # E-02: Instanzen mit eigener Drucklage als eigene Druckobjekte
+            for iid, inf in mb.instances.items():
+                if inf["part"] != p.id or "print" not in inf:
+                    continue
+                ip = apply_matrix(pb.solid, inf["print"])
+                ient: dict[str, Any] = {"id": iid, "print_matrix": inf["print"].round(9).tolist()}
+                if "stl" in formats:
+                    iv = run.stl(ip, f"{name}__{iid}.stl", f"STL '{iid}'")
+                    ient["stl"] = {"file": f"{name}__{iid}.stl", **iv}
+                    files.append(f"{name}__{iid}.stl")
+                if "3mf" in formats:
+                    v3, t3 = shape_mesh(ip, STL_TOL, STL_ANG)
+                    mf_objects.append({"name": f"{p.label or p.id} ({iid})", "id": iid, "vertices": v3, "triangles": t3,
+                                       "cad_size": (_bbox(ip)[1] - _bbox(ip)[0]).tolist()})
+                entry.setdefault("instances", []).append(ient)
             exported.append(entry)
         for p in model.parts:
             if parts is not None and p.id not in parts and p.role == "print":
