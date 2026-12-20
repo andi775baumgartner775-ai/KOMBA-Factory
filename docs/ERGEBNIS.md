@@ -2,17 +2,19 @@
 
 **Kurz:** Alle Funktionsblöcke des Masterprompts (A Konstruktion, B Agenten, C Bibliothek/Import,
 D Baugruppen/Bewegung, E Drucken, F Lernen/Export) sind gebaut und automatisch geprüft. Dazu gehören Design,
-Installer und Dokumentation. **Vollständig abgenommen ist KOMBA Factory trotzdem nicht.** Acht Prüfpunkte
-sind nur teilweise belegt. Sie brauchen Dinge, die ohne Person am Gerät nicht gehen: die bewegte 3D-Maus,
-den Vergleich in der Bambu-Studio-Oberfläche, einen sauberen Zweitrechner und die Gestaltungsfreigabe durch
-den Nutzer. Einer davon ist eine bewusst dokumentierte Architekturabweichung.
+Installer und Dokumentation. 152 von 155 Prüfpunkten sind bestanden. **Offen bleiben drei Punkte:**
+- ein sauberer Zweitrechner ohne Netz (TEST-07)
+- eine bewusst dokumentierte Architekturabweichung (ARCH-03)
+- die Gestaltungsfreigabe, die nur du geben kannst (DES-18)
+
+Zusätzlich gibt es neue **KI-Steuerung für Claude**: Bild, Schnitt und exakte Abstände für Agenten.
 
 Die Abnahmematrix zählt 155 Prüfpunkte:
 
 | Status | Anzahl |
 |---|---|
-| bestanden | {BESTANDEN} |
-| teil | {TEIL} |
+| bestanden | 152 |
+| teil | 2 (ARCH-03, TEST-07) |
 | offen | 0 |
 | real-offen | 1 (DES-18, Gestaltungsfreigabe durch den Nutzer) |
 
@@ -23,7 +25,7 @@ Details: `KOMBA Factory Entwicklung/docs/ABNAHME.md`.
 | Was | Ort |
 |---|---|
 | Entwicklung | `KOMBA Factory Entwicklung/` (Git, Zweig `komba-factory`, GitHub `andi775baumgartner775-ai/KOMBA-Factory`) |
-| Installer | `KOMBA Factory Entwicklung/desktop/src-tauri/target/release/bundle/nsis/KOMBA Factory_0.3.0_x64-setup.exe` ({INST_GROESSE}, SHA-256 `{INST_SHA}`, nicht im Git, mit `npm run paket` reproduzierbar) |
+| Installer | `KOMBA Factory Entwicklung/desktop/src-tauri/target/release/bundle/nsis/KOMBA Factory_0.3.0_x64-setup.exe` (194,6 MiB, SHA-256 `80dfded335860bac19db6e6cda0289a92e24e58e9d4b164caa5a2d297a883db7`, nicht im Git, mit `npm run paket` reproduzierbar) |
 | Nachweise | `KOMBA Factory Entwicklung/Nachweise/` (je Etappe, `gestaltung/`, `geisto/`, `abschluss/`) |
 | Dokumente | `docs/HANDBUCH.md`, `BEDIENUNG.md`, `AGENTEN.md`, `LIZENZEN.md`, `WIEDERHERSTELLUNG.md`, `FORTSETZEN.md`, `ABNAHME.md` |
 | Ausgangssicherung | `Sicherung KOMBA Factory Ausgang/` |
@@ -153,12 +155,12 @@ Die Agentenrechte bleiben gleich: Agenten lesen und schlagen nur vor. Nachweis: 
 
 - **Desktop:**
   - Tauri-2-Hülle mit Job-Objekt; hartes Beenden hinterlässt 0 Restprozesse (M)
-  - Start bis Dienst bereit {START} (M)
+  - Start bis Dienst bereit 5,7 s im installierten Programm (M)
 - **Installer:**
   - NSIS im Benutzerkonto, ohne Adminrechte
   - **Update 0.2.0 → 0.3.0** still darüber installiert, Projekt und eigene Druckprofile unverändert; danach
     deinstalliert, Projekt bleibt (M, `Nachweise/abschluss/update-test.txt`)
-- **Automatischer Klicktest im echten Desktopfenster** (WebView2), nicht nur im Browser: {DESKTOP} (M).
+- **Automatischer Klicktest im echten Desktopfenster** (WebView2), nicht nur im Browser: Startseite nach 6,1 s, Projekt per Klick angelegt, Breite 80→90 (Volumen 11962,3→13462,3 mm³), Rückgängig, Reiter Drucken, beendet mit 0 Restprozessen (M).
 - **Design:**
   - Klar-Tokens hell/dunkel, Kontraste ≥ 4,5:1
   - Geisto in allen Icon-Größen
@@ -169,28 +171,39 @@ Die Agentenrechte bleiben gleich: Agenten lesen und schlagen nur vor. Nachweis: 
 | Ebene | Ergebnis |
 |---|---|
 | Python | 211 bestanden, 1 übersprungen (Symlink-Recht fehlt) · `Nachweise/abschluss/pytest.txt` |
-| Browser-e2e | {E2E} · `Nachweise/abschluss/e2e-volllauf.txt` |
-| Desktopfenster | {DESKTOP_KURZ} · `Nachweise/abschluss/desktop-test.txt` |
-| Rust | {RUST} |
+| Browser-e2e | 41 bestanden, 0 fehlgeschlagen, mit echtem lokalem Modell · `Nachweise/abschluss/e2e-volllauf.txt` |
+| Desktopfenster | Klicktest bestanden (installiertes 0.3.0) · `Nachweise/abschluss/desktop-test.txt` |
+| Rust | 12 Tests bestanden, clippy ohne Warnungen, rustfmt sauber |
 
 ## Nur teilweise belegt (ehrlich)
 
 | Punkt | Was fehlt |
 |---|---|
 | ARCH-03 | Sitzungen, Aufträge und Abbruch liegen im Python-Dienst, nicht in Rust. Die Abweichung ist bewusst und dokumentiert. |
-| A-23 3D-Maus | Gerät erkannt, nur lesend geöffnet, Wiederverbinden geprüft. Echte Bewegungsberichte sind nicht beobachtet, weil niemand die Kappe bewegt hat. |
-| E-11 Prüfkörper | CLI-Slicing mit realen Werten belegt. Der Vergleich in der Bambu-Studio-**Oberfläche** fehlt, weil die Bildschirmfreigabe am Rechner bestätigt werden muss. |
-| DES-06 Icon | {DES06} |
-| TEST-05 Desktop | {TEST05} |
 | TEST-07 sauberer Rechner | Geprüft ist eine Installation aus der Paketlaufzeit ohne Entwicklungsumgebung. Der Dienst lauscht nur auf 127.0.0.1, externe Verbindungen: 0. Ein frischer Zweitrechner oder eine VM ohne Netz fehlt. |
-| TEST-08 Update | {TEST08} |
 | DES-18 | Die subjektive Gestaltungsfreigabe kann nur der Nutzer geben. |
 
 ## Kleinste nächste Handlung
 
 1. App starten und die Gestaltung freigeben oder Änderungswünsche nennen (DES-18).
-2. Im Dialog „3D-Maus“ die Kappe bewegen (A-23).
-3. Für E-11 die Freigabe für Bambu Studio am Rechner bestätigen; dann wird der Vergleich nachgetragen.
+2. SpaceMouse laden (Akku stand beim Test auf 1 %) und das Fahrgefühl prüfen.
+3. Optional: den Installer auf einem zweiten Rechner ohne Netz testen (TEST-07).
+
+## Heute zusätzlich belegt
+
+- **E-11:** Vergleich in der Bambu-Studio-Oberfläche.
+  - Oberfläche: 100 Schichten, 3,04 m, 9,21 g, 23 min 19 s.
+  - CLI: 100 Schichten, 3067 mm, 9,30 g, 18 min 36 s.
+  - Die Zeitdifferenz kommt von der anderen Druckplatte (Smooth PEI statt Cool Plate) und der Startsequenz.
+  - Nachweis: `Nachweise/abschluss/bambu-gui-vergleich.md`.
+- **TEST-08:** Update 0.2.0 → 0.3.0 still darüber installiert.
+  - Projekt unverändert, ein Deinstallationseintrag.
+  - Danach deinstalliert, Projekt bleibt erhalten.
+- **TEST-05:** Klicktest im installierten Desktopfenster.
+- **DES-06:** Geisto in der Taskleiste (`Nachweise/abschluss/taskleiste-geisto.png`).
+- **A-23:** echte SpaceMouse-Bewegung auf allen 6 Achsen (522 Berichte in 90 s).
+  - Der Akku stand auf 1 % und lieferte Ausreißer bis ±20 000.
+  - Die App begrenzt deshalb jetzt auf den Deskriptorbereich ±350 und zeigt den Akkustand mit Warnung.
 
 ## Zustand von LM Studio
 

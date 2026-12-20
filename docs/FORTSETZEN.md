@@ -72,17 +72,19 @@ Siehe `docs/ABNAHME.md`, Status `teil`/`real-offen`. Alle Funktionsblöcke A–F
 Prüfungen, die echte Hardware, einen zweiten Rechner oder den Nutzer brauchen:
 
 1. **DES-18 Gestaltungsfreigabe** durch den Nutzer (subjektiv, nur er kann sie geben).
-2. **A-23 3D-Maus:** einmal die Kappe bewegen und `GET /api/spacemouse` bzw. die Live-Anzeige im Dialog
-   „3D-Maus“ ansehen. Gerät, Öffnen und Wiederverbinden sind real belegt, echte Bewegungsberichte nicht.
-3. **E-11 Vergleich mit der Bambu-Studio-Oberfläche:** Prüfkörper-STL in Bambu Studio (GUI) mit X2D-Profilen
-   schneiden und Zeit/Gewicht/Schichten neben die CLI-Werte (18 min 36 s, 9,3 g, 100 Schichten) stellen.
-4. **TEST-07 sauberer Zweitrechner ohne Internet:** Installer auf einem frischen Windows 11 (VM oder Gerät)
+2. **TEST-07 sauberer Zweitrechner ohne Internet:** Installer auf einem frischen Windows 11 (VM oder Gerät)
    ohne Netz installieren und starten.
-5. **ARCH-03:** bewusst dokumentierte Abweichung (Sitzungen/Aufträge im Python-Dienst statt in Rust).
-6. **Auslieferung:** Code-Signatur, Paketgröße (ipython/jedi/scipy kommen als harte Abhängigkeiten von
+3. **ARCH-03:** bewusst dokumentierte Abweichung (Sitzungen/Aufträge im Python-Dienst statt in Rust).
+4. **Auslieferung:** Code-Signatur, Paketgröße (ipython/jedi/scipy kommen als harte Abhängigkeiten von
    build123d mit).
+5. **KI-Steuerung weiter ausbauen** (für Claude/Agenten, `cadwb/mcp/server.py`, `cadwb/geometry/render.py`):
+   Ideen: Bildvergleich vorher/nachher in einem Bild, Beschriftung von Flächen-IDs im Bild für gezieltes
+   `messen`, Schichtvorschau als Bild.
 
 ## Bekannte Eigenheiten
+
+- 3D-Maus: Bei fast leerem Akku sendet der SpaceMouse-Wireless-Empfänger Werte weit außerhalb ±350. Die App
+  begrenzt sie und zählt sie im Dialog als „Ausreißer“.
 
 - Projekte aus 0.1 behalten ihre gespeicherten Bezeichnungen (z. B. „Gehaeuse“). Neue Vorlagen haben echte
   Umlaute. Geänderte Vorlagenbezeichnungen ändern die Revision der Beispiele, siehe `tests/test_examples.py`.
