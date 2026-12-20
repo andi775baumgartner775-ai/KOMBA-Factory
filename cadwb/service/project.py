@@ -47,6 +47,19 @@ cad-cli check --proposal <id> --json
 cad-cli context --proposal <id> --json
 ```
 
+## Sehen und messen
+
+```powershell
+cad-cli ansicht -o bild.png --view iso --view oben
+cad-cli ansicht -o schnitt.png --section Y=25 --highlight <teil-id>
+cad-cli ansicht -o vorschlag.png --proposal <id>
+cad-cli abstand <teil-a> <teil-b> --json
+```
+
+Bilder sind Darstellung, keine Messung: Maße kommen aus `inspect`, `abstand` und der Legende (`--json`).
+Prüfe einen Vorschlag immer auch im Bild (vorher/nachher). Über MCP (`cad-mcp`) heißen die Werkzeuge
+`ansicht`, `abstand`, `skizze_loesen`, `zugang_pruefen` und `referenz_kandidaten`.
+
 Die spitzen Klammern sind Platzhalter. `base_revision` in change.json ist die aktuelle Revision aus `context`.
 Annehmen oder Verwerfen eines Vorschlags erfolgt ausschließlich durch den Benutzer in der Oberfläche.
 

@@ -82,6 +82,26 @@ Protokolle 2025-06-18, 2025-03-26 und 2024-11-05. Jede Antwort enthält einen ku
 | `vorschlag_anlegen` | Vorschlag anlegen; das einzige schreibende Werkzeug, es erzeugt nur einen Vorschlag |
 | `schnellpruefung` | Überhang, Auflage, Bauraum je Teil |
 | `schichten_berechnen`, `schichten_status` | echte Schichtberechnung mit dem gespeicherten Profil anstoßen und abfragen |
+| `komponenten_suchen`, `komponente`, `komponente_einfuegen_plan`, `komponente_tauschen_plan` | Bibliothek, Einfüge- und Tauschplan |
+| `abhaengigkeiten`, `versionen`, `variantenvergleich`, `varianten_vergleichen` | Wirkung einer Änderung, Stände und Varianten |
+| `bewegung_pruefen`, `messreihen_auswerten`, `auftrag_vorpruefen`, `arbeitskopie_pruefen` | Bewegung, Messreihen, Aufträge, Arbeitskopie |
+| **`ansicht`** | **Bild des Modells** (PNG als MCP-Bildinhalt): Ansichten `iso`, `iso_hinten`, `iso_unten`, `oben`, `unten`, `vorne`, `hinten`, `rechts`, `links` oder eigene Richtung, mehrere als Raster; Schnitt (`{axis, offset}` oder `{normal, point}`), Hervorhebung, nur bestimmte Teile, Drucklage, Stand eines Vorschlags. Dazu Legende (Farbe, Abmessungen je Teil), px/mm und Maßstabsbalken |
+| **`abstand`** | exakter Mindestabstand zweier Teile/Instanzen mit nächsten Punkten; `frei`, `berührung` oder `durchdringung` mit Überdeckungsvolumen |
+| **`skizze_loesen`** | Skizze lösen ohne zu speichern: Bestimmtheit, Konflikte, geschlossene Profile mit Fläche |
+| **`zugang_pruefen`**, **`referenz_kandidaten`** | Werkzeugzugang prüfen; Ersatzbezüge für verlorene Kanten/Flächen |
+
+### Arbeitsweise mit Bild (für Claude und andere Agenten mit Bildeingabe)
+
+1. `kontext`, dann `ansicht` mit `views: ["iso","oben","vorne"]`: Aufbau verstehen.
+2. Exakt nachmessen: `teil` (Maße), `abstand` (Spiel/Kollision), `pruefen`.
+3. Änderung als Befehle mit `arbeitskopie_pruefen` testen, dann `vorschlag_anlegen`.
+4. `ansicht` mit `proposal` und `vorschlag_vergleich`: Vorher/Nachher sehen und belegen.
+5. Bei Innenleben `section` nutzen (Schnittfläche in dunkler Teilfarbe mit roter Schraffur).
+
+Das Bild wird offline im Geometrieprozess gerechnet (NumPy-Z-Puffer, keine GPU, kein Netz, keine
+Zusatzbibliothek) und ändert nichts am Projekt. In der Shell gibt es dasselbe als
+`cad-cli ansicht -o bild.png [--view …] [--section Y=25] [--highlight teil] [--proposal id]` und
+`cad-cli abstand <a> <b>`. Endpunkte `POST /api/render` und `POST /api/distance` (Agentenrecht).
 
 Läuft die App, nutzt cad-mcp deren Dienst. Sonst öffnet es das Projekt nur für jeden Aufruf und hält
 keine Sperre. Die Annahme eines Vorschlags erfolgt immer in der App. Auf Konflikte (Revision geändert)

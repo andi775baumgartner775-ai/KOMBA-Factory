@@ -3,29 +3,20 @@
   "id": "NAV",
   "name": "Maus: Verschieben, Orbit, Zoom, Einpassen ohne Kernelaufruf",
   "status": "pass",
-  "ms": 1114,
+  "ms": 1102,
   "detail": {
-   "fps_headless_swiftshader": 57,
+   "fps_headless_swiftshader": 58,
    "api_requests_during_navigation": 0
-  }
- },
- {
-  "id": "D-07-UI",
-  "name": "Zugang: Schraubendreher zur Bodenschraube blockiert durch Deckel, Hüllkörper sichtbar, gespeichert und erneut geprüft",
-  "status": "pass",
-  "ms": 8596,
-  "detail": {
-   "ergebnis": "Schraubendreherzugang blockiert durch lid"
   }
  },
  {
   "id": "A-23-UI",
   "name": "3D-Maus: Verbindung, Bewegung nur mit Fokus, Totzone, Invertierung, Einstellungen",
   "status": "pass",
-  "ms": 11496,
+  "ms": 11273,
   "detail": {
-   "dot1": -70.40584904544397,
-   "dot2": 71.51338828424846
+   "dot1": -69.32634876476773,
+   "dot2": 73.91072004818388
   }
  }
 ]

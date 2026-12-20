@@ -19,7 +19,19 @@ def test_reports_six_axes_and_buttons():
     assert S.parse_report(rep(2, -1, 2, -350), st) and st["axes"] == [10, -20, 30, -1, 2, -350]
     assert S.parse_report(rep(1, 1, 2, 3, 4, 5, 6), st) and st["axes"] == [1, 2, 3, 4, 5, 6]     # kombinierter Bericht (12 Byte)
     assert S.parse_report(bytes([3, 0b101, 0, 0, 0]), st) and st["buttons"] == [0, 2]
-    assert not S.parse_report(bytes([0x17, 80]), st) and not S.parse_report(b"", st)            # Akku-Bericht o. ä.: ignoriert
+    assert not S.parse_report(bytes([0x17, 80]), st) and not S.parse_report(b"", st)            # Akku: keine Bewegung
+    assert st["battery"] == 80
+
+
+def test_real_receiver_report_with_outliers_is_clamped():
+    """Echter Mitschnitt SpaceMouse Wireless Receiver (PID C62F, Akku 1 %): Werte weit über dem Deskriptorbereich ±350."""
+    st = {"axes": [0] * 6, "buttons": []}
+    assert S.parse_report(bytes.fromhex("01a60106fe59335aff59ff1000"), st)
+    assert st["axes"] == [350, -350, 350, -166, -167, 16] and st["clipped"] == 1
+    assert S.parse_report(bytes.fromhex("014200f0ff2503e9ffcc00bc04"), st)       # rz 1212 -> 350
+    assert st["axes"] == [66, -16, 350, -23, 204, 350] and st["clipped"] == 2
+    S.parse_report(bytes.fromhex("17010100000000000000000000"), st)
+    assert st["battery"] == 1
 
 
 def test_reconnect_after_unplug(monkeypatch):

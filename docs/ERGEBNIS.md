@@ -84,6 +84,22 @@ Ein Druck wurde nie gestartet. Es gibt keine Cloud, keine Telemetrie, kein Konto
   - Annahme nur durch den Menschen, geprüft per Basisrevision und content_hash
   - verbotene Befehle werden serverseitig abgewiesen
 
+### KI-Steuerung für Claude (Zusatzauftrag)
+
+Damit ein Agent wie Claude CAD-Arbeit wirklich *sehen* und *nachmessen* kann, gibt es fünf neue
+Lesewerkzeuge in `cad-mcp` (und als `cad-cli ansicht` / `cad-cli abstand`). Alles läuft lokal und kostenlos:
+eigener NumPy-Renderer, keine GPU, kein Netz, keine Zusatzbibliothek.
+- **`ansicht`:** PNG des Modells als MCP-Bildinhalt.
+  - 9 Normansichten oder eine eigene Richtung, mehrere als Raster
+  - Schnitt mit schraffierter Schnittfläche, Hervorhebung, Teilauswahl
+  - Drucklage und Stand eines Vorschlags (vorher/nachher)
+  - Legende mit Farbe und Abmessungen je Teil, px/mm und Maßstabsbalken
+- **`abstand`:** exakter Kernel-Mindestabstand mit nächsten Punkten; frei, Berührung oder Durchdringung mit Volumen.
+- **`skizze_loesen`, `zugang_pruefen`, `referenz_kandidaten`:** bisher nur über HTTP, jetzt direkt für Agenten.
+
+Die Agentenrechte bleiben gleich: Agenten lesen und schlagen nur vor. Nachweis: `tests/test_mcp.py`
+(Bild, Schnitt, Fehlerfälle, Revision unverändert), Beispielbilder in `Nachweise/abschluss/agent-ansicht-*.png`.
+
 ### C · Bibliothek und Import
 
 - **Bibliothek** mit Quelle, Lizenz und bestätigten bzw. unbekannten Werten; nichts wird geschätzt.
@@ -152,7 +168,7 @@ Ein Druck wurde nie gestartet. Es gibt keine Cloud, keine Telemetrie, kein Konto
 
 | Ebene | Ergebnis |
 |---|---|
-| Python | 208 bestanden, 1 übersprungen (Symlink-Recht fehlt) · `Nachweise/abschluss/pytest.txt` |
+| Python | 211 bestanden, 1 übersprungen (Symlink-Recht fehlt) · `Nachweise/abschluss/pytest.txt` |
 | Browser-e2e | {E2E} · `Nachweise/abschluss/e2e-volllauf.txt` |
 | Desktopfenster | {DESKTOP_KURZ} · `Nachweise/abschluss/desktop-test.txt` |
 | Rust | {RUST} |

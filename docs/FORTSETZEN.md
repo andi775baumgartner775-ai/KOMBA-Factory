@@ -22,7 +22,7 @@ im Repository `andi775baumgartner775-ai/KOMBA-Factory`.
 .venv\Scripts\python.exe -m pytest -q
 ```
 
-Erwartet (7–9 min): 208 bestanden, 1 übersprungen (Symlink-Recht) mit laufendem LM Studio; ohne LM Studio
+Erwartet (3–9 min): 211 bestanden, 1 übersprungen (Symlink-Recht) mit laufendem LM Studio; ohne LM Studio
 wird zusätzlich der echte Geisto-Lauf übersprungen. Tests mit Bambu Studio, 3D-Maus und Windows-Spracherkennung
 laufen nur, wo das jeweilige Gerät/Programm vorhanden ist.
 
@@ -58,7 +58,7 @@ Weglassen je Bedingung), Geometrie in `cadwb/geometry/sketchgeo.py` (auch geneig
 assoziative Projektion `source`), Endpunkte `/api/sketch/solve` und `/api/sketch/refs`.
 
 Weitere Bausteine (0.3): Baugruppen/Bewegung `cadwb/geometry/assembly.py`, Zugang `cadwb/geometry/access.py`,
-Rekonstruktion `cadwb/geometry/reconstruct.py`, Bibliothek `cadwb/library`, Lernen `cadwb/learning`, Kalibrierkörper `cadwb/geometry/calibration.py`, 3D-Maus
+Rekonstruktion `cadwb/geometry/reconstruct.py`, Bibliothek `cadwb/library`, Lernen `cadwb/learning`, Kalibrierkörper `cadwb/geometry/calibration.py`, Agentenbild/Abstand `cadwb/geometry/render.py` (MCP `ansicht`/`abstand`), 3D-Maus
 `cadwb/service/spacemouse.py` (Windows-HID, nur lesend), Sprache `cadwb/service/speech.py` + `speech.ps1`
 (System.Speech offline), Zeitachsen-Zweige `timeline_branch` in `cadwb/core/commands.py`.
 

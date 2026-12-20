@@ -155,3 +155,79 @@ def test_mcp_components_dependencies_variants(tmp_path):
         assert err
     finally:
         c.close()
+
+
+def test_mcp_agent_view_distance_sketch(tmp_path):
+    """KI-Steuerung für Agenten: Bild (MCP-Bildinhalt), Schnitt, exakter Abstand, Skizze lösen, Rechte unverändert."""
+    import base64
+    proj = create_project(tmp_path / "MCP Ansicht", "enclosure")
+    env = {**os.environ, "PYTHONPATH": str(ROOT), "CADWB_STATE_DIR": os.environ["CADWB_STATE_DIR"]}
+    c = Client(proj, env)
+    try:
+        c.rpc("initialize", {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "t", "version": "1"}})
+        tools = {t["name"]: t for t in c.rpc("tools/list")["result"]["tools"]}
+        for n in ("ansicht", "abstand", "skizze_loesen", "zugang_pruefen", "referenz_kandidaten"):
+            assert tools[n]["annotations"]["readOnlyHint"] is True
+        r = c.rpc("tools/call", {"name": "ansicht", "arguments": {"views": ["iso", "oben"], "width": 320, "height": 240,
+                                                                     "section": {"axis": "Y", "offset": 25}}})["result"]
+        assert not r["isError"]
+        body = json.loads(r["content"][0]["text"])
+        img = [x for x in r["content"] if x["type"] == "image"]
+        assert len(img) == 1 and img[0]["mimeType"] == "image/png"
+        png = base64.b64decode(img[0]["data"])
+        assert png[:8] == b"\x89PNG\r\n\x1a\n" and "png_b64" not in body["data"]
+        assert body["data"]["size"] == [644, 240]
+        legend = {x["id"]: x for x in body["data"]["legend"]}
+        assert set(legend) == {"case", "lid"} and legend["case"]["bbox_mm"]["max"][0] > legend["case"]["bbox_mm"]["min"][0]
+        assert body["data"]["views"][1]["direction"] == [0.0, 0.0, 1.0]
+        # unbekannte Ansicht / unbekanntes Teil: saubere Fehler
+        bad, err = c.tool("ansicht", views=["schräg"])
+        assert err and bad["errors"][0]["code"] == "SCHEMA_INVALID"
+        bad, err = c.tool("ansicht", highlight=["gibtsnicht"])
+        assert err and bad["errors"][0]["code"] == "NOT_FOUND"
+        d, err = c.tool("abstand", a="case", b="lid")
+        assert not err and d["data"]["exact"] and d["data"]["state"] in ("berührung", "frei")
+        sk = {"plane": {"base": "XY"}, "entities": [
+            {"id": "l1", "type": "line", "p1": [0, 0], "p2": [10, 0]}, {"id": "l2", "type": "line", "p1": [10, 0], "p2": [10, 10]},
+            {"id": "l3", "type": "line", "p1": [10, 10], "p2": [0, 10]}, {"id": "l4", "type": "line", "p1": [0, 10], "p2": [0, 0]}],
+            "constraints": []}
+        s, err = c.tool("skizze_loesen", sketch=sk)
+        assert not err, s
+        assert s["data"]["profiles"] and abs(s["data"]["profiles"][0]["area"] - 100) < 1e-6
+        # Rechte: Bild ändert nichts, Revision gleich
+        k1, _ = c.tool("kontext")
+        c.tool("ansicht")
+        k2, _ = c.tool("kontext")
+        assert k1["revision"] == k2["revision"]
+    finally:
+        c.close()
+
+
+def test_render_print_mode_highlight_and_direction():
+    from cadwb.core.templates import enclosure
+    from cadwb.geometry.ops import op_render
+    import numpy as np
+    r = op_render(enclosure(), mode="print", highlight=["lid"], direction=[1, 1, 1], width=200, height=160)
+    assert r["views"][0]["view"] == "eigene" and r["mode"] == "print"
+    assert abs(np.linalg.norm(r["views"][0]["direction"]) - 1) < 1e-3
+    assert r["views"][0]["px_per_mm"] > 0 and r["views"][0]["scale_bar_mm"] in (1, 2, 5, 10, 20, 50, 100, 200, 500)
+
+
+def test_cli_ansicht_and_abstand(tmp_path):
+    proj = create_project(tmp_path / "CLI Ansicht", "pruefkoerper")
+    env = {**os.environ, "PYTHONPATH": str(ROOT), "CADWB_STATE_DIR": os.environ["CADWB_STATE_DIR"]}
+    out = tmp_path / "bilder" / "schnitt.png"
+    cmd = [sys.executable, "-m", "cadwb.cli.main", "--json", "--project", str(proj)]
+    r = subprocess.run(cmd + ["ansicht", "-o", str(out), "--view", "iso", "--view", "vorne", "--section", "Y=10",
+                              "--part", "koerper", "--width", "300", "--height", "200"],
+                       capture_output=True, text=True, encoding="utf-8", env=env, cwd=str(ROOT))
+    assert r.returncode == 0, r.stderr
+    body = json.loads(r.stdout)
+    assert body["ok"] and out.read_bytes()[:4] == b"\x89PNG" and "png_b64" not in body["data"]
+    assert body["data"]["section"] == {"axis": "Y", "offset": 10.0}
+    # nie überschreiben
+    r = subprocess.run(cmd + ["ansicht", "-o", str(out)], capture_output=True, text=True, encoding="utf-8", env=env, cwd=str(ROOT))
+    assert r.returncode != 0 and json.loads(r.stdout)["errors"][0]["code"] == "TARGET_EXISTS"
+    r = subprocess.run(cmd + ["abstand", "koerper", "zu_gross"], capture_output=True, text=True, encoding="utf-8", env=env, cwd=str(ROOT))
+    d = json.loads(r.stdout)
+    assert d["ok"] and d["data"]["state"] == "frei" and d["data"]["distance_mm"] > 0

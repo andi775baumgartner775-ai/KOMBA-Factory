@@ -732,6 +732,32 @@ def create_app(state: State) -> FastAPI:
                                      plane=b.get("plane") or {}, before=str(before) if before else None)
         return handle(request, fn)
 
+    @app.post("/api/render")
+    async def post_render(request: Request) -> JSONResponse:
+        """Bild des Modells für Agenten (PNG base64, Legende mit Farben und Abmessungen). Ändert nichts."""
+        b = await _safe_body(request)
+        if isinstance(b, JSONResponse):
+            return b
+
+        def fn() -> Any:
+            m, _ = model_for(b.get("proposal"))
+            kw = {k: b[k] for k in ("views", "width", "height", "highlight", "section", "mode", "parts", "direction") if k in b}
+            return state.engine.call("render", timeout=120, model_data=dump_model(m), **kw)
+        return handle(request, fn)
+
+    @app.post("/api/distance")
+    async def post_distance(request: Request) -> JSONResponse:
+        """Exakter Mindestabstand zweier Teile/Instanzen (frei/berührung/durchdringung). Ändert nichts."""
+        b = await _safe_body(request)
+        if isinstance(b, JSONResponse):
+            return b
+
+        def fn() -> Any:
+            m, _ = model_for(b.get("proposal"))
+            return state.engine.call("distance", model_data=dump_model(m), a=str(b.get("a", "")), b=str(b.get("b", "")),
+                                     mode=b.get("mode", "assembly"))
+        return handle(request, fn)
+
     @app.post("/api/measure")
     async def post_measure(request: Request) -> JSONResponse:
         b = await _safe_body(request)

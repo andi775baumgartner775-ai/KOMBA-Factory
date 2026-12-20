@@ -6,7 +6,10 @@ Die Oberfläche holt den Zustand (6 Achsen, Tasten) und wendet Empfindlichkeit, 
 nur solange ihr Fenster den Fokus hat.
 
 Berichtsformat 3Dconnexion: ID 1 = Verschiebung x,y,z (int16 LE) – bei neueren Geräten mit Drehung im selben Bericht
-(12 Byte); ID 2 = Drehung rx,ry,rz; ID 3 = Tasten (Bitmaske).
+(12 Byte); ID 2 = Drehung rx,ry,rz; ID 3 = Tasten (Bitmaske); ID 23 (0x17) = Akkustand 0–100 % (Usage Page 6).
+Logischer Bereich laut HID-Deskriptor ±350. Gemessen am echten SpaceMouse Wireless Receiver (PID C62F) bei 1 % Akku:
+Werte bis ±20 000 – deshalb werden die Achsen auf den Deskriptorbereich begrenzt und gezählt, damit ein Ausreißer
+die Ansicht nicht wegschleudert.
 """
 from __future__ import annotations
 
@@ -26,14 +29,26 @@ def parse_report(data: bytes, state: dict[str, Any]) -> bool:
     if not data:
         return False
     rid = data[0]
+    lim = int(AXIS_MAX)
+
+    def clamp(vals: tuple[int, ...]) -> list[int]:
+        return [max(-lim, min(lim, v)) for v in vals]
+    if rid in (1, 2) and len(data) >= 7:                # je Bericht höchstens einmal als Ausreißer zählen
+        n = 6 if rid == 1 and len(data) >= 13 else 3
+        vals = struct.unpack_from("<" + "h" * n, data, 1)
+        if any(abs(v) > lim for v in vals):
+            state["clipped"] = state.get("clipped", 0) + 1
     if rid == 1 and len(data) >= 7:
-        state["axes"][0:3] = list(struct.unpack_from("<hhh", data, 1))
+        state["axes"][0:3] = clamp(struct.unpack_from("<hhh", data, 1))
         if len(data) >= 13:
-            state["axes"][3:6] = list(struct.unpack_from("<hhh", data, 7))
+            state["axes"][3:6] = clamp(struct.unpack_from("<hhh", data, 7))
         return True
     if rid == 2 and len(data) >= 7:
-        state["axes"][3:6] = list(struct.unpack_from("<hhh", data, 1))
+        state["axes"][3:6] = clamp(struct.unpack_from("<hhh", data, 1))
         return True
+    if rid == 0x17 and len(data) >= 2:                  # Akkustand (Battery Strength, 0–100)
+        state["battery"] = min(int(data[1]), 100)
+        return False                                    # keine Bewegung: Folgezähler bleibt
     if rid == 3 and len(data) >= 2:
         mask = int.from_bytes(data[1:min(len(data), 5)], "little")
         state["buttons"] = [i for i in range(32) if mask >> i & 1]
@@ -47,7 +62,7 @@ class SpaceMouse:
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self.state: dict[str, Any] = {"connected": False, "device": None, "axes": [0] * 6, "buttons": [], "seq": 0,
-                                      "reports": 0, "last_report": None, "reconnects": 0, "error": None}
+                                      "reports": 0, "last_report": None, "reconnects": 0, "error": None, "battery": None, "clipped": 0}
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
         self.enabled = os.name == "nt" and os.environ.get("CADWB_NO_SPACEMOUSE") != "1"

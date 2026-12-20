@@ -549,7 +549,22 @@ def op_probe(model_data: dict[str, Any], motion: str, q: float, phase: str | Non
     return export_probe(Path(out_dir), revision, bodies, info, root=Path(root) if root else None)
 
 
+def op_render(model_data: dict[str, Any], **kw: Any) -> dict[str, Any]:
+    """Agentenbild: offline gerendert (siehe render.py)."""
+    from .render import render
+    model, mb = _get(model_data)
+    return render(model, mb, **kw)
+
+
+def op_distance(model_data: dict[str, Any], a: str, b: str, mode: str = "assembly") -> dict[str, Any]:
+    """Exakter Mindestabstand zweier Teile/Instanzen mit nächsten Punkten (Kernel)."""
+    from .render import distance
+    model, mb = _get(model_data)
+    return distance(model, mb, a, b, mode)
+
+
 OPS = {
+    "render": op_render, "distance": op_distance,
     "access": op_access, "finding": op_finding, "probe": op_probe, "islands": op_islands, "split_plan": op_split_plan, "orientations": op_orientations, "ref_candidates": op_ref_candidates, "calibration": op_calibration, "import_probe": op_import_probe, "reconstruct": op_reconstruct, "motion": op_motion, "kinematics": op_kinematics, "build": op_build, "report": op_report, "metrics": op_metrics, "export": op_export, "testfit": op_testfit,
        "selector": op_selector, "sketch_refs": op_sketch_refs, "measure": op_measure, "pins": op_pins, "printcheck": op_printcheck, "print_stl": op_print_stl, "ping": op_ping, "sleep": op_sleep}
 

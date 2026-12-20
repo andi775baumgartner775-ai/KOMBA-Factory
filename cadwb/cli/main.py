@@ -295,6 +295,68 @@ def export(format: list[str] = typer.Option(["stl", "step"], "--format", help="s
     _run("POST", "/api/export", {"formats": format, "parts": part or None, "step_per_part": step_per_part, "confirm": confirm})
 
 
+@app.command()
+def ansicht(out: Path = typer.Option(..., "--out", "-o", help="Ziel-PNG (wird nicht überschrieben)"),
+            view: list[str] = typer.Option(["iso"], "--view", help="iso, iso_hinten, iso_unten, oben, unten, vorne, hinten, rechts, links"),
+            width: int = typer.Option(900), height: int = typer.Option(700),
+            highlight: Optional[list[str]] = typer.Option(None, "--highlight", help="Teile hervorheben"),
+            part: Optional[list[str]] = typer.Option(None, "--part", help="Nur diese Teile"),
+            section: Optional[str] = typer.Option(None, help="Schnitt, z. B. Y=25 (kameraseitige Hälfte weg) oder -X=10 (feste Seite: Teil mit X>10 bleibt)"),
+            mode: str = typer.Option("assembly", help="assembly oder print"),
+            proposal: Optional[str] = typer.Option(None, help="Stand eines Vorschlags zeigen")) -> None:
+    """Bild des Modells als PNG (für Agenten und Dokumentation). Ändert nichts am Projekt."""
+    import base64
+    sec = None
+    if section:
+        flip = section.startswith("-")
+        ax, _, off = section.lstrip("-").partition("=")
+        try:
+            sec = {"axis": ax.upper(), "offset": float(off or 0)}
+            if flip:
+                sec["flip"] = True
+        except ValueError:
+            _emit({"ok": False, "revision": None, "data": None, "warnings": [],
+                   "errors": [{"code": "SCHEMA_INVALID", "path": "section", "message": "Schnitt als ACHSE=mm, z. B. Y=25"}]})
+    if out.exists():
+        _emit({"ok": False, "revision": None, "data": None, "warnings": [],
+               "errors": [{"code": "TARGET_EXISTS", "path": "out", "message": f"'{out.name}' existiert bereits"}]})
+    body = {"views": view, "width": width, "height": height, "highlight": highlight or None, "parts": part or None,
+            "section": sec, "mode": mode, "proposal": proposal}
+    body = {k: v for k, v in body.items() if v is not None}
+
+    def save(res: dict[str, Any]) -> dict[str, Any]:
+        if res.get("ok"):
+            d = res["data"]
+            out.parent.mkdir(parents=True, exist_ok=True)
+            with open(out, "xb") as f:
+                f.write(base64.b64decode(d.pop("png_b64")))
+            d["file"] = str(out.resolve())
+        return res
+    try:
+        b = _backend(True)
+    except CadError as e:
+        _emit({"ok": False, "revision": None, "data": None, "warnings": [], "errors": e.to_list()})
+        return
+    try:
+        res = save(b.request("POST", "/api/render", body))
+    except CadError as e:
+        res = {"ok": False, "revision": None, "data": None, "warnings": [], "errors": e.to_list()}
+    finally:
+        b.close()
+    _emit(res, lambda r: print(f"{r['data']['file']}  ({r['data']['size'][0]}×{r['data']['size'][1]} px, "
+                                  + ", ".join(f"{x['id']} {x['color']}" for x in r['data']['legend']) + ")"))
+
+
+@app.command()
+def abstand(a: str = typer.Argument(..., help="Teil/Instanz A"), b: str = typer.Argument(..., help="Teil/Instanz B"),
+            mode: str = typer.Option("assembly"), proposal: Optional[str] = typer.Option(None)) -> None:
+    """Exakter Mindestabstand zweier Teile (frei, berührung, durchdringung)."""
+    body = {"a": a, "b": b, "mode": mode}
+    if proposal:
+        body["proposal"] = proposal
+    _run("POST", "/api/distance", body)
+
+
 def main() -> None:
     _utf8_streams()
     try:

@@ -61,7 +61,9 @@ export function SpaceMouseDialog(props: { state: any; settings: SmSettings; onCh
   return (
     <Dialog title="3D-Maus" onClose={props.onClose} testid="dlg-spacemouse"
       footer={<><button onClick={() => set(SM_DEFAULT)} data-testid="sm-reset">Standard</button><button className="primary" onClick={props.onClose}>Schließen</button></>}>
-      <p data-testid="sm-status">{!st ? "Dienst wird gefragt…" : st.connected ? <>Verbunden: <b>{st.device?.name}</b> (VID {st.device?.vid}, PID {st.device?.pid}){st.reconnects ? ` · ${st.reconnects}× neu verbunden` : ""}</>
+      <p data-testid="sm-status">{!st ? "Dienst wird gefragt…" : st.connected ? <>Verbunden: <b>{st.device?.name}</b> (VID {st.device?.vid}, PID {st.device?.pid}){st.reconnects ? ` · ${st.reconnects}× neu verbunden` : ""}
+          {st.battery != null && <> · <span data-testid="sm-battery" className={st.battery < 15 ? "sm-low" : undefined}>Akku {st.battery} %{st.battery < 15 ? " – bitte laden, Werte werden unzuverlässig" : ""}</span></>}
+          {st.clipped ? <> · <span data-testid="sm-clipped">{st.clipped} Ausreißer begrenzt</span></> : null}</>
         : !st.supported ? "3D-Maus wird auf diesem System nicht unterstützt (nur Windows) oder ist abgeschaltet."
         : <>Kein Gerät erkannt – wird alle 2 s neu gesucht. {st.error ?? ""}</>}</p>
       <Row label="Aktiv"><input type="checkbox" checked={s.enabled} onChange={(e) => set({ enabled: e.target.checked })} data-testid="sm-enabled" /></Row>

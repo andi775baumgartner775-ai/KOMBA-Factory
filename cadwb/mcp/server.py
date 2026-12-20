@@ -94,7 +94,8 @@ def build_tools() -> list[Tool]:
                       "tools": [t.name for t in TOOLS],
                       "agent_forbidden": ["Vorschläge annehmen", "Undo/Redo", "Einstellungen und Druckprofile", "Sperren",
                                           "Anforderungen", "Grenzen", "Prüfregeln", "Ressourcen", "beliebiger Code", "Druckstart"],
-                      "workflow": "kontext → teil/pruefen → vorschlag_anlegen → vorschlag_vergleich; Annahme nur durch den Menschen in der App",
+                      "workflow": "kontext → ansicht (sehen) → teil/abstand/pruefen (exakt) → arbeitskopie_pruefen → vorschlag_anlegen → "
+                                  "ansicht mit proposal + vorschlag_vergleich; Annahme nur durch den Menschen in der App",
                       "not_available": []},
                       "errors": [], "warnings": []}))
     T.append(Tool("kontext", "Projektstand kurz: Revision, Teile, Parameter (änderbar/gesperrt/abgeleitet), offene Pins, Anforderungen.",
@@ -165,10 +166,48 @@ def build_tools() -> list[Tool]:
                   _schema({"base_revision": {"type": "string"}, "commands": {"type": "array", "items": {"type": "object"}},
                            "auftrag": {"type": "object"}}, ["base_revision", "commands"]),
                   lambda b, a: b.request("POST", "/api/workcopy/check", a)))
+    # ---- Sehen und Messen (für Agenten gebaut: Bild + exakte Werte)
+    view_props = {
+        "views": {"type": "array", "items": {"type": "string", "enum": ["iso", "iso_hinten", "iso_unten", "oben", "unten", "vorne", "hinten", "rechts", "links"]},
+                  "maxItems": 6, "description": "Ansichten; mehrere = Raster in einem Bild (Standard ['iso'])"},
+        "width": {"type": "integer", "description": "Breite je Ansicht in px (160–2400, Standard 900)"},
+        "height": {"type": "integer", "description": "Höhe je Ansicht in px (Standard 700)"},
+        "highlight": {"type": "array", "items": {"type": "string"}, "description": "Teile/Instanzen hervorheben, Rest blass"},
+        "parts": {"type": "array", "items": {"type": "string"}, "description": "nur diese Teile/Instanzen zeigen"},
+        "section": {"type": "object", "description": "Schnitt: {axis:'X'|'Y'|'Z', offset:mm} oder {normal:[x,y,z], point:[x,y,z]}; ohne flip wird die kameraseitige Hälfte entfernt, mit flip:false/true bleibt die Seite fest (false: Teil hinter der Normalen bleibt)"},
+        "mode": {"type": "string", "enum": ["assembly", "print"], "description": "Montagelage (Standard) oder Drucklage"},
+        "direction": {"type": "array", "items": {"type": "number"}, "description": "eigene Blickrichtung [x,y,z] vom Modell zum Auge"},
+        "proposal": _PROP}
+    T.append(Tool("ansicht", "Bild des Modells (PNG): Ansichten iso/oben/vorne/…, Schnitt, Hervorhebung, Drucklage. Dazu Legende "
+                  "mit Farbe und Abmessungen je Teil, Maßstab (px/mm). Zum Sehen – Maße exakt über abstand/teil.",
+                  _schema(view_props), lambda b, a: b.request("POST", "/api/render", a)))
+    T.append(Tool("abstand", "Exakter Mindestabstand zweier Teile/Instanzen mit nächsten Punkten: frei, berührung oder "
+                  "durchdringung (mit Überdeckungsvolumen).",
+                  _schema({"a": {"type": "string"}, "b": {"type": "string"}, "mode": {"type": "string", "enum": ["assembly", "print"]},
+                           "proposal": _PROP}, ["a", "b"]),
+                  lambda b, a: b.request("POST", "/api/distance", a)))
+    T.append(Tool("skizze_loesen", "Skizze lösen ohne zu speichern: Status (voll/unter/überbestimmt/widersprüchlich), freie "
+                  "Elemente, Konflikte, geschlossene Profile mit Fläche. Vor vorschlag_anlegen mit Skizzen nutzen.",
+                  _schema({"sketch": {"type": "object", "description": "Sketch nach Schema (plane, entities, constraints)"}}, ["sketch"]),
+                  lambda b, a: b.request("POST", "/api/sketch/solve", a)))
+    T.append(Tool("zugang_pruefen", "Zugang mit Hüllkörper prüfen (schraubendreher, stecker, kabel, wartung): je Teil frei/knapp/"
+                  "blockiert mit Abstand bzw. Überdeckung. spec oder id einer gespeicherten Prüfung.",
+                  _schema({"spec": {"type": "object"}, "id": {"type": "string"}}),
+                  lambda b, a: _strip_mesh(b.request("POST", "/api/access/check", a))))
+    T.append(Tool("referenz_kandidaten", "Ersatzkandidaten für einen verlorenen Kanten-/Flächenbezug eines Schritts, optional auf "
+                  "dem Stand nach commands (noch nicht übernommen).",
+                  _schema({"part": {"type": "string"}, "feature": {"type": "string"}, "commands": {"type": "array"}}, ["part", "feature"]),
+                  lambda b, a: b.request("POST", "/api/reference/candidates", a)))
     T.append(Tool("varianten_vergleichen", "Mehrere Vorschläge (Varianten) nebeneinander: Parameter, Maße, Prüfstatus.",
                   _schema({"ids": {"type": "array", "items": {"type": "string"}, "maxItems": 6}}, ["ids"]),
                   lambda b, a: b.request("GET", "/api/variants/compare?" + urllib.parse.urlencode({"ids": ",".join(a.get("ids") or [])}))))
     return T
+
+
+def _strip_mesh(res: dict[str, Any]) -> dict[str, Any]:
+    if res.get("ok") and isinstance(res.get("data"), dict):
+        res["data"].pop("mesh", None)
+    return res
 
 
 def _short_motion(res: dict[str, Any]) -> dict[str, Any]:
@@ -291,8 +330,14 @@ def _validate(schema: dict[str, Any], args: dict[str, Any]) -> str | None:
 
 def _content(res: dict[str, Any], is_error: bool) -> dict[str, Any]:
     compact = {k: res.get(k) for k in ("ok", "revision", "data", "warnings", "errors") if res.get(k) not in (None, [], "")}
-    return {"content": [{"type": "text", "text": json.dumps(compact, ensure_ascii=False, separators=(",", ":"))}],
-            "structuredContent": compact, "isError": is_error}
+    image = None
+    if isinstance(compact.get("data"), dict) and "png_b64" in compact["data"]:
+        compact["data"] = dict(compact["data"])
+        image = compact["data"].pop("png_b64")                     # Bild als MCP-Bildinhalt, nicht als Text
+    content: list[dict[str, Any]] = [{"type": "text", "text": json.dumps(compact, ensure_ascii=False, separators=(",", ":"))}]
+    if image:
+        content.append({"type": "image", "data": image, "mimeType": "image/png"})
+    return {"content": content, "structuredContent": compact, "isError": is_error}
 
 
 def main(argv: list[str] | None = None) -> None:
