@@ -1,13 +1,31 @@
 [
  {
-  "id": "A-03-UI",
-  "name": "Skizze auf schräger Fläche und assoziativ projizierte Kreiskante",
+  "id": "NAV",
+  "name": "Maus: Verschieben, Orbit, Zoom, Einpassen ohne Kernelaufruf",
   "status": "pass",
-  "ms": 21148,
+  "ms": 1114,
   "detail": {
-   "v0": 23318.628331,
-   "v1": 23356.327442,
-   "v2": 23214.955773
+   "fps_headless_swiftshader": 57,
+   "api_requests_during_navigation": 0
+  }
+ },
+ {
+  "id": "D-07-UI",
+  "name": "Zugang: Schraubendreher zur Bodenschraube blockiert durch Deckel, Hüllkörper sichtbar, gespeichert und erneut geprüft",
+  "status": "pass",
+  "ms": 8596,
+  "detail": {
+   "ergebnis": "Schraubendreherzugang blockiert durch lid"
+  }
+ },
+ {
+  "id": "A-23-UI",
+  "name": "3D-Maus: Verbindung, Bewegung nur mit Fokus, Totzone, Invertierung, Einstellungen",
+  "status": "pass",
+  "ms": 11496,
+  "detail": {
+   "dot1": -70.40584904544397,
+   "dot2": 71.51338828424846
   }
  }
 ]

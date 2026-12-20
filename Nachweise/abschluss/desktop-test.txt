@@ -1,0 +1,6 @@
+Fenster mit Startseite nach 6.1 s · http://127.0.0.1:57828/
+Projekt per Klick angelegt: C:\Users\andi7\AppData\Local\Temp\kf-desktoptest-1797803752630
+Parameter width 80 → 90: Volumen 11962.3 → 13462.3 mm³
+Rückgängig per Klick: Volumen wieder 11962.3 mm³
+Reiter Drucken per Klick geöffnet
+Fenster beendet, Restprozesse: 0 (3.9 s)

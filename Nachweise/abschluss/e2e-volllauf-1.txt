@@ -1,0 +1,47 @@
+PASS NAV Maus: Verschieben, Orbit, Zoom, Einpassen ohne Kernelaufruf
+PASS A02 Gehäusebreite in UI von 80 auf 90
+PASS PERF 20 warme Maßänderungen über die UI (Median, P95)
+PASS A10-UI Worker beenden, zehn schnelle Änderungen, UI bleibt bedienbar
+PASS A03 Gleiche Änderung als CLI-Vorschlag, Annahme in der UI
+PASS A04 Deckel pinnen, Spiel 0,25 vorschlagen, prüfen, verwerfen
+PASS A05 Während offener Vorschau anderes Maß ändern -> Konflikt
+PASS A14 Ohne Agent und Vorlage: Platte, Bohrung, Fase, zweites Teil per Maus; messen, exportieren
+PASS M4-UI Favoriten, Druckraum, Referenzkörper + ausgeblendetes Druckteil im Export (A08), Spieltest (A12), Drucknotiz, Variante
+PASS LIVE Externe Vorschläge erscheinen ohne F5 (<= 5 s); Eingabe, Kamera, Auswahl, Vergleich bleiben; keine Annahme; Konflikt greift
+PASS PREVIEW Ungültige Eingabe -> Korrektur -> Enter sowie Esc; verspätete Antworten erscheinen nicht wieder
+PASS E-UI Drucken: Profil wählen, Schnellprüfung mit Overlay, echte Schichtberechnung, Schichtansicht, Veraltung nach Drehen
+PASS A-SK Skizze per Maus: Rechteck + Kreis, Bedingungen, Maße mit Parameter, Konflikt, Extrusion, Bearbeiten, Fläche, Rotation
+PASS A-FEAT Muster, Spiegeln, Unterdrücken, Rücksprung, Wandung, Senkung und Loft per Oberfläche
+PASS D-MOT Gelenk, Instanz, Bewegung anlegen, Weg prüfen, Kollision/Engstelle zeigen, Wiedergabe, Stellung speichern
+PASS C-LIB Bibliothek suchen, Werte/Status, Einfügen mit Messwerten, Bestand, Motortausch, Import STL/DXF, Bild kalibrieren
+PASS F-LERN Kalibrierkörper, Messreihe aus Sollwerten, Korrekturvorschlag mit Datenbasis, Notiz mit Fehlschlag/Stelle/Foto
+PASS A-UI Einheiten bei der Eingabe, anpassbare Kürzel mit Konfliktprüfung, Layout einklappen/ziehen/merken/zurücksetzen
+PASS A-24 Abnahme A: leeres Projekt → Gehäuse mit Deckel ohne KI, 80→90 mit Referenzverlust (sichtbar, reparierbar), Undo/Redo, Speichern/Öffnen, Export
+PASS E-ORIENT Drucklagen vergleichen: Ziele, Zielkonflikt, Last längs/quer, Übernahme nur per Klick
+PASS E-VAR Druckvarianten: zu großes Teil teilen mit Passstiften, Hälften erneut geprüft; Tropfenbohrung per Dialog
+PASS E-13 Leitfall 1 „Vom Druckfehler zum Maß“: Insel finden, Stelle zeigen, Pin an KI, Variante mit Druckvergleich (gleiches Profil), Annahme, Undo
+PASS B-18 Abnahme B: Pin + Strg-Auswahl + Leertaste an Geisto (lokales Ersatzmodell) und externer CLI-Agent am selben Pin; Mensch ändert Maß -> beide veraltet; neuer Vorschlag angenommen + Undo; Autonom: Konflikt vorab, zwei Varianten, Vergleich
+PASS PERF-GPU Leistung auf echter Grafikkarte (Chrome sichtbar, 1920×1080): Referenzgehäuse fps, 30-Komponenten-Baugruppe fps, Eingabereaktion P95 bei laufendem Slice
+PASS DES-UI Gestaltung: Beispiel von der Startseite direkt offen, Projektzeile mit Speicherstand/Aufgaben/Export, Bereiche nach Kontext, Kanten/Schatten/Prüfmodus, Druckstatus, Geisto-Zustände mit reduzierter Bewegung
+PASS DES-A11Y Tastatur, sichtbarer Fokus, zugängliche Namen, keine toten Knöpfe, keine rohen Ausnahmen/Prozente; Zustände leer/ladend/ungültig/veraltet/schreibgeschützt/wiederhergestellt
+PASS DES-SHOTS Screenshots hell/dunkel: Startseite, Werkstück, Drucken, Geisto in 1280×720, 1366×768 @125 %, 1920×1080, 1920×1080 @150 %, 2560×1440; ohne Überlauf, Ansicht gefüllt
+PASS ARCH-07-UI v1-Projekt: schreibgeschützt mit Hinweis, Vorprüfung, Übernahme als Kopie, Original unverändert
+PASS D-10-UI Leitfall 3 in der Oberfläche: klemmende Führung beim Rückhub -> Befund (Teil, Revision, Stellung, Profil), berechnete Hypothese, Schichtrichtung, Probekörper, Messung, Vergleich, Bestätigung mit Beleg
+PASS A-12 Ziehgriffe: Teil wählen -> Griff ziehen mit Live-Vorschau und Maßanzeige -> Loslassen = ein Undo-Schritt; Esc bricht ab; gebundenes Maß ändert den Parameter
+PASS E-02 Drucklage je Instanz: Instanz mit eigener Drucklage anlegen, Montagelage unverändert, Export als eigenes Druckobjekt
+PASS ARCH-04-UI Neuaufbau scheitert (Zeitlimit): letzte gültige Ansicht bleibt mit Hinweis, Erneut berechnen holt den aktuellen Stand
+PASS E-01-UI Profilwerte: Gruppen sichtbar, Schichthöhe überschreiben, ungültig abgewiesen, Zurücksetzen auf Profilwert
+PASS C-06-UI Eigenes Filamentprofil importieren, erscheint als (eigen) in der Auswahl, Ersetzen nur bewusst
+FAIL D-07-UI Zugang: Schraubendreher zur Bodenschraube blockiert durch Deckel, Hüllkörper sichtbar, gespeichert und erneut geprüft
+  {"ok":false,"revision":null,"data":null,"warnings":[],"errors":[{"code":"TARGET_EXISTS","path":"","message":"In diesem Ordner liegt bereits ein Projekt (model.json)"}]}
+PASS A-16-UI Zeitachse verzweigen: Zweig ab Schritt, im Zweig ändern, zwischen Zweigen umschalten
+PASS C-10-UI Netz rekonstruieren: gestufte Platte mit Bohrbild → parametrisches Teil, Abweichung, Netz als Referenz
+FAIL A-23-UI 3D-Maus: Verbindung, Bewegung nur mit Fokus, Totzone, Invertierung, Einstellungen
+  Bewegung 0
+PASS B-07-UI Spracheingabe: sichtbare Aufnahme, Offline-Erkennung, Korrektur, Übernahme in die Bitte an Geisto
+PASS A-03-UI Skizze auf schräger Fläche und assoziativ projizierte Kreiskante
+PASS B-UI Geisto mit echtem lokalem Modell: Bitte -> Vorschlag -> Vergleich -> Annahme durch den Menschen -> Undo
+PASS START Startseite listet zuletzt geöffnete Projekte, Öffnen per Klick, Hinweis bei Cloud-Ordner
+
+40/42 bestanden. Temp: C:\Users\andi7\AppData\Local\Temp\cadwb-e2e-Ansmvi
+EXIT 1

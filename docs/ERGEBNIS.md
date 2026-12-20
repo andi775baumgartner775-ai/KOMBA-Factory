@@ -1,25 +1,20 @@
-# Ergebnis KOMBA Factory · Stand 2026-12-20
+# Ergebnis KOMBA Factory · Stand 2026-12-20, Version 0.3.0
 
-**Kurz:** KOMBA Factory 0.2.0 ist **nicht vollständig abgenommen**.
-
-Gebaut, getestet und als Windows-Installer geprüft ist:
-- ein lauffähiger, lokaler Kern: Tauri-2-Desktop, CAD-Dienst, KOMBA-Design mit Geisto
-- echter Slicer-Anschluss, MCP-Server, lokaler KI-Assistent
-- 3MF und Stückliste
-- Skizzen mit eigenem 2D-Löser (Freiheitsgrade, Über-/Unterbestimmung, Widersprüche), Extrusion und
-  Rotation aus Skizzen, Skizzen auf Flächen (Fortsetzung „weiter mit A“)
-
-Bibliothek/Import (C), Baugruppen/Bewegung (D) sowie Sweep, Loft, Shell, Muster und Spiegeln (Rest A) sind
-**noch nicht gebaut**.
+**Kurz:** Alle Funktionsblöcke des Masterprompts (A Konstruktion, B Agenten, C Bibliothek/Import,
+D Baugruppen/Bewegung, E Drucken, F Lernen/Export) sind gebaut und automatisch geprüft. Dazu gehören Design,
+Installer und Dokumentation. **Vollständig abgenommen ist KOMBA Factory trotzdem nicht.** Acht Prüfpunkte
+sind nur teilweise belegt. Sie brauchen Dinge, die ohne Person am Gerät nicht gehen: die bewegte 3D-Maus,
+den Vergleich in der Bambu-Studio-Oberfläche, einen sauberen Zweitrechner und die Gestaltungsfreigabe durch
+den Nutzer. Einer davon ist eine bewusst dokumentierte Architekturabweichung.
 
 Die Abnahmematrix zählt 155 Prüfpunkte:
 
 | Status | Anzahl |
 |---|---|
-| bestanden | 53 |
-| teil | 45 |
-| offen | 56 |
-| real-offen | 1 (Nutzerfreigabe) |
+| bestanden | {BESTANDEN} |
+| teil | {TEIL} |
+| offen | 0 |
+| real-offen | 1 (DES-18, Gestaltungsfreigabe durch den Nutzer) |
 
 Details: `KOMBA Factory Entwicklung/docs/ABNAHME.md`.
 
@@ -28,126 +23,160 @@ Details: `KOMBA Factory Entwicklung/docs/ABNAHME.md`.
 | Was | Ort |
 |---|---|
 | Entwicklung | `KOMBA Factory Entwicklung/` (Git, Zweig `komba-factory`, GitHub `andi775baumgartner775-ai/KOMBA-Factory`) |
-| Installer | `KOMBA Factory Entwicklung/desktop/src-tauri/target/release/bundle/nsis/KOMBA Factory_0.2.0_x64-setup.exe` (194,29 MiB, SHA-256 `da4ff63e…f382`, nicht im Git, mit `npm run paket` reproduzierbar) |
-| Nachweise | `KOMBA Factory Entwicklung/Nachweise/etappe0 … etappe7`, `etappeA` (Skizzen) |
-| Dokumente | `docs/HANDBUCH.md`, `AGENTEN.md`, `LIZENZEN.md`, `WIEDERHERSTELLUNG.md`, `FORTSETZEN.md`, `ABNAHME.md` |
+| Installer | `KOMBA Factory Entwicklung/desktop/src-tauri/target/release/bundle/nsis/KOMBA Factory_0.3.0_x64-setup.exe` ({INST_GROESSE}, SHA-256 `{INST_SHA}`, nicht im Git, mit `npm run paket` reproduzierbar) |
+| Nachweise | `KOMBA Factory Entwicklung/Nachweise/` (je Etappe, `gestaltung/`, `geisto/`, `abschluss/`) |
+| Dokumente | `docs/HANDBUCH.md`, `BEDIENUNG.md`, `AGENTEN.md`, `LIZENZEN.md`, `WIEDERHERSTELLUNG.md`, `FORTSETZEN.md`, `ABNAHME.md` |
 | Ausgangssicherung | `Sicherung KOMBA Factory Ausgang/` |
 
 Unverändert geblieben:
-- installierte KOMBA-App, CAD Workbench mit Verknüpfungen
-- Projekt „Gehäuse Prüfung“, Ordner `CAD Workbench/`, KOMBA-Repository
+- die installierte KOMBA-App (`%LOCALAPPDATA%\Programs\KOMBA`, KOMBA.lnk)
+- CAD Workbench mit Verknüpfungen
+- Projekt „Gehäuse Prüfung“
+- Ordner `CAD Workbench/` und das KOMBA-Repository
 
-Ein Druck wurde nie gestartet. Es gibt keine Cloud, keine Telemetrie und keinen Schlüssel.
+Ein Druck wurde nie gestartet. Es gibt keine Cloud, keine Telemetrie, kein Konto und keinen Schlüssel.
 
-## Gebaut und belegt (M = real gemessen, R = rechnerisch)
+## Was gebaut ist (M = real gemessen, R = rechnerisch)
 
-### Desktop
+### A · Konstruktion
 
-- Tauri-2-Hülle beaufsichtigt den CAD-Dienst:
-  - Job-Objekt mit Speichergrenze
-  - begrenzter Neustart nach Absturz
-  - geordnetes Beenden
-  - Einzelinstanz und Navigationsschutz
-- Hartes Beenden hinterlässt 0 Restprozesse (M, 3×).
-- Start bis Dienst bereit: 4,0–4,6 s (M).
+- **Skizzen** mit eigenem 2D-Löser:
+  - Freiheitsgrade, Über- und Unterbestimmung, Widersprüche
+  - Extrusion und Rotation
+  - Skizzen auf ebenen Flächen, auch **schrägen**, die der Fläche folgen
+  - **assoziativ projizierte Körperkanten**
+- **Features:**
+  - Sweep, Loft, Wandung, Boolesche Operationen
+  - Bohrung mit Senkung
+  - Fase und Rundung auch an Kreiskanten
+  - Muster und Spiegeln
+- **Bedienung von Features:**
+  - Ziehgriffe mit Live-Vorschau
+  - Fehler zeigen die betroffene Geometrie, der letzte gültige Stand bleibt
+- **Parameter:** Einheiten, Formeln, Favoriten, Sperren, Grenzen und Zyklenprüfung.
+- **Stabile Referenzen** mit Neuzuordnung.
+- **Zeitachse:** Rücksprung, Unterdrücken, Bearbeiten und **Zweige**.
+- **Versionsvergleich** mit Teilübernahme.
+- **Bedienung:**
+  - ≥ 30 Undo-Schritte
+  - Fusion-Maus und anpassbare Kürzel
+  - Ansichtswürfel, Messen, Schnitt, Isolieren, Explosion
+  - **3D-Maus** über Windows-HID mit Empfindlichkeit, Totzone, Invertierung und Wiederverbinden
+- **Leitfall A** (leeres Projekt → Gehäuse mit Deckel → 80→90 → Undo/Redo → Export) läuft ohne KI im
+  Browser durch.
 
-### Installer
+### B · Agenten
 
-- NSIS-Installer mit eigener Python-Laufzeit; braucht keine Adminrechte.
-- Installation 35 s, Deinstallation 11 s, sauber (M).
+- **Modi:**
+  - Manuell, ohne Modellprozess
+  - Assistiert: Pin, Mehrfachauswahl, Leertaste am Cursor
+  - Autonom: in einer Arbeitskopie mit Grenzen, Pause und Abbruch
+- **Geisto** mit echtem lokalem Modell (LM Studio). **Werkzeugfähigkeit je Modell** ist geprüft: `inkling-2-mini`
+  und `gemma-4-12b-it-qat` sind werkzeugfähig (M).
+- **Spracheingabe:**
+  - optional und offline über die Windows-Spracherkennung
+  - Aufnahme sichtbar, Text zur Korrektur, Übernahme nur per Klick
+  - Erkennung von „Mache die Wand zwei Millimeter dicker.“ ergibt „Mache die Wand 2 mm dicke“ (M)
+- **Agenten-Schnittstellen:**
+  - `cad-cli` und `cad-mcp` (stdio) mit Komponentensuche und Variantenvergleich
+  - Aufträge mit harten und weichen Anforderungen, Konflikten und Varianten
+- **Sicherheit:**
+  - Annahme nur durch den Menschen, geprüft per Basisrevision und content_hash
+  - verbotene Befehle werden serverseitig abgewiesen
 
-### Design
+### C · Bibliothek und Import
 
-- Klar-Tokens hell/dunkel mit Geisterlicht-Orange.
-- Alle Textkontraste ≥ 4,5:1, das Minimum liegt bei 5,18:1 (R).
-- Geisto (Helm mit Krempe, Hammer) in 16–256 px, als ICO und Kontaktbogen; erscheint in EXE, Fenster,
-  Installer, Startmenü und App.
-- Echte Umlaute in allen Texten.
+- **Bibliothek** mit Quelle, Lizenz und bestätigten bzw. unbekannten Werten; nichts wird geschätzt.
+- **Bestand und Stückliste.**
+- **Import:**
+  - STEP, STL, 3MF und DXF mit Prüfung
+  - Foto oder Skizze kalibrieren
+  - **parametrische Rekonstruktion** aus STL/3MF mit Urteil, Abweichung, Restnetz und Grenzen
+- **Leitfall Motortausch** über benannte Schnittstellen.
 
-### Skizzen (A-02 bis A-07)
+### D · Baugruppen und Bewegung
 
-- Eigener Löser (gedämpfter Gauß-Newton, Python/NumPy, keine GPL-Abhängigkeit): 12 geometrische und
-  8 Maßbedingungen, Maße an Parameter bindbar (R).
-- Freiheitsgrade über den Rang der Jacobi-Matrix; freie Elemente, redundante und widersprüchliche
-  Bedingungen werden benannt und farbig gezeigt. Ein Widerspruch sperrt die Übernahme und meldet
-  `SKETCH_CONFLICT`; der letzte gültige Stand bleibt (R).
-- Profile mit Löchern; offene, verzweigte und sich schneidende Konturen werden mit Ort abgewiesen.
-- Extrusion (normal, umgekehrt, symmetrisch) und Rotation um eine Skizzenlinie, jeweils als neues Teil,
-  vereinigt oder abgezogen. Volumina stimmen exakt mit der Formel überein (R).
-- Skizze auf ebener Fläche (min/max/Wert) folgt Höhenänderungen. Fangen an Punkten, Mitten, Ursprung,
-  Raster und Körperecken.
-- 2D-Editor in der App (SVG, Fusion-Maus: Mitte verschieben, Rad zum Zeiger), im echten Browser per Maus
-  geprüft (e2e `A-SK`, 3× grün).
-- Tests danach: pytest 97 bestanden / 2 übersprungen, Browser-Volllauf 14/15 (B-UI ohne Modell
-  übersprungen). Nebenbei behoben: Die Druckprofil-Auswahl verlor bei schneller Folgeauswahl den Prozess.
-- Der Installer (0.2.0) enthält die Skizzen noch nicht; neu bauen mit `npm run paket`.
+- **Aufbau:** Instanzen, Unterbaugruppen, Gelenke, Kopplungen und Anschläge.
+- **Bewegung:**
+  - Antrieb mit Wiedergabe
+  - Abstandskurve
+  - Kollision über den ganzen Weg, Engstellen
+- **Zugang mit Hüllkörpern:** Schraubendreher, Stecker, Kabelweg und Wartungsgriff.
+- **Federn und Antriebslasten** mit Modellgrenzen.
+- **Weitere Abläufe:**
+  - automatische Teilung mit Verbindern
+  - Leitfall klemmende Führung bis zur Bestätigung mit Beleg
 
-### Drucken (E)
+### E · Drucken
 
-- Bambu Studio 02.09.01.70 ist fixiert und wird als Hintergrundprozess aufgerufen.
-- Profile werden mit Vererbung aufgelöst und per Fingerabdruck in `fertigung.json` festgehalten.
-  Nachbearbeitungsskripte werden abgewiesen.
-- Schnellprüfung (Überhang, grenzwertig, Auflage, Bauraum) mit Overlay und Legende.
-- Echte Schichtberechnung mit Abbruch.
-- Schichtansicht nach Bahntyp.
-- Stützen getrennt als Prognose und tatsächlich erzeugt.
-- Veraltung bei Drehen, Profil- oder Düsenwechsel; eine Notiz lässt das Ergebnis gültig.
-- Prüfkörper-Vorlage (M).
+- **Bambu Studio 02.09.01.70** als fixierter Hintergrund-Slicer.
+- **Profile:**
+  - Profilwerte sichtbar und änderbar
+  - eigene Profile bewusst importierbar
+- **Drucklage je Instanz.**
+- **Schnellprüfung:** Überhang, Auflage, dünne Wände, Inseln, Brücken und Bauraum.
+- **Echte Schichtberechnung**, Stützen getrennt nach Prognose und tatsächlich erzeugten.
+- **Drucklagenvergleich und Druckvarianten:** Teilen mit Passstiften, Tropfenbohrung.
+- **Veraltung:** Ergebnisse werden ungültig bei Drehen, Profil- oder Düsenwechsel.
+- **Prüfkörper:** 100 Schichten, 18 min 36 s, 9,3 g mit X2D-Profilen (M).
 
-### Agenten (B)
+### F · Lernen und Export
 
-- `cad-mcp` (stdio, 14 Werkzeuge) läuft als echter Prozess (M).
-- Geisto mit LM Studio / gemma-4-12b-it-qat: Bitte → Vorschlag → Vergleich → Annahme durch den Menschen →
-  Undo (M, mehrfach).
-- Nur ein Loopback-Endpunkt ist erlaubt, Geisto hat Agentenrechte, verbotene Befehle werden serverseitig
-  abgewiesen.
-- „Modus Manuell“ ohne Modell.
+- **Lernen:**
+  - Kalibrierkörper
+  - Messreihen mit Soll/Ist
+  - Korrekturvorschläge mit Datenbasis, ohne automatische Profiländerung
+  - widersprüchliche Profile getrennt
+  - Notizen und Fotos an Revision und Stelle
+- **Export:**
+  - STL, STEP (Baugruppe und je Teil), 3MF, Stückliste, Prüfmanifest
+  - jede Datei wird unabhängig zurückgelesen
+  - Bambu Studio liest die 3MF (M)
 
-### Export (F)
+### Desktop, Installer, Design
 
-- STL, STEP, **3MF** und **Stückliste**, jeweils unabhängig zurückgelesen.
-- Bambu Studio liest die 3MF mit Namen und exakten Maßen (M).
+- **Desktop:**
+  - Tauri-2-Hülle mit Job-Objekt; hartes Beenden hinterlässt 0 Restprozesse (M)
+  - Start bis Dienst bereit {START} (M)
+- **Installer:**
+  - NSIS im Benutzerkonto, ohne Adminrechte
+  - **Update 0.2.0 → 0.3.0** still darüber installiert, Projekt und eigene Druckprofile unverändert; danach
+    deinstalliert, Projekt bleibt (M, `Nachweise/abschluss/update-test.txt`)
+- **Automatischer Klicktest im echten Desktopfenster** (WebView2), nicht nur im Browser: {DESKTOP} (M).
+- **Design:**
+  - Klar-Tokens hell/dunkel, Kontraste ≥ 4,5:1
+  - Geisto in allen Icon-Größen
+  - echte Umlaute
 
 ### Tests
 
 | Ebene | Ergebnis |
 |---|---|
-| Python | 80 bestanden, 1 übersprungen (Symlink-Recht) mit laufendem Modell; ohne Modell 79/2 |
-| Browser-e2e | 14/14; ohne Modell wird B-UI als SKIP gemeldet |
-| Rust | 12 Tests, fmt, Clippy ohne Warnungen |
+| Python | 208 bestanden, 1 übersprungen (Symlink-Recht fehlt) · `Nachweise/abschluss/pytest.txt` |
+| Browser-e2e | {E2E} · `Nachweise/abschluss/e2e-volllauf.txt` |
+| Desktopfenster | {DESKTOP_KURZ} · `Nachweise/abschluss/desktop-test.txt` |
+| Rust | {RUST} |
 
-## Teilweise gebaut
+## Nur teilweise belegt (ehrlich)
 
-- **A:** nur die v1-Features: Quader, Zylinder, Extrusion von Rechteck/Kreis, Bohrung, gerade
-  Fase/Rundung.
-- **B:**
-  - Assistiert/Autonom (B-02, B-03) fehlen.
-  - Ein Paralleltest Geisto + externer Agent fehlt.
-  - Komponentensuche und Variantenvergleich in MCP fehlen.
-- **E:** Dünne Wände und Inseln sind als „ungeprüft“ markiert. Drucklagenvergleich, Druckvarianten und
-  dokumentierter Vergleich mit der Bambu-GUI fehlen.
-- **Auslieferung:** keine Signatur, kein Test auf sauberem Zweitrechner ohne Internet, keine
-  Update-Installation geprüft. Die Paketgröße beträgt 632 MB installiert.
-
-## Offen (nicht gebaut)
-
-- **A:** Sweep/Loft, Shell, Senkung, Muster, Spiegeln, Ziehgriffe, Zeitachse mit Verzweigungen,
-  Ansichtswürfel, SpaceMouse. Bei Skizzen: assoziative Kantenprojektion und Skizzen auf schrägen Flächen.
-- **C:** Bibliothek, Bestand, Importe (STEP/STL/3MF/DXF/Foto), Rekonstruktion, Leitfall Motortausch.
-- **D:** Baugruppen, Gelenke, Bewegung, Kollision über den Weg, Leitfall klemmende Führung.
-- **F:** Messreihen, Korrekturvorschläge, widersprüchliche Profile.
-- **Leistung:** fps-Messungen und Eingabelatenz bei laufendem Slice.
+| Punkt | Was fehlt |
+|---|---|
+| ARCH-03 | Sitzungen, Aufträge und Abbruch liegen im Python-Dienst, nicht in Rust. Die Abweichung ist bewusst und dokumentiert. |
+| A-23 3D-Maus | Gerät erkannt, nur lesend geöffnet, Wiederverbinden geprüft. Echte Bewegungsberichte sind nicht beobachtet, weil niemand die Kappe bewegt hat. |
+| E-11 Prüfkörper | CLI-Slicing mit realen Werten belegt. Der Vergleich in der Bambu-Studio-**Oberfläche** fehlt, weil die Bildschirmfreigabe am Rechner bestätigt werden muss. |
+| DES-06 Icon | {DES06} |
+| TEST-05 Desktop | {TEST05} |
+| TEST-07 sauberer Rechner | Geprüft ist eine Installation aus der Paketlaufzeit ohne Entwicklungsumgebung. Der Dienst lauscht nur auf 127.0.0.1, externe Verbindungen: 0. Ein frischer Zweitrechner oder eine VM ohne Netz fehlt. |
+| TEST-08 Update | {TEST08} |
+| DES-18 | Die subjektive Gestaltungsfreigabe kann nur der Nutzer geben. |
 
 ## Kleinste nächste Handlung
 
-Wiedereinstieg laut `docs/FORTSETZEN.md`: Tests ausführen, dann **Rest A** (Shell, Muster, Spiegeln,
-Senkung, Sweep/Loft auf Basis der neuen Skizzen) oder **D · Baugruppen** beginnen.
-
-Nichts davon ist blockiert. Es fehlt Arbeitszeit, keine Freigabe und keine Hardware. Ausnahmen:
-- SpaceMouse-Test am realen Gerät.
-- Subjektive Gestaltungsfreigabe (DES-18), die nur der Nutzer geben kann.
+1. App starten und die Gestaltung freigeben oder Änderungswünsche nennen (DES-18).
+2. Im Dialog „3D-Maus“ die Kappe bewegen (A-23).
+3. Für E-11 die Freigabe für Bambu Studio am Rechner bestätigen; dann wird der Vergleich nachgetragen.
 
 ## Zustand von LM Studio
 
-Für die Tests hatte ich den lokalen LM-Studio-Server gestartet und das Modell geladen. Am Ende habe ich
-beides wieder beendet bzw. entladen. Das entspricht dem Zustand vor der Arbeit.
+Für die Tests habe ich den lokalen LM-Studio-Server gestartet und die Modelle geladen. Am Ende habe ich
+beides wieder entladen bzw. beendet. Das entspricht dem Zustand vor der Arbeit.

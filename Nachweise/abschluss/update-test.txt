@@ -1,0 +1,13 @@
+﻿Installation alt: 29.3 s, Version 0.2.0
+Start alt: bereit=True nach 18 s, lauscht 127.0.0.1:53247, externe Verbindungen 0, Restprozesse 0
+Projekt mit alter Laufzeit angelegt: True
+Projekt vor Update: 6 Dateien
+Update darüber: 36.5 s, Version 0.3.0, cadwb: 0.3.0
+Uninstall-Einträge KOMBA Factory: 1 (Version 0.3.0)
+Projekt nach Update unverändert: True
+Start neu: bereit=True nach 5.7 s, lauscht 127.0.0.1:56109, externe Verbindungen 0, Restprozesse 0
+Projekt mit neuer Laufzeit geöffnet: 0.3.0 2 Teile
+Deinstallation: 11 s, Programmordner vorhanden: False
+Projekt nach Deinstallation unverändert: True
+Zustandsordner %LOCALAPPDATA%\cad-workbench \druckprofile (eigene Druckprofile) unverändert: True
+KOMBA-App vorhanden: True

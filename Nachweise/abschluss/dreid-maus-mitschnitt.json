@@ -1,0 +1,35 @@
+{
+ "rawinput_registered": true,
+ "rawinput": {
+  "reports": 0,
+  "nonzero": 0,
+  "axis_min": [
+   0,
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "axis_max": [
+   0,
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "ids": []
+ },
+ "hid_readfile": {
+  "connected": true,
+  "device": {
+   "name": "SpaceMouse Wireless Receiver",
+   "vid": "256f",
+   "pid": "c62f",
+   "usage": "multi-axis"
+  },
+  "reports": 0,
+  "error": null
+ }
+}
