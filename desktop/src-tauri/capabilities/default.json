@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Die Startseite braucht keine Rechte; die Arbeitsfläche läuft im lokalen CAD-Dienst ohne Tauri-Zugriff.",
+  "windows": ["main"],
+  "permissions": []
+}

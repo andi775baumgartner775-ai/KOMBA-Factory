@@ -27,6 +27,25 @@ def _reachable(port: int) -> bool:
         return False
 
 
+def _process_alive(pid: int) -> bool:
+    """True, solange der Prozess lebt (Windows: OpenProcess/WaitForSingleObject, sonst Signal 0)."""
+    if sys.platform == "win32":
+        import ctypes
+        kernel32 = ctypes.windll.kernel32
+        h = kernel32.OpenProcess(0x00100000, False, pid)  # SYNCHRONIZE
+        if not h:
+            return False
+        try:
+            return kernel32.WaitForSingleObject(h, 0) == 0x00000102  # WAIT_TIMEOUT = laeuft noch
+        finally:
+            kernel32.CloseHandle(h)
+    try:
+        os.kill(pid, 0)
+    except OSError:
+        return False
+    return True
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="cad-workbench", description="Lokale CAD-Workbench starten")
     ap.add_argument("project", nargs="?", help="Projektordner (optional)")
@@ -48,6 +67,18 @@ def main(argv: list[str] | None = None) -> int:
     port = args.port or free_port()
     state = State(engine, port)
     state.remember_recent = True
+    # Unter Aufsicht des Desktop-Rahmens (KOMBA Factory, Rust/Tauri): Ereignisse als Zeilen auf stdout.
+    # Beenden ueber POST /api/shutdown mit Steuertoken (KOMBA_FACTORY_CONTROL_TOKEN) oder automatisch, sobald
+    # der Rahmenprozess (KOMBA_FACTORY_PARENT_PID) nicht mehr lebt. stdin wird bewusst nicht gelesen: unter
+    # Windows blockiert ein haengendes Lesen auf einer Pipe den Start des CAD-Worker-Prozesses.
+    supervised = os.environ.get("KOMBA_FACTORY_SUPERVISED") == "1"
+    if supervised:
+        import json as _json
+
+        def emit(ev: dict) -> None:
+            print("KF-EVENT " + _json.dumps(ev, ensure_ascii=False), flush=True)
+        state.event_cb = emit
+        state.control_token = os.environ.get("KOMBA_FACTORY_CONTROL_TOKEN") or None
     if args.project:
         try:
             state.open_project(Path(args.project))
@@ -80,6 +111,17 @@ def main(argv: list[str] | None = None) -> int:
         server.should_exit = True
 
     state.shutdown_cb = stop
+
+    parent_pid = os.environ.get("KOMBA_FACTORY_PARENT_PID", "")
+    if supervised and parent_pid.isdigit():
+        def watch_parent() -> None:
+            import time
+            while not server.should_exit:
+                if not _process_alive(int(parent_pid)):
+                    stop()
+                    return
+                time.sleep(1.0)
+        threading.Thread(target=watch_parent, daemon=True).start()
     engine.call("ping", timeout=60)  # Worker vorwaermen
 
     def announce() -> None:

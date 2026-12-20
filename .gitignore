@@ -12,3 +12,7 @@ examples/*/proposals/
 examples/*/annotations.json
 examples/*/build/
 examples/*/exports/
+desktop/src-tauri/target/
+desktop/src-tauri/gen/
+desktop/node_modules/
+design/geisto/out/*.tmp

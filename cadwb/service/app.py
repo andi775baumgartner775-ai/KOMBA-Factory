@@ -42,6 +42,8 @@ class State:
         self.lock = threading.RLock()
         self.shutdown_cb: Callable[[], None] | None = None
         self.instance_info: dict[str, Any] = {}
+        self.event_cb: Callable[[dict[str, Any]], None] | None = None  # Desktop-Rahmen (KOMBA Factory) beobachtet
+        self.control_token: str | None = None  # Desktop-Rahmen darf damit nur geordnet beenden
         self.debug = os.environ.get("CADWB_DEBUG") == "1"
 
     def require_project(self) -> Project:
@@ -59,6 +61,8 @@ class State:
             self._register()
             if self.remember_recent:  # nur die laufende App merkt sich Projekte, nicht kurze CLI-Aufrufe
                 add_recent(newp.root)
+            if self.event_cb is not None:
+                self.event_cb({"event": "project", "path": str(newp.root)})
             return newp
 
     def _register(self) -> None:
@@ -105,8 +109,13 @@ def create_app(state: State) -> FastAPI:
         if path.startswith("/api/"):
             role = None
             tok = request.headers.get("x-cad-token")
+            ctl = request.headers.get("x-kf-control")
             if tok is not None and secrets.compare_digest(tok, state.cli_token):
                 role = "cli"
+            elif ctl is not None and state.control_token and secrets.compare_digest(ctl, state.control_token):
+                if not (path == "/api/shutdown" and request.method == "POST"):
+                    return JSONResponse(envelope(errors=[{"code": "FORBIDDEN", "path": "", "message": "Steuertoken erlaubt nur das Beenden"}]), 403)
+                role = "control"
             else:
                 sid = request.cookies.get("cadwb_s")
                 if sid and sid in state.sessions:
@@ -583,6 +592,8 @@ def create_app(state: State) -> FastAPI:
             if state.shutdown_cb:
                 threading.Timer(0.2, state.shutdown_cb).start()
             return {"stopping": True}
+        if getattr(request.state, "role", None) == "control":
+            return handle(request, fn)
         return handle(request, fn, ui_only=True)
 
     async def _safe_body(request: Request) -> Any:
