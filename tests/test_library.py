@@ -325,3 +325,21 @@ def test_step_import_roundtrip_with_scale(tmp_path):
             parse_model(d)
     finally:
         importers.set_root(None)
+
+
+def test_component_state_is_stored_in_project_and_survives_library_update(lib):
+    """ARCH-10: Werte und Version der Komponente stehen im Projekt; ein neuerer Bibliotheksstand ändert es nicht."""
+    m, _ = insert(empty(), lib, "lager_608", "lager")
+    before = dump_model(m)
+    assert m.part("lager").library.version == "1" and m.parameters["lager_da"].value == 22
+    it = lib.get("lager_608").model_dump()
+    it["version"] = "2"
+    it["values"]["da"]["value"] = 23
+    lib.import_pack({"format": "komba-bibliothek", "version": "x", "items": [it]}, allow_update=True)
+    assert lib.get("lager_608").values["da"].value == 23
+    assert dump_model(parse_model(before)) == before  # Projekt unverändert, baut weiter mit 22 mm
+    b = op_build(before, mesh=False)
+    assert b["parts"]["lager"]["metrics"]["bbox"]["size"][0] == pytest.approx(22)
+    # bewusster Wechsel auf den neuen Stand über den Tauschplan zeigt die Änderung
+    plan = swap_plan(parse_model(before), "lager", lib.get("lager_608"), None, None)
+    assert {c["key"]: (c["old"], c["new"]) for c in plan["changes"]}["da"] == (22, 23)

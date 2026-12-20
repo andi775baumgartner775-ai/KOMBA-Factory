@@ -93,7 +93,7 @@ def build_tools() -> list[Tool]:
                       "agent_forbidden": ["Vorschläge annehmen", "Undo/Redo", "Einstellungen und Druckprofile", "Sperren",
                                           "Anforderungen", "Grenzen", "Prüfregeln", "Ressourcen", "beliebiger Code", "Druckstart"],
                       "workflow": "kontext → teil/pruefen → vorschlag_anlegen → vorschlag_vergleich; Annahme nur durch den Menschen in der App",
-                      "not_available": ["komponentensuche (Bibliothek noch nicht vorhanden)"]},
+                      "not_available": []},
                       "errors": [], "warnings": []}))
     T.append(Tool("kontext", "Projektstand kurz: Revision, Teile, Parameter (änderbar/gesperrt/abgeleitet), offene Pins, Anforderungen.",
                   _schema({"proposal": _PROP, "offset": {"type": "integer", "minimum": 0}}), get("/api/context")))
@@ -129,7 +129,42 @@ def build_tools() -> list[Tool]:
                   _schema({"parts": {"type": "array", "items": {"type": "string"}}}), slice_start, read_only=False))
     T.append(Tool("schichten_status", "Status und Kennzahlen der Schichtberechnung (Zeit, Gewicht mit Herkunft, Stütze, erste Schichten).",
                   _schema(), get("/api/slice", _short_slice)))
+
+    # Bibliothek, Abhängigkeiten, Varianten, Bewegung, Lernen (lesen und planen; Annahme nur in der App)
+    T.append(Tool("komponenten_suchen", "Bibliothek durchsuchen (Normteile, Elektronik, Antriebe, Lager, Verbinder, Mechanismen, eigene). Zeigt unbekannte Werte und Bestand.",
+                  _schema({"q": {"type": "string", "maxLength": 200}, "category": {"type": "string"}}),
+                  get("/api/library", lambda d: {"items": [{k: i[k] for k in ("id", "name", "category", "version", "unknown", "stock")} for i in d["items"]]})))
+    T.append(Tool("komponente", "Bibliothekseintrag mit Werten (Status bestätigt/unbekannt, Quelle), Varianten, Schnittstellen, Bestand.",
+                  _schema({"id": {"type": "string"}}, ["id"]), get("/api/library/item")))
+
+    def lib_post(path: str) -> Callable[[Any, dict[str, Any]], dict[str, Any]]:
+        return lambda b, a: b.request("POST", path, a)
+    T.append(Tool("komponente_einfuegen_plan", "Befehle zum Einfügen einer Komponente (danach mit vorschlag_anlegen einreichen). Unbekannte Werte brauchen 'measured'.",
+                  _schema({"item": {"type": "string"}, "part": {"type": "string"}, "variant": {"type": "string"},
+                           "measured": {"type": "object"}}, ["item", "part"]), lib_post("/api/library/insert")))
+    T.append(Tool("komponente_tauschen_plan", "Tausch über benannte Schnittstellen: Wertänderungen, betroffene Teile, Konflikte (Sperren), Befehle.",
+                  _schema({"part": {"type": "string"}, "item": {"type": "string"}, "variant": {"type": "string"},
+                           "measured": {"type": "object"}}, ["part", "item"]), lib_post("/api/library/swap")))
+    T.append(Tool("abhaengigkeiten", "Abhängigkeiten eines Parameters (abgeleitete Parameter, nutzende Teile/Schritte/Gelenke) oder eines Teils.",
+                  _schema({"id": {"type": "string"}, "proposal": _PROP}, ["id"]), get("/api/dependencies")))
+    T.append(Tool("versionen", "Gesicherte Stände (Revisionen) für den Variantenvergleich.", _schema(), get("/api/versions")))
+    T.append(Tool("variantenvergleich", "Vergleich aktueller Stand gegen eine gesicherte Revision: Maßdifferenzen, Teile ±.",
+                  _schema({"source": {"type": "string", "description": "Revision r…"}}, ["source"]), get("/api/compare")))
+    T.append(Tool("bewegung_pruefen", "Bewegungsablauf prüfen: Mindestabstand, Engstelle, erste Kollision mit Stellung und Paar, Anschlag.",
+                  _schema({"motion": {"type": "string"}, "steps": {"type": "integer", "minimum": 2, "maximum": 400}}, ["motion"]),
+                  lambda b, a: _short_motion(b.request("POST", "/api/motion", a))))
+    T.append(Tool("messreihen_auswerten", "Korrekturvorschläge aus Messreihen (Datenbasis, Streuung). Ändert nie ein Profil.",
+                  _schema(), get("/api/learning/analyze")))
     return T
+
+
+def _short_motion(res: dict[str, Any]) -> dict[str, Any]:
+    if res.get("ok"):
+        d = res["data"]
+        res["data"] = {k: d.get(k) for k in ("min", "narrow", "first_collision", "stop", "collisions", "contact_pairs", "method")}
+        if isinstance(res["data"].get("collisions"), list):
+            res["data"]["collisions"] = len(res["data"]["collisions"])
+    return res
 
 
 TOOLS: list[Tool] = build_tools()

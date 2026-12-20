@@ -326,6 +326,13 @@ def create_app(state: State) -> FastAPI:
                     "matrices": b["matrices"]}
         return handle(request, fn)
 
+    @app.get("/api/dependencies")
+    def get_dependencies(request: Request, id: str, proposal: str | None = None) -> JSONResponse:
+        def fn() -> Any:
+            m, _ = model_for(proposal)
+            return insight.dependencies(m, id)
+        return handle(request, fn)
+
     @app.get("/api/diff")
     def get_diff(request: Request, proposal: str) -> JSONResponse:
         def fn() -> Any:

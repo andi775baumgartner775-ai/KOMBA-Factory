@@ -109,3 +109,49 @@ def test_mcp_stdio_end_to_end(tmp_path):
     # Zwischen den Aufrufen hält der MCP-Server keine Projektsperre: die App kann das Projekt öffnen
     p = Project(proj, InProcessEngine())
     p.close()
+
+
+def test_mcp_components_dependencies_variants(tmp_path):
+    """B-09: Komponentensuche, Einfüge-/Tauschplan, Abhängigkeiten, Variantenvergleich, Bewegung, Messreihen über MCP."""
+    proj = create_project(tmp_path / "MCP Komponenten", "enclosure")
+    p = Project(proj, InProcessEngine())
+    try:
+        old_rev = p.revision
+        p.apply([{"op": "set_parameter", "id": "width", "value": 90}], p.revision, "Breite 90")
+    finally:
+        p.close()
+    env = {**os.environ, "PYTHONPATH": str(ROOT), "CADWB_STATE_DIR": os.environ["CADWB_STATE_DIR"]}
+    c = Client(proj, env)
+    try:
+        c.rpc("initialize", {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "t", "version": "1"}})
+        tools = {t["name"] for t in c.rpc("tools/list")["result"]["tools"]}
+        assert {"komponenten_suchen", "komponente", "komponente_einfuegen_plan", "komponente_tauschen_plan", "abhaengigkeiten",
+                "versionen", "variantenvergleich", "bewegung_pruefen", "messreihen_auswerten"} <= tools
+        cap, _ = c.tool("faehigkeiten")
+        assert cap["data"]["not_available"] == []
+        s, err = c.tool("komponenten_suchen", q="608")
+        assert not err and s["data"]["items"][0]["id"] == "lager_608"
+        it, err = c.tool("komponente", id="nema17")
+        assert not err and it["data"]["item"]["values"]["laenge"]["status"] == "unbekannt"
+        plan, err = c.tool("komponente_einfuegen_plan", item="lager_608", part="lager")
+        assert not err and plan["data"]["commands"][-1]["op"] == "add_part"
+        ctx, _ = c.tool("kontext")
+        pr, err = c.tool("vorschlag_anlegen", base_revision=ctx["data"]["revision"], summary="Lager", commands=plan["data"]["commands"])
+        assert not err and pr["ok"], pr
+        unk, err = c.tool("komponente_einfuegen_plan", item="nema17", part="motor")
+        assert err and unk["errors"][0]["code"] == "VALUE_UNKNOWN"
+        dep, err = c.tool("abhaengigkeiten", id="width")
+        assert not err and dep["data"]["kind"] == "parameter" and "case" in dep["data"]["parts"]
+        dp, err = c.tool("abhaengigkeiten", id="case")
+        assert not err and "width" in dp["data"]["parameters"]
+        vs, err = c.tool("versionen")
+        assert not err and any(h.get("revision") == old_rev or old_rev in json.dumps(h) for h in vs["data"]["history"])
+        cmp_, err = c.tool("variantenvergleich", source=old_rev)
+        assert not err and cmp_["ok"], cmp_
+        assert "90" in json.dumps(cmp_["data"]) and "80" in json.dumps(cmp_["data"])
+        m, err = c.tool("messreihen_auswerten")
+        assert not err and "gruppen" in m["data"]
+        mo, err = c.tool("bewegung_pruefen", motion="gibtsnicht")
+        assert err
+    finally:
+        c.close()

@@ -222,3 +222,63 @@ def adopt_plan(src: Model, cur: Model, part_id: str) -> dict[str, Any]:
     return {"part": part_id, "replaces": exists, "unchanged": cur_part == part, "commands": cmds, "dependencies": deps,
             "warnings": [f"Parameter '{d['parameter']}' weicht ab und bleibt wie im aktuellen Stand" for d in deps
                          if d["status"] == "abweichend"]}
+
+
+def dependencies(model: Model, target: str) -> dict[str, Any]:
+    """Wer hängt woran: Parameter → Parameter/Teile/Schritte/Gelenke; Teil → genutzte Parameter, Baugruppe, Bibliothek."""
+    from ..core.model import collect_refs
+    pdeps: dict[str, set[str]] = {}
+    for pid, p in model.parameters.items():
+        r: set[str] = set()
+        if p.expr is not None:
+            collect_refs(p.model_dump(mode="json").get("expr"), r)
+        pdeps[pid] = r
+    def closure(pid: str) -> set[str]:
+        out, stack = set(), [pid]
+        while stack:
+            x = stack.pop()
+            for q, rs in pdeps.items():
+                if x in rs and q not in out:
+                    out.add(q)
+                    stack.append(q)
+        return out
+    feat_refs: list[tuple[str, str, set[str]]] = []
+    for part in model.parts:
+        for f in part.features:
+            r: set[str] = set()
+            collect_refs(f.model_dump(mode="json"), r)
+            feat_refs.append((part.id, f.id, r))
+    asm = model.assembly
+    if target in model.parameters:
+        down = closure(target)
+        hit = {target} | down
+        uses = [{"part": pid, "feature": fid, "via": sorted(r & hit)} for pid, fid, r in feat_refs if r & hit]
+        joints = []
+        for j in asm.joints:
+            r: set[str] = set()
+            collect_refs(j.model_dump(mode="json"), r)
+            if r & hit:
+                joints.append({"joint": j.id, "via": sorted(r & hit)})
+        p = model.parameters[target]
+        return {"kind": "parameter", "id": target, "locked": bool(p.locked), "depends_on": sorted(pdeps[target]),
+                "derived": sorted(down), "used_by": uses, "parts": sorted({u["part"] for u in uses}), "joints": joints}
+    part = model.part(target)
+    used: set[str] = set()
+    for pid, fid, r in feat_refs:
+        if pid == target:
+            used |= r
+    up: set[str] = set(used)
+    stack = list(used)
+    while stack:
+        x = stack.pop()
+        for y in pdeps.get(x, ()):
+            if y not in up:
+                up.add(y)
+                stack.append(y)
+    shared = sorted({pid for pid, _, r in feat_refs if pid != target and r & used})
+    return {"kind": "part", "id": target, "parameters": sorted(used), "parameters_indirect": sorted(up - used),
+            "shares_parameters_with": shared,
+            "instances": [i.id for i in asm.instances if i.part == target],
+            "joints": [j.id for j in asm.joints if target in (j.parent, j.child)],
+            "groups": [g.id for g in asm.groups if target in g.members],
+            "library": part.library.model_dump() if part.library else None}
