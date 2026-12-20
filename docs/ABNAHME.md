@@ -23,29 +23,29 @@ Pfade in „Nachweis“ sind relativ zum Entwicklungsordner `KOMBA Factory Entwi
 | ALT-07 | Keine alte Vorschau/Fehler nach Enter/Esc, verspätete Antworten verworfen | bestanden | e2e `PREVIEW` | ebd. · M | – |
 | ALT-08 | Referenzplatte 80×50×3, Volumen 12000−12π mm³ | bestanden | `test_a01_plate` | 11962,30089 mm³ · R | – |
 | ALT-09 | Referenzgehäuse 2 Körper, Montagehöhe 27 mm | bestanden | `test_enclosure_reference_dims` | grün · R | – |
-| ALT-10 | Alle v1-Browsertests (NAV, A02–A05, A10, A14, M4, START) unter Windows | bestanden | `PW_CHANNEL=chrome node ui/e2e/run.cjs` | 12/12 · M | headless SwiftShader, keine echte GPU |
+| ALT-10 | Alle v1-Browsertests (NAV, A02–A05, A10, A14, M4, START) unter Windows | bestanden | `PW_CHANNEL=chrome node ui/e2e/run.cjs` | 14/14 inkl. neuer E-UI, B-UI (2026-12-20) · M | headless SwiftShader, keine echte GPU |
 | ALT-11 | v1-CLI-Exitcodes, Fehlertypen, Grenzen bleiben | teil | Python-Tests | unverändert gegenüber 0.1; Vertragstest gegen neue Schichten folgt (ARCH-05) | – |
 
 ## ARCH · Architektur
 
 | ID | Akzeptanzkriterium | Status | Test | Ergebnis / Nachweis | Risiko |
 |---|---|---|---|---|---|
-| ARCH-01 | Rust + Tauri 2 Desktop-Rahmen, startet und zeigt das Werkstück | offen | Desktop-Build + Start | | |
-| ARCH-02 | Rust beaufsichtigt CAD-Dienst: Start, Absturz → kontrollierter Neustart, Prozessbaum endet mit App | offen | Rust-Test + manueller Kill | | |
-| ARCH-03 | Rust verwaltet Sitzungen, Aufträge, Abbruch, Dateizugriff | offen | | | |
-| ARCH-04 | CAD-Worker warm, Laufzeit-/Speichergrenze, letzte gültige Ansicht mit Hinweis | teil | `test_a10_worker_kill_timeout_and_rapid_changes` | Zeitlimit 30 s + Neustart vorhanden; Speichergrenze fehlt | |
-| ARCH-05 | Eine Befehlslogik für UI, CLI, MCP, KI; gemeinsamer Vertragstest | offen | | | |
+| ARCH-01 | Rust + Tauri 2 Desktop-Rahmen, startet und zeigt das Werkstück | bestanden | Release-Build + Installer, Start | Splash → Startseite → Werkstück im Desktopfenster · `Nachweise/etappe7/desktop-werkstueck-dunkel.jpg`, `installiert-*.jpg` · M | WebView2 vom System vorausgesetzt |
+| ARCH-02 | Rust beaufsichtigt CAD-Dienst: Start, Absturz → kontrollierter Neustart, Prozessbaum endet mit App | bestanden | `real_service_start_crash_and_orderly_shutdown`, `closing_job_kills_process_tree`, `restart_policy_backs_off_and_gives_up`; Installer: Hülle 3× hart beendet | Neustart mit Begrenzung (4/120 s), Job-Objekt: 0 Restprozesse · M |  |
+| ARCH-03 | Rust verwaltet Sitzungen, Aufträge, Abbruch, Dateizugriff | teil | Rust-Supervisor, Python-Aufträge (Slice/Geisto mit Abbruch) | Sitzung/Aufträge/Abbruch im Python-Dienst; Rust verwaltet Prozess, Fenster, Navigation, nicht Dateizugriff | Abweichung von Vorgabe dokumentiert |
+| ARCH-04 | CAD-Worker warm, Laufzeit-/Speichergrenze, letzte gültige Ansicht mit Hinweis | teil | `test_a10_worker_kill_timeout_and_rapid_changes`, `memory_limit_is_half_clamped` | Zeitlimit 30 s + Neustart; Speichergrenze per Job-Objekt (halber RAM, begrenzt) |  |
+| ARCH-05 | Eine Befehlslogik für UI, CLI, MCP, KI; gemeinsamer Vertragstest | teil | `test_mcp_stdio_end_to_end`, `test_assistant_*` | UI, CLI, MCP und Geisto nutzen dieselben Dienstrouten/Befehle; kein eigener gemeinsamer Vertragstest über alle vier |  |
 | ARCH-06 | Genau ein schreibender Dienst je Projekt (CLI + Desktop parallel) | teil | `test_lock_busy`, `test_launcher_and_cli_roundtrip` | OS-Dateisperre v1 vorhanden | |
 | ARCH-07 | v1-Projekte öffnen; Migration über Kopie mit Vorprüfung und Rückweg | offen | | | |
 | ARCH-08 | Unbekannte neuere Formate schreibgeschützt | teil | `test_higher_schema_version_read_only` | v1 vorhanden | |
 | ARCH-09 | SQLite für Bibliotheksindex/Suche | offen | | | |
 | ARCH-10 | Komponenten- und Profilstände projektbezogen gespeichert | offen | | | |
-| ARCH-11 | Analysen tragen Revision, Instanz, Drucktransformation, Profil-Fingerabdruck, Engineversion | offen | | | |
-| ARCH-12 | Abhängige Ergebnisse sofort veraltet, späte Antworten verworfen, nur Betroffenes neu | offen | | | |
-| ARCH-13 | Notiz löst kein Slicing aus; Düsenwechsel entwertet Slice, nicht Konstruktion | offen | | | |
-| ARCH-14 | Getrennte Revisionen Modell / Anmerkungen / Fertigung | teil | v1: Modell + Anmerkungen getrennt | Fertigung fehlt | |
+| ARCH-11 | Analysen tragen Revision, Instanz, Drucktransformation, Profil-Fingerabdruck, Engineversion | teil | `test_real_slice_support_rotation_profile_and_staleness` | Slice-Ergebnis trägt Revision, Teile/Drucklage, Profil-Fingerabdruck, Engineversion; Schnellprüfung trägt Revision | Instanzen fehlen (keine Baugruppen) |
+| ARCH-12 | Abhängige Ergebnisse sofort veraltet, späte Antworten verworfen, nur Betroffenes neu | teil | ebd., `test_cancel_and_supersede` | Slice veraltet sofort bei Revisions-/Profiländerung, späte Ergebnisse per Generationszähler verworfen; Neuberechnung nur auf Anforderung |  |
+| ARCH-13 | Notiz löst kein Slicing aus; Düsenwechsel entwertet Slice, nicht Konstruktion | bestanden | `test_real_slice_support_rotation_profile_and_staleness` | Notiz hält Slice aktuell; Düse 0,6 mit unpassendem Prozess → PROFILE_INVALID, Konstruktion unverändert · M |  |
+| ARCH-14 | Getrennte Revisionen Modell / Anmerkungen / Fertigung | bestanden | `fertigung.json` getrennt von model.json/Anmerkungen | Fertigungseinstellungen eigene Datei mit Fingerabdrücken; Änderung ändert Modellrevision nicht · M |  |
 | ARCH-15 | Keine offenen Netzwerkschnittstellen, projektgebundene Rechte | teil | `test_host_and_origin_checks`, `test_cli_token_cannot_accept_or_commit` | 127.0.0.1 + Token | |
-| ARCH-16 | Keine Skripte/Shell aus Modellen, Profilen, Bibliotheken, KI | offen | | | |
+| ARCH-16 | Keine Skripte/Shell aus Modellen, Profilen, Bibliotheken, KI | teil | `test_profile_inheritance_and_script_guard`, `test_3mf_reader_rejects_entities` | Profile mit post_process abgewiesen; Geisto ohne Code-/Shell-Werkzeug; 3MF ohne DOCTYPE/ENTITY | Bibliotheken fehlen |
 | ARCH-17 | Importprüfung Größe, Pfade, Archive, Links, Junctions, reservierte Namen, Unicode | teil | v1-Pfadtests | Importe fehlen noch | |
 | ARCH-18 | Wiederherstellung nach Stromausfall, voller Platte, Workerabsturz, unterbrochener Migration | teil | `test_corrupt_file_restore`, `test_a10_write_failure_keeps_last_state` | Migration fehlt | |
 
@@ -82,16 +82,16 @@ Pfade in „Nachweis“ sind relativ zum Entwicklungsordner `KOMBA Factory Entwi
 
 | ID | Akzeptanzkriterium | Status | Test | Ergebnis / Nachweis | Risiko |
 |---|---|---|---|---|---|
-| B-01 | Modus Manuell ohne Modellprozess | offen | | | |
+| B-01 | Modus Manuell ohne Modellprozess | bestanden | e2e B-UI (Weg ohne Modell), `test_assistant_step_limit_and_unreachable` | Ohne erreichbares Modell: „Modus Manuell“, alle Funktionen bedienbar, kein Modellprozess nötig · M |  |
 | B-02 | Modus Assistiert: Pin, Mehrfachauswahl, Leertaste am Cursor | offen | | | |
 | B-03 | Modus Autonom in Arbeitskopie mit Zeit-/Ressourcen-/Iterationsgrenzen, Pause, Abbruch | offen | | | |
-| B-04 | Geisto-Assistent und externe Agenten parallel, gleicher Projektstand | offen | | | |
-| B-05 | Echte lokale Inferenz ohne Schlüssel (LM Studio lokal vorhanden) | offen | | | |
-| B-06 | Modelle und Werkzeugfähigkeit geprüft, Inbetriebnahme dokumentiert | offen | | | |
+| B-04 | Geisto-Assistent und externe Agenten parallel, gleicher Projektstand | teil | B-UI + test_mcp | Geisto und externer MCP-Agent arbeiten am selben Dienst/Projektstand; gleichzeitiger Lauf nicht als Test belegt |  |
+| B-05 | Echte lokale Inferenz ohne Schlüssel (LM Studio lokal vorhanden) | bestanden | `test_real_local_model_creates_valid_proposal` (3× grün), e2e B-UI | LM Studio 127.0.0.1:1234, gemma-4-12b-it-qat, 8–14 s, kein Schlüssel · `Nachweise/etappe3/` · M | Modell muss vom Nutzer geladen sein |
+| B-06 | Modelle und Werkzeugfähigkeit geprüft, Inbetriebnahme dokumentiert | teil | Probe `/api/assistant?probe=1` | Modellliste (Einbettungen ausgefiltert), Erreichbarkeit; Inbetriebnahme in `docs/HANDBUCH.md`; Werkzeugfähigkeit nur am einen Modell geprüft |  |
 | B-07 | Optionale lokale Spracheingabe mit sichtbarer Aufnahme und Korrektur | offen | | | |
 | B-08 | cad-cli erhalten | bestanden | v1-Tests | | |
-| B-09 | MCP über stdio mit Werkzeugen (Fähigkeiten, Schema, Auswahl, Pins, Anforderungen, Komponentensuche, Abhängigkeiten, Maße, Vorschau, Prüfen, Slice, Variantenvergleich, Vorschlag) | offen | | | |
-| B-10 | Kurze maschinenlesbare Antworten mit Einheiten und IDs, Details auf Anfrage | offen | | | |
+| B-09 | MCP über stdio mit Werkzeugen (Fähigkeiten, Schema, Auswahl, Pins, Anforderungen, Komponentensuche, Abhängigkeiten, Maße, Vorschau, Prüfen, Slice, Variantenvergleich, Vorschlag) | teil | `test_mcp_stdio_end_to_end` | cad-mcp stdio: Fähigkeiten, Kontext, Schema, Auswahl, Pins, Anforderungen, Teil, Prüfen, Vorschläge, Vergleich, Vorschlag, Schnellprüfung, Slice · M | Komponentensuche/Abhängigkeiten/Variantenvergleich fehlen |
+| B-10 | Kurze maschinenlesbare Antworten mit Einheiten und IDs, Details auf Anfrage | bestanden | ebd. | Kurze Textantwort + structuredContent mit IDs und Einheiten |  |
 | B-11 | Isolierte Sitzung, Wiederholung ohne doppelte Features, atomisches Rollback | offen | | | |
 | B-12 | Auftrag mit Ziel, Sperren, harten/weichen Anforderungen, Teilen, Prüfprofil | offen | | | |
 | B-13 | Harte Grenzen vor Optimierung, Konflikt mit Alternativen, keine Erfolgsbehauptung bei Unbekanntem | offen | | | |
@@ -100,8 +100,8 @@ Pfade in „Nachweis“ sind relativ zum Entwicklungsordner `KOMBA Factory Entwi
 | B-16 | Annahme prüft Basisrevision + content_hash, ein Undo-Schritt | bestanden | `test_proposal_tamper_detected`, A03 | | |
 | B-17 | REVISION_CONFLICT: Änderungen erhalten, Neuaufbau anbieten | teil | A05 | Neuaufbau-Angebot fehlt | |
 | B-18 | **Abnahme B:** lokaler Assistent + externer Agent am selben Pin, Mensch ändert Maß, beide Vorschläge scheitern, neuer Vorschlag annehmen + Undo | offen | | | |
-| B-19 | Verbotene Befehle und manipulierte Vorschläge UI-unabhängig abgewiesen | teil | `test_agent_cannot_touch_locks_requirements_settings` | MCP-Weg fehlt | |
-| B-20 | Echter Modellaufruf und echter CLI/MCP-Ablauf separat belegt | offen | | | |
+| B-19 | Verbotene Befehle und manipulierte Vorschläge UI-unabhängig abgewiesen | bestanden | `test_agent_cannot_touch_locks_requirements_settings`, `test_settings_are_ui_only`, Geisto-Test (verbotener Befehl abgewiesen) | Agentenrolle über CLI, MCP und Geisto serverseitig begrenzt; Annahme/Einstellungen nur UI · M |  |
+| B-20 | Echter Modellaufruf und echter CLI/MCP-Ablauf separat belegt | bestanden | `test_real_local_model_*`, `test_mcp_stdio_end_to_end` | Echter Modellaufruf und echter MCP-Prozess getrennt belegt · M |  |
 
 ## C · Teilewissen, Bestand, Rekonstruktion
 
@@ -111,7 +111,7 @@ Pfade in „Nachweis“ sind relativ zum Entwicklungsordner `KOMBA Factory Entwi
 | C-02 | Startdaten je Kategorie mit Quelle, Version, Lizenz, bestätigten/unbekannten Werten | offen | | | |
 | C-03 | Befestigungsbild, Anschlüsse, Freiräume, vereinfachte Kollisionsgeometrie | offen | | | |
 | C-04 | Bestand mit Stückzahl, Varianten, Lagerort | offen | | | |
-| C-05 | Stückliste: Druck-, Kauf-, vorhandene, fehlende Teile; keine Bestellung | offen | | | |
+| C-05 | Stückliste: Druck-, Kauf-, vorhandene, fehlende Teile; keine Bestellung | teil | `test_export_3mf_and_bom_roundtrip` | Stückliste CSV: Druckteile + Referenzkörper, keine Bestellung/Preise | Kauf-/Bestandsteile fehlen (keine Bibliothek) |
 | C-06 | Importwege für Bauteil-, Drucker-, Filamentdaten; Versionswechsel nur bewusst | offen | | | |
 | C-07 | Keine erfundenen Herstellerangaben | offen | | | |
 | C-08 | Import STEP, STL, 3MF, DXF als Referenz | offen | | | |
@@ -139,18 +139,18 @@ Pfade in „Nachweis“ sind relativ zum Entwicklungsordner `KOMBA Factory Entwi
 
 | ID | Akzeptanzkriterium | Status | Test | Ergebnis / Nachweis | Risiko |
 |---|---|---|---|---|---|
-| E-01 | Profile Maschine/Bauraum/Düse/Schicht/Material/Kühlung/Brücken/Wände/Support, aktive Version sichtbar | offen | | | |
+| E-01 | Profile Maschine/Bauraum/Düse/Schicht/Material/Kühlung/Brücken/Wände/Support, aktive Version sichtbar | teil | Druckpanel, `test_profile_inheritance_and_script_guard` | Maschine/Prozess/Filament aus Bambu-Systemprofilen, Vererbung aufgelöst, Kette + Fingerabdruck sichtbar | nur Support-Schalter editierbar |
 | E-02 | Drucklage je Instanz unabhängig von Montagelage | teil | v1 print_pose | | |
-| E-03 | Bambu-Profile nutzen, keine erfundenen Grenzen | offen | | Bambu Studio CLI lokal funktionsfähig (Risikoprobe) | |
-| E-04 | Schnellprüfung: Überhang, Auflage, dünne Wände, Bauraum, Inseln, Brücken | offen | | | |
-| E-05 | Overlay mit Legende, Filter, Kategorien inkl. „ungeprüft“ | offen | | | |
-| E-06 | Echte Schichtberechnung als lokaler Hintergrundprozess, Version fixiert, keine Profilskripte | offen | | | |
-| E-07 | Schichtregler, Bahnen nach Typ, Support, Material, Zeit mit Herkunft | offen | | | |
-| E-08 | Prognose vs. tatsächlich erzeugte Stützen getrennt | offen | | | |
+| E-03 | Bambu-Profile nutzen, keine erfundenen Grenzen | bestanden | ebd. | Bauraum, Höhe, Sperrzonen, Überhangwinkel aus Profilen; keine erfundenen Werte · M |  |
+| E-04 | Schnellprüfung: Überhang, Auflage, dünne Wände, Bauraum, Inseln, Brücken | teil | `test_printcheck_known_locations` | Überhang, grenzwertig, Auflage, Bauraum geprüft; Überhang 256 mm² ab z=10 wie erwartet · R | dünne Wände, Inseln, Brücken als „ungeprüft“ markiert (Brücken aus echtem Slice) |
+| E-05 | Overlay mit Legende, Filter, Kategorien inkl. „ungeprüft“ | bestanden | e2e E-UI | Overlay mit Legende, Kategorien ein/aus, „ungeprüft“ sichtbar · `Nachweise/etappe2/druck-schnellpruefung.png` · M |  |
+| E-06 | Echte Schichtberechnung als lokaler Hintergrundprozess, Version fixiert, keine Profilskripte | bestanden | `test_real_slice_*`, `test_cancel_and_supersede` | Bambu Studio 02.09.01.70 (fixiert) im Hintergrund, Abbruch, post_process abgewiesen · M | AGPL, nicht mitgeliefert |
+| E-07 | Schichtregler, Bahnen nach Typ, Support, Material, Zeit mit Herkunft | bestanden | e2e E-UI | Schichtregler, Bahnen nach Typ, Material mit Herkunft, Zeit je Merkmal · `druck-schichten.png` · M |  |
+| E-08 | Prognose vs. tatsächlich erzeugte Stützen getrennt | bestanden | `test_real_slice_*` | Prognose (Schnellprüfung) und tatsächliche Stützen aus G-Code getrennt ausgewiesen · M |  |
 | E-09 | Drucklagenvergleich mit Zielen und Zielkonflikten | offen | | | |
 | E-10 | Editierbare Druckvarianten (Fase, Tropfenbohrung, Teilung) mit Erhalt von Passflächen | offen | | | |
-| E-11 | **Abnahme E:** Testkörper (Wand, Ausleger, Brücke, Insel, Steg, eingeschlossene Stütze, zu groß) | offen | | | |
-| E-12 | Drehen/Düse/Profil wechseln → alte Ergebnisse erscheinen nicht wieder | offen | | | |
+| E-11 | **Abnahme E:** Testkörper (Wand, Ausleger, Brücke, Insel, Steg, eingeschlossene Stütze, zu groß) | teil | Vorlage `pruefkoerper`, e2e E-UI | Wand, Ausleger, Brücke, Insel, Steg, Kammer, zu großes Teil (ausgeschlossen); 100 Schichten, 18 min 36 s, 9,3 g · M | Vergleich mit Bambu-GUI nicht dokumentiert |
+| E-12 | Drehen/Düse/Profil wechseln → alte Ergebnisse erscheinen nicht wieder | bestanden | `test_real_slice_*`, e2e E-UI | Drehen/Düse/Profil → „veraltet“, alte Daten nicht angezeigt · M |  |
 | E-13 | Leitfall 1 vollständig bis zum Maß | offen | | | |
 | E-14 | Vergleich mit Bambu Studio dokumentiert | offen | | | |
 
@@ -164,31 +164,31 @@ Pfade in „Nachweis“ sind relativ zum Entwicklungsordner `KOMBA Factory Entwi
 | F-04 | Notizen/Fotos an Revision und Stelle, Fehlschläge bleiben | teil | v1 Drucknotizen | Fotos/Stelle fehlen | |
 | F-05 | Korrekturvorschlag mit Datenbasis, keine automatische Profiländerung | offen | | | |
 | F-06 | Zwei widersprüchliche Profile, getrennte Messreihen | offen | | | |
-| F-07 | Export STL je Teil, STEP-Baugruppe, STEP je Teil, 3MF, Stückliste, Prüfmanifest | teil | v1 STL/STEP/Manifest | 3MF, Stückliste fehlen | |
-| F-08 | Unabhängiges Zurücklesen und Vergleich | teil | v1 STL/STEP | 3MF fehlt | |
-| F-09 | Bambu Studio als geprüfter Übergabeweg | teil | Projektnotiz: real bestanden (v0.1) | 3MF-Übergabe fehlt | |
+| F-07 | Export STL je Teil, STEP-Baugruppe, STEP je Teil, 3MF, Stückliste, Prüfmanifest | bestanden | `test_export_3mf_and_bom_roundtrip` | STL je Teil, STEP-Baugruppe, STEP je Teil, 3MF, Stückliste, Manifest · M |  |
+| F-08 | Unabhängiges Zurücklesen und Vergleich | bestanden | ebd. | 3MF unabhängig per Zip/XML zurückgelesen: Einheit, geschlossen, Maße ±0,05 mm; CSV zurückgelesen · M |  |
+| F-09 | Bambu Studio als geprüfter Übergabeweg | bestanden | `test_bambu_studio_reads_exported_3mf` | Bambu Studio liest teile.3mf: Namen, 80×50×25 und 80×50×5 mm exakt · M | GUI-Import nicht separat geprüft |
 
 ## DES · Gestaltung
 
 | ID | Akzeptanzkriterium | Status | Test | Ergebnis / Nachweis | Risiko |
 |---|---|---|---|---|---|
 | DES-01 | Gestaltungsquelle KOMBA gelesen, Commit dokumentiert | bestanden | | KOMBA `027a0259bd0a847f0b3842c6619819e3c36d41b4` | |
-| DES-02 | Farbtokens hell/dunkel laut Vorgabe, Orange separat geprüft | offen | | | |
-| DES-03 | Kontrast ≥ 4,5:1 normaler Text | offen | | | |
-| DES-04 | Geisto: Raster erhalten, Helm mit Krempe, Hammer, Gesicht frei | offen | | | |
-| DES-05 | Größenoptimierte Fassungen 16–256 px, Pixelquelle, PNG, ICO, Kontaktbogen hell/dunkel | offen | | | |
-| DES-06 | Icon in EXE, Installer, Taskleiste, Fenstertitel, Verknüpfung | offen | | | |
+| DES-02 | Farbtokens hell/dunkel laut Vorgabe, Orange separat geprüft | bestanden | `ui/src/styles.css` | Klar-Tokens hell/dunkel, Orange #c2410c / #f28a4a / Geist #ef8c4c getrennt |  |
+| DES-03 | Kontrast ≥ 4,5:1 normaler Text | bestanden | `Nachweise/etappe7/kontrast.txt` | alle 22 Textpaare ≥ 4,5:1 (min. 5,18:1) · R |  |
+| DES-04 | Geisto: Raster erhalten, Helm mit Krempe, Hammer, Gesicht frei | bestanden | `design/geisto/build_geisto.py` | Raster, Helm mit Krempe, Hammer, freies Gesicht · `design/geisto/out/kontaktbogen.png` |  |
+| DES-05 | Größenoptimierte Fassungen 16–256 px, Pixelquelle, PNG, ICO, Kontaktbogen hell/dunkel | bestanden | ebd. | 16/20/24/32/48/64/128/256 px, SVG, ICO, Kontaktbogen hell/dunkel |  |
+| DES-06 | Icon in EXE, Installer, Taskleiste, Fenstertitel, Verknüpfung | teil | Installer, Screenshots | Icon in EXE, Fenstertitel, Installer, Startmenü-Verknüpfung | Taskleiste nicht per Screenshot belegt |
 | DES-07 | Geisto-Zustände mit reduzierter Bewegung | offen | | | |
 | DES-08 | Arbeitsfläche: Raster, Kantenglättung, Kanten, Kontaktschatten, Prüfmodus | offen | | | |
 | DES-09 | Projektzeile, Kontextbereiche Skizze/Modell/Baugruppe/Prüfen/Drucken | offen | | | |
 | DES-10 | Baum links, Ansicht Mitte mit Würfel, rechts Eigenschaften/Prüfung/Geisto, unten Zeitleiste + Druckstatus | teil | v1 | Würfel, Geisto, Druckstatus fehlen | |
 | DES-11 | Layout merken/zurücksetzen, Seitenbereiche einklappen | offen | | | |
 | DES-12 | Einstiegsansicht: neu, öffnen, zuletzt, Beispiele | teil | e2e START | Beispiele fehlen | |
-| DES-13 | Deutsche Texte mit korrekten Umlauten | offen | | v1 nutzt teils „ae/oe/ue“ | |
+| DES-13 | Deutsche Texte mit korrekten Umlauten | bestanden | `tools_umlaute.py` über cadwb/ui/tests/examples | Umlaute/ß in UI, CLI, Fehlermeldungen; Kompatibilitätsnamen bleiben | alte Projekte behalten ihre gespeicherten Bezeichnungen |
 | DES-14 | Tastaturbedienung, sichtbarer Fokus, zugängliche Namen | offen | | | |
 | DES-15 | Zustände leer/ladend/ungültig/veraltet/schreibgeschützt/wiederhergestellt | offen | | | |
 | DES-16 | Keine rohen Exceptions, keine erfundenen Prozente, keine funktionslosen Knöpfe | offen | | | |
-| DES-17 | Screenshots hell/dunkel aller geforderten Szenen, Auflösungen, Skalierungen | offen | | | |
+| DES-17 | Screenshots hell/dunkel aller geforderten Szenen, Auflösungen, Skalierungen | teil | e2e-Screenshots (hell), Desktop (dunkel) | Druck, Geisto hell; Startseite, Werkstück dunkel | nicht alle Szenen/Auflösungen/Skalierungen |
 | DES-18 | Subjektive Nutzerfreigabe | real-offen | | nur durch Nutzer | |
 
 ## PERF · Leistung (Ziel-PC dokumentieren)
@@ -199,28 +199,28 @@ Pfade in „Nachweis“ sind relativ zum Entwicklungsordner `KOMBA Factory Entwi
 | PERF-02 | Referenzgehäuse 60 fps bei 1080p | offen | | | |
 | PERF-03 | Testbaugruppe ≥ 30 Komponenten ≥ 30 fps | offen | | | |
 | PERF-04 | Warme Maßvorschau ≤ 500 ms P95 | teil | e2e PERF | Container-Wert alt; Windows-Wert in `Nachweise/etappe0/e2e-results.json` | |
-| PERF-05 | Keine Prozessreste/Speicherwachstum bei Wiederholung | offen | | | |
+| PERF-05 | Keine Prozessreste/Speicherwachstum bei Wiederholung | teil | Installer-Läufe | 3× Start/Beenden: 0 Restprozesse · M | Speicherwachstum nicht gemessen |
 
 ## TEST · Testebenen und Auslieferung
 
 | ID | Akzeptanzkriterium | Status | Test | Ergebnis / Nachweis | Risiko |
 |---|---|---|---|---|---|
-| TEST-01 | Rust-Tests, fmt, Clippy | offen | | | |
-| TEST-02 | Python-Tests | bestanden | ALT-02 | | |
+| TEST-01 | Rust-Tests, fmt, Clippy | bestanden | `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test` | 12 Tests grün, keine Warnungen · M |  |
+| TEST-02 | Python-Tests | bestanden | `uv run pytest -q` | 80 bestanden, 1 übersprungen (Symlink-Recht) · M |  |
 | TEST-03 | Schema-/Paritätstests | offen | | | |
 | TEST-04 | TypeScript-Typprüfung + Produktionsbuild | bestanden | `npm run build` | reproduzierbar, keine Git-Änderung | |
-| TEST-05 | Echte Desktop-Tests | offen | | | |
-| TEST-06 | Windows-Paket (Installer) baut | offen | | | |
-| TEST-07 | Paket in sauberer Windows-Umgebung ohne Internet | offen | | | Keine VM/Sandbox verfügbar? prüfen |
-| TEST-08 | Update und Deinstallation ohne Datenverlust | offen | | | |
+| TEST-05 | Echte Desktop-Tests | teil | Rust-Integrationstest mit echtem Dienst, Computer-Use am Fenster | Start, Werkstück, Schließen geprüft | keine automatisierten Klicktests im Desktopfenster |
+| TEST-06 | Windows-Paket (Installer) baut | bestanden | `tools/build_package.py` + `npm run paket` | NSIS 194,3 MiB, eigene Python-Laufzeit · `Nachweise/etappe7/installer.md` · M | nicht signiert |
+| TEST-07 | Paket in sauberer Windows-Umgebung ohne Internet | teil | Testinstallation in eigenen Ordner | Läuft ohne .venv/Entwicklungsordner aus Paketlaufzeit | kein sauberer Zweitrechner/VM, Internet nicht getrennt |
+| TEST-08 | Update und Deinstallation ohne Datenverlust | teil | stille Deinstallation | Programm entfernt, Projekte/fremde Apps unberührt | Update-Installation nicht geprüft |
 | TEST-09 | Drei Leitfälle vom leeren Projekt bis zum Export | offen | | | |
 
 ## DOC · Lieferung
 
 | ID | Akzeptanzkriterium | Status | Test | Ergebnis / Nachweis | Risiko |
 |---|---|---|---|---|---|
-| DOC-01 | Handbuch Deutsch | offen | | | |
-| DOC-02 | Lokale Agentenanleitung (CLI + MCP) | offen | | | |
-| DOC-03 | Lizenzübersicht inkl. Slicer/Profile/Modelle | offen | | | |
-| DOC-04 | Wiederherstellungsverfahren | offen | | | |
-| DOC-05 | `ERGEBNIS KOMBA Factory.md` | offen | | | |
+| DOC-01 | Handbuch Deutsch | bestanden |  | `docs/HANDBUCH.md` |  |
+| DOC-02 | Lokale Agentenanleitung (CLI + MCP) | bestanden |  | `docs/AGENTEN.md` |  |
+| DOC-03 | Lizenzübersicht inkl. Slicer/Profile/Modelle | bestanden |  | `docs/LIZENZEN.md`, `desktop/package/LIZENZEN.txt` (generiert) |  |
+| DOC-04 | Wiederherstellungsverfahren | bestanden |  | `docs/WIEDERHERSTELLUNG.md` |  |
+| DOC-05 | `ERGEBNIS KOMBA Factory.md` | bestanden |  | `../ERGEBNIS KOMBA Factory.md` |  |

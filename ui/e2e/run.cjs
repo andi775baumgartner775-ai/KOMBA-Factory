@@ -54,7 +54,11 @@ const ONLY = process.env.ONLY ? process.env.ONLY.split(",") : null;
 async function test(id, name, fn) {
   if (ONLY && !ONLY.includes(id)) return;
   const t0 = Date.now();
-  try { const detail = await fn(); results.push({ id, name, status: "pass", ms: Date.now() - t0, detail }); console.log(`PASS ${id} ${name}`); }
+  try {
+    const detail = await fn();
+    if (detail && detail.skipped) { results.push({ id, name, status: "skip", ms: Date.now() - t0, detail }); console.log(`SKIP ${id} ${name} (${detail.skipped})`); }
+    else { results.push({ id, name, status: "pass", ms: Date.now() - t0, detail }); console.log(`PASS ${id} ${name}`); }
+  }
   catch (e) { results.push({ id, name, status: "fail", ms: Date.now() - t0, error: String(e && e.stack || e) }); console.log(`FAIL ${id} ${name}\n  ${e && e.message}`); }
 }
 
@@ -275,9 +279,9 @@ async function clickWorld(page, p, opts = {}) { const s = await screen(page, p);
       const acc = pc.locator("[data-testid=proposal-accept]");
       let err = "";
       if (await acc.isEnabled()) {
-        await acc.click();
-        await pc.waitForSelector("[data-testid=errors]");
-        err = await pc.textContent("[data-testid=errors]");
+        await acc.click({ timeout: 5000 }).catch(() => undefined);  // kann inzwischen gesperrt sein
+        await pc.waitForFunction(() => !!document.querySelector("[data-testid=errors]") || document.querySelector("[data-testid=proposal-accept]")?.disabled === true, null, { timeout: 15000 });
+        err = (await pc.$("[data-testid=errors]")) ? await pc.textContent("[data-testid=errors]") : "";
       }
       await pc.waitForFunction(() => document.querySelector("[data-testid=proposal-accept]")?.disabled === true, null, { timeout: 10000 });
       // serverseitig, unabhängig von der UI-Sperre: gleiche Route wie der Knopf
@@ -698,8 +702,9 @@ async function clickWorld(page, p, opts = {}) { const s = await screen(page, p);
     await browser.close();
     for (const s of servers) stopServer(s);
     fs.writeFileSync(path.join(__dirname, "results.json"), JSON.stringify(results, null, 1));
-    const failed = results.filter((r) => r.status !== "pass").length;
-    console.log(`\n${results.length - failed}/${results.length} bestanden. Temp: ${TMP}`);
+    const failed = results.filter((r) => r.status === "fail").length;
+    const skipped = results.filter((r) => r.status === "skip").length;
+    console.log(`\n${results.length - failed - skipped}/${results.length} bestanden${skipped ? `, ${skipped} übersprungen` : ""}. Temp: ${TMP}`);
     process.exit(failed ? 1 : 0);
   }
 })();

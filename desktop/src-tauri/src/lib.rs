@@ -19,7 +19,11 @@ use supervisor::{RestartPolicy, Running, ServiceEvent, ServiceSpec};
 
 /// Startseite des Rahmens (mitgeliefert) mit Zustand und optionalem Weiter-Link.
 fn splash_url(state: &str, detail: &str, next: Option<&str>) -> String {
-    let base = if cfg!(windows) { "http://tauri.localhost/index.html" } else { "tauri://localhost/index.html" };
+    let base = if cfg!(windows) {
+        "http://tauri.localhost/index.html"
+    } else {
+        "tauri://localhost/index.html"
+    };
     let mut u = format!("{base}?zustand={}&detail={}", enc(state), enc(detail));
     if let Some(n) = next {
         u.push_str("&weiter=");
@@ -32,7 +36,9 @@ fn enc(s: &str) -> String {
     let mut out = String::new();
     for b in s.as_bytes() {
         match *b {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => out.push(*b as char),
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
+                out.push(*b as char)
+            }
             _ => out.push_str(&format!("%{b:02X}")),
         }
     }
@@ -56,7 +62,12 @@ pub struct Shared {
 /// Dienst eine seitenübergreifende Anfrage und wird dort zu Recht abgewiesen).
 #[tauri::command]
 fn weiter(app: tauri::AppHandle, shared: tauri::State<'_, Arc<Shared>>) -> Result<(), String> {
-    let url = shared.pending_url.lock().unwrap().take().ok_or("Kein Ziel vorhanden")?;
+    let url = shared
+        .pending_url
+        .lock()
+        .unwrap()
+        .take()
+        .ok_or("Kein Ziel vorhanden")?;
     let win = app.get_webview_window("main").ok_or("Fenster fehlt")?;
     navigate(&win, &url);
     Ok(())
@@ -84,7 +95,14 @@ fn supervise(app: tauri::AppHandle, shared: Arc<Shared>, base: ServiceSpec) {
         let running = match Running::start(&spec, tx) {
             Ok(r) => r,
             Err(e) => {
-                navigate(&win, &splash_url("fehler", &format!("CAD-Dienst ließ sich nicht starten: {e}"), None));
+                navigate(
+                    &win,
+                    &splash_url(
+                        "fehler",
+                        &format!("CAD-Dienst ließ sich nicht starten: {e}"),
+                        None,
+                    ),
+                );
                 return;
             }
         };
@@ -114,12 +132,23 @@ fn supervise(app: tauri::AppHandle, shared: Arc<Shared>, base: ServiceSpec) {
                     }
                 }
                 Err(mpsc::RecvTimeoutError::Disconnected) => {
-                    break ServiceEvent::Exited { code: None, requested: false, stderr_tail: vec![] }
+                    break ServiceEvent::Exited {
+                        code: None,
+                        requested: false,
+                        stderr_tail: vec![],
+                    }
                 }
             }
         };
         shared.running.lock().unwrap().take();
-        let ServiceEvent::Exited { code, requested, stderr_tail } = exit else { unreachable!() };
+        let ServiceEvent::Exited {
+            code,
+            requested,
+            stderr_tail,
+        } = exit
+        else {
+            unreachable!()
+        };
         if requested {
             return; // Rahmen beendet sich gerade selbst
         }
@@ -174,8 +203,15 @@ pub fn navigation_allowed(url: &tauri::Url, port: Option<u16>) -> bool {
 }
 
 pub fn run() {
-    let project_arg: Option<PathBuf> = std::env::args_os().nth(1).map(PathBuf::from).filter(|p| p.is_dir());
-    let shared = Arc::new(Shared { running: Mutex::new(None), allowed_port: Mutex::new(None), pending_url: Mutex::new(None) });
+    let project_arg: Option<PathBuf> = std::env::args_os()
+        .nth(1)
+        .map(PathBuf::from)
+        .filter(|p| p.is_dir());
+    let shared = Arc::new(Shared {
+        running: Mutex::new(None),
+        allowed_port: Mutex::new(None),
+        pending_url: Mutex::new(None),
+    });
     let shared_setup = shared.clone();
     let shared_exit = shared.clone();
 
@@ -191,15 +227,21 @@ pub fn run() {
         .setup(move |app| {
             let handle = app.handle().clone();
             let nav = shared_setup.clone();
-            let win = tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::App("index.html".into()))
-                .title("KOMBA Factory")
-                .inner_size(1440.0, 900.0)
-                .min_inner_size(960.0, 600.0)
-                .center()
-                .on_navigation(move |url| navigation_allowed(url, *nav.allowed_port.lock().unwrap()))
-                .build()?;
+            let win = tauri::WebviewWindowBuilder::new(
+                app,
+                "main",
+                tauri::WebviewUrl::App("index.html".into()),
+            )
+            .title("KOMBA Factory")
+            .inner_size(1440.0, 900.0)
+            .min_inner_size(960.0, 600.0)
+            .center()
+            .on_navigation(move |url| navigation_allowed(url, *nav.allowed_port.lock().unwrap()))
+            .build()?;
             let resource_dir = app.path().resource_dir().ok();
-            let exe_dir = std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.to_path_buf()));
+            let exe_dir = std::env::current_exe()
+                .ok()
+                .and_then(|p| p.parent().map(|d| d.to_path_buf()));
             let layout = match locate::locate(resource_dir.as_deref(), exe_dir.as_deref()) {
                 Ok(l) => l,
                 Err(e) => {

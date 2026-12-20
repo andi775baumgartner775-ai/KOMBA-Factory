@@ -1,0 +1,16 @@
+PASS NAV Maus: Verschieben, Orbit, Zoom, Einpassen ohne Kernelaufruf
+PASS A02 Gehäusebreite in UI von 80 auf 90
+PASS PERF 20 warme Maßänderungen über die UI (Median, P95)
+PASS A10-UI Worker beenden, zehn schnelle Änderungen, UI bleibt bedienbar
+PASS A03 Gleiche Änderung als CLI-Vorschlag, Annahme in der UI
+PASS A04 Deckel pinnen, Spiel 0,25 vorschlagen, prüfen, verwerfen
+PASS A05 Während offener Vorschau anderes Maß ändern -> Konflikt
+PASS A14 Ohne Agent und Vorlage: Platte, Bohrung, Fase, zweites Teil per Maus; messen, exportieren
+PASS M4-UI Favoriten, Druckraum, Referenzkörper + ausgeblendetes Druckteil im Export (A08), Spieltest (A12), Drucknotiz, Variante
+PASS LIVE Externe Vorschläge erscheinen ohne F5 (<= 5 s); Eingabe, Kamera, Auswahl, Vergleich bleiben; keine Annahme; Konflikt greift
+PASS PREVIEW Ungültige Eingabe -> Korrektur -> Enter sowie Esc; verspätete Antworten erscheinen nicht wieder
+PASS E-UI Drucken: Profil wählen, Schnellprüfung mit Overlay, echte Schichtberechnung, Schichtansicht, Veraltung nach Drehen
+PASS B-UI Geisto mit echtem lokalem Modell: Bitte -> Vorschlag -> Vergleich -> Annahme durch den Menschen -> Undo
+PASS START Startseite listet zuletzt geöffnete Projekte, Öffnen per Klick, Hinweis bei Cloud-Ordner
+
+14/14 bestanden. Temp: C:\Users\andi7\AppData\Local\Temp\cadwb-e2e-mQsDxl

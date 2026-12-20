@@ -1,0 +1,24 @@
+Kontrast der Farbtokens (WCAG 2.x, Ziel >= 4,5:1 normaler Text) · R
+hell   text                             auf panel        16.83:1 ok
+hell   text                             auf bg           15.46:1 ok
+hell   muted                            auf panel         5.97:1 ok
+hell   muted                            auf bg            5.49:1 ok
+hell   accent (Text/Link)               auf panel         5.18:1 ok
+hell   accent-ink auf accent (Knopf)    auf accent        5.18:1 ok
+hell   bad                              auf panel         5.62:1 ok
+hell   warn                             auf panel         5.43:1 ok
+hell   warn-ink                         auf warn-soft     8.75:1 ok
+hell   bad-ink                          auf bad-soft      9.15:1 ok
+hell   text                             auf accent-soft  14.85:1 ok
+dunkel text                             auf panel        15.63:1 ok
+dunkel text                             auf bg           16.60:1 ok
+dunkel muted                            auf panel         6.63:1 ok
+dunkel muted                            auf panel-2       6.19:1 ok
+dunkel accent (Text/Link)               auf panel         6.89:1 ok
+dunkel accent-ink auf accent (Knopf)    auf accent        6.89:1 ok
+dunkel bad                              auf panel         6.13:1 ok
+dunkel warn                             auf panel         9.27:1 ok
+dunkel warn-ink                         auf warn-soft    10.76:1 ok
+dunkel bad-ink                          auf bad-soft     11.06:1 ok
+dunkel text                             auf accent-soft  13.11:1 ok
+alle >= 4,5:1: True

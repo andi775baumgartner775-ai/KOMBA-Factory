@@ -16,8 +16,9 @@ mod imp {
 
     use windows_sys::Win32::Foundation::{CloseHandle, HANDLE};
     use windows_sys::Win32::System::JobObjects::{
-        AssignProcessToJobObject, CreateJobObjectW, JobObjectExtendedLimitInformation, SetInformationJobObject,
-        JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE, JOB_OBJECT_LIMIT_PROCESS_MEMORY,
+        AssignProcessToJobObject, CreateJobObjectW, JobObjectExtendedLimitInformation,
+        SetInformationJobObject, JOBOBJECT_EXTENDED_LIMIT_INFORMATION,
+        JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE, JOB_OBJECT_LIMIT_PROCESS_MEMORY,
     };
     use windows_sys::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
 
@@ -48,7 +49,8 @@ mod imp {
             }
             let memory_limit = super::process_memory_limit(physical_memory());
             let mut info: JOBOBJECT_EXTENDED_LIMIT_INFORMATION = unsafe { std::mem::zeroed() };
-            info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE | JOB_OBJECT_LIMIT_PROCESS_MEMORY;
+            info.BasicLimitInformation.LimitFlags =
+                JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE | JOB_OBJECT_LIMIT_PROCESS_MEMORY;
             info.ProcessMemoryLimit = memory_limit as usize;
             let ok = unsafe {
                 SetInformationJobObject(
@@ -63,11 +65,15 @@ mod imp {
                 unsafe { CloseHandle(handle) };
                 return Err(e);
             }
-            Ok(Job { handle, memory_limit })
+            Ok(Job {
+                handle,
+                memory_limit,
+            })
         }
 
         pub fn assign(&self, child: &Child) -> std::io::Result<()> {
-            let ok = unsafe { AssignProcessToJobObject(self.handle, child.as_raw_handle() as HANDLE) };
+            let ok =
+                unsafe { AssignProcessToJobObject(self.handle, child.as_raw_handle() as HANDLE) };
             if ok == 0 {
                 return Err(std::io::Error::last_os_error());
             }
@@ -133,7 +139,10 @@ mod tests {
             if child.try_wait().expect("wait").is_some() {
                 break;
             }
-            assert!(t0.elapsed() < Duration::from_secs(5), "Prozess lebt nach Schließen des Jobs weiter");
+            assert!(
+                t0.elapsed() < Duration::from_secs(5),
+                "Prozess lebt nach Schließen des Jobs weiter"
+            );
             std::thread::sleep(Duration::from_millis(50));
         }
     }

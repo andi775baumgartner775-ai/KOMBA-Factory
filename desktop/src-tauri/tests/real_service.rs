@@ -28,18 +28,25 @@ fn make_project(py: &PathBuf, root: &PathBuf, dir: &PathBuf) {
 fn wait_url(rx: &mpsc::Receiver<ServiceEvent>) -> (String, Vec<ServiceEvent>) {
     let mut seen = vec![];
     loop {
-        let ev = rx.recv_timeout(Duration::from_secs(120)).expect("Dienst meldet sich nicht");
+        let ev = rx
+            .recv_timeout(Duration::from_secs(120))
+            .expect("Dienst meldet sich nicht");
         if let ServiceEvent::Url(u) = &ev {
             return (u.clone(), seen);
         }
-        assert!(!matches!(ev, ServiceEvent::Exited { .. }), "Dienst endete vor dem Start: {ev:?}");
+        assert!(
+            !matches!(ev, ServiceEvent::Exited { .. }),
+            "Dienst endete vor dem Start: {ev:?}"
+        );
         seen.push(ev);
     }
 }
 
 fn wait_exit(rx: &mpsc::Receiver<ServiceEvent>) -> ServiceEvent {
     loop {
-        let ev = rx.recv_timeout(Duration::from_secs(60)).expect("kein Ende gemeldet");
+        let ev = rx
+            .recv_timeout(Duration::from_secs(60))
+            .expect("kein Ende gemeldet");
         if matches!(ev, ServiceEvent::Exited { .. }) {
             return ev;
         }
@@ -63,7 +70,10 @@ fn real_service_start_crash_and_orderly_shutdown() {
         project: Some(proj.clone()),
         control_token: random_token(),
         log_file: Some(tmp.join("dienst.log")),
-        extra_env: vec![("CADWB_STATE_DIR".into(), tmp.join("state").to_string_lossy().into_owned())],
+        extra_env: vec![(
+            "CADWB_STATE_DIR".into(),
+            tmp.join("state").to_string_lossy().into_owned(),
+        )],
     };
 
     // 1. Start: Startlink und Projektereignis
@@ -71,13 +81,17 @@ fn real_service_start_crash_and_orderly_shutdown() {
     let r = Running::start(&spec, tx).expect("Start");
     let (url, before) = wait_url(&rx);
     assert!(url.starts_with("http://127.0.0.1:"));
-    let project_seen = before.iter().any(|e| matches!(e, ServiceEvent::Project(p) if p.file_name() == proj.file_name()));
+    let project_seen = before
+        .iter()
+        .any(|e| matches!(e, ServiceEvent::Project(p) if p.file_name() == proj.file_name()));
     assert!(project_seen, "Projektereignis fehlt: {before:?}");
 
     // 2. Absturz (hart beendet) wird als nicht angefordertes Ende gemeldet
     r.kill_hard();
     match wait_exit(&rx) {
-        ServiceEvent::Exited { requested, code, .. } => {
+        ServiceEvent::Exited {
+            requested, code, ..
+        } => {
             assert!(!requested);
             assert_ne!(code, Some(0));
         }
@@ -91,9 +105,17 @@ fn real_service_start_crash_and_orderly_shutdown() {
     let (_url, _) = wait_url(&rx);
     r.shutdown(Duration::from_secs(20));
     match wait_exit(&rx) {
-        ServiceEvent::Exited { requested, code, stderr_tail } => {
+        ServiceEvent::Exited {
+            requested,
+            code,
+            stderr_tail,
+        } => {
             assert!(requested);
-            assert_eq!(code, Some(0), "geordnetes Ende erwartet, stderr: {stderr_tail:?}");
+            assert_eq!(
+                code,
+                Some(0),
+                "geordnetes Ende erwartet, stderr: {stderr_tail:?}"
+            );
         }
         _ => unreachable!(),
     }

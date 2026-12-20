@@ -12,15 +12,24 @@ pub struct ServiceLayout {
 
 fn python_in(dir: &Path) -> Option<PathBuf> {
     let candidates = if cfg!(windows) {
-        vec![dir.join("python.exe"), dir.join("Scripts").join("python.exe")]
+        vec![
+            dir.join("python.exe"),
+            dir.join("Scripts").join("python.exe"),
+        ]
     } else {
-        vec![dir.join("bin").join("python3"), dir.join("bin").join("python")]
+        vec![
+            dir.join("bin").join("python3"),
+            dir.join("bin").join("python"),
+        ]
     };
     candidates.into_iter().find(|p| p.is_file())
 }
 
 fn is_app_root(dir: &Path) -> bool {
-    dir.join("cadwb").join("service").join("launcher.py").is_file()
+    dir.join("cadwb")
+        .join("service")
+        .join("launcher.py")
+        .is_file()
 }
 
 /// Sucht vom Startordner aufwärts nach dem Entwicklungsordner (pyproject.toml + cadwb/ + .venv).
@@ -35,30 +44,53 @@ pub fn find_dev_root(start: &Path) -> Option<PathBuf> {
     None
 }
 
-pub fn locate(resource_dir: Option<&Path>, exe_dir: Option<&Path>) -> Result<ServiceLayout, String> {
-    if let (Some(py), Some(app)) = (std::env::var_os("KOMBA_FACTORY_PYTHON"), std::env::var_os("KOMBA_FACTORY_APP")) {
+pub fn locate(
+    resource_dir: Option<&Path>,
+    exe_dir: Option<&Path>,
+) -> Result<ServiceLayout, String> {
+    if let (Some(py), Some(app)) = (
+        std::env::var_os("KOMBA_FACTORY_PYTHON"),
+        std::env::var_os("KOMBA_FACTORY_APP"),
+    ) {
         let (python, app_root) = (PathBuf::from(py), PathBuf::from(app));
         if python.is_file() && is_app_root(&app_root) {
-            return Ok(ServiceLayout { python, app_root, origin: "Umgebung" });
+            return Ok(ServiceLayout {
+                python,
+                app_root,
+                origin: "Umgebung",
+            });
         }
-        return Err("KOMBA_FACTORY_PYTHON/KOMBA_FACTORY_APP zeigen nicht auf eine gültige Laufzeit".into());
+        return Err(
+            "KOMBA_FACTORY_PYTHON/KOMBA_FACTORY_APP zeigen nicht auf eine gültige Laufzeit".into(),
+        );
     }
     if let Some(res) = resource_dir {
         let app_root = res.join("app");
         if let Some(python) = python_in(&res.join("runtime")) {
             if is_app_root(&app_root) {
-                return Ok(ServiceLayout { python, app_root, origin: "Paket" });
+                return Ok(ServiceLayout {
+                    python,
+                    app_root,
+                    origin: "Paket",
+                });
             }
         }
     }
     if let Some(exe) = exe_dir {
         if let Some(root) = find_dev_root(exe) {
             if let Some(python) = python_in(&root.join(".venv")) {
-                return Ok(ServiceLayout { python, app_root: root, origin: "Entwicklung" });
+                return Ok(ServiceLayout {
+                    python,
+                    app_root: root,
+                    origin: "Entwicklung",
+                });
             }
         }
     }
-    Err("CAD-Kern nicht gefunden: weder mitgelieferte Laufzeit noch Entwicklungsordner mit .venv".into())
+    Err(
+        "CAD-Kern nicht gefunden: weder mitgelieferte Laufzeit noch Entwicklungsordner mit .venv"
+            .into(),
+    )
 }
 
 #[cfg(test)]
@@ -81,7 +113,11 @@ mod tests {
     fn packaged_layout_preferred() {
         let res = tmpdir("paket");
         touch(&res.join("app/cadwb/service/launcher.py"));
-        let py = if cfg!(windows) { res.join("runtime/python.exe") } else { res.join("runtime/bin/python3") };
+        let py = if cfg!(windows) {
+            res.join("runtime/python.exe")
+        } else {
+            res.join("runtime/bin/python3")
+        };
         touch(&py);
         let l = locate(Some(&res), None).unwrap();
         assert_eq!(l.origin, "Paket");
@@ -93,7 +129,11 @@ mod tests {
         let root = tmpdir("dev");
         touch(&root.join("pyproject.toml"));
         touch(&root.join("cadwb/service/launcher.py"));
-        let py = if cfg!(windows) { root.join(".venv/Scripts/python.exe") } else { root.join(".venv/bin/python3") };
+        let py = if cfg!(windows) {
+            root.join(".venv/Scripts/python.exe")
+        } else {
+            root.join(".venv/bin/python3")
+        };
         touch(&py);
         let exe = root.join("desktop/src-tauri/target/debug");
         std::fs::create_dir_all(&exe).unwrap();

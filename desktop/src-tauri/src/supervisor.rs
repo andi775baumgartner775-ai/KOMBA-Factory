@@ -17,7 +17,11 @@ use crate::job::Job;
 pub enum ServiceEvent {
     Url(String),
     Project(PathBuf),
-    Exited { code: Option<i32>, requested: bool, stderr_tail: Vec<String> },
+    Exited {
+        code: Option<i32>,
+        requested: bool,
+        stderr_tail: Vec<String>,
+    },
 }
 
 /// Eine Zeile von stdout des Dienstes deuten (Startlink oder `KF-EVENT {json}`).
@@ -29,7 +33,9 @@ pub fn parse_line(line: &str) -> Option<ServiceEvent> {
     if let Some(rest) = line.strip_prefix("KF-EVENT ") {
         let v: serde_json::Value = serde_json::from_str(rest).ok()?;
         if v.get("event")?.as_str()? == "project" {
-            return Some(ServiceEvent::Project(PathBuf::from(v.get("path")?.as_str()?)));
+            return Some(ServiceEvent::Project(PathBuf::from(
+                v.get("path")?.as_str()?,
+            )));
         }
     }
     None
@@ -51,7 +57,11 @@ pub struct RestartPolicy {
 
 impl RestartPolicy {
     pub fn new(max: usize, window: Duration) -> Self {
-        RestartPolicy { max, window, history: VecDeque::new() }
+        RestartPolicy {
+            max,
+            window,
+            history: VecDeque::new(),
+        }
     }
 
     /// Wartezeit für den nächsten Neustart oder `None`, wenn zu viele Abstürze in kurzer Zeit.
@@ -128,7 +138,11 @@ pub struct Running {
 
 fn append_log(path: &Option<PathBuf>, line: &str) {
     if let Some(p) = path {
-        if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(p) {
+        if let Ok(mut f) = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(p)
+        {
             let _ = writeln!(f, "{line}");
         }
     }
@@ -172,7 +186,8 @@ impl Running {
             }
         });
 
-        let (url2, child2, req2, tail2) = (url.clone(), child.clone(), requested.clone(), tail.clone());
+        let (url2, child2, req2, tail2) =
+            (url.clone(), child.clone(), requested.clone(), tail.clone());
         std::thread::spawn(move || {
             for line in BufReader::new(stdout).lines().map_while(Result::ok) {
                 if let Some(ev) = parse_line(&line) {
@@ -192,10 +207,20 @@ impl Running {
             let _ = err_thread.join();
             let requested = *req2.lock().unwrap();
             let stderr_tail = tail2.lock().unwrap().iter().cloned().collect();
-            let _ = tx.send(ServiceEvent::Exited { code, requested, stderr_tail });
+            let _ = tx.send(ServiceEvent::Exited {
+                code,
+                requested,
+                stderr_tail,
+            });
         });
 
-        Ok(Running { child, _job: job, url, requested, control_token: spec.control_token.clone() })
+        Ok(Running {
+            child,
+            _job: job,
+            url,
+            requested,
+            control_token: spec.control_token.clone(),
+        })
     }
 
     pub fn url(&self) -> Option<String> {
@@ -255,13 +280,18 @@ mod tests {
     fn parses_url_and_project_events() {
         assert_eq!(
             parse_line("http://127.0.0.1:5123/launch?k=abc\r\n"),
-            Some(ServiceEvent::Url("http://127.0.0.1:5123/launch?k=abc".into()))
+            Some(ServiceEvent::Url(
+                "http://127.0.0.1:5123/launch?k=abc".into()
+            ))
         );
         assert_eq!(
             parse_line(r#"KF-EVENT {"event": "project", "path": "C:\\Prüfung ß\\p"}"#),
             Some(ServiceEvent::Project(PathBuf::from("C:\\Prüfung ß\\p")))
         );
-        assert_eq!(parse_line("CAD Workbench laeuft auf http://127.0.0.1:1"), None);
+        assert_eq!(
+            parse_line("CAD Workbench laeuft auf http://127.0.0.1:1"),
+            None
+        );
         assert_eq!(parse_line("KF-EVENT {kaputt"), None);
         assert_eq!(parse_line("http://evil.example/launch?k=1"), None);
     }
@@ -281,7 +311,10 @@ mod tests {
         assert_eq!(p.next_delay(t), Some(Duration::from_secs(4)));
         assert_eq!(p.next_delay(t), None);
         // nach Ablauf des Fensters wieder erlaubt
-        assert_eq!(p.next_delay(t + Duration::from_secs(61)), Some(Duration::from_secs(1)));
+        assert_eq!(
+            p.next_delay(t + Duration::from_secs(61)),
+            Some(Duration::from_secs(1))
+        );
     }
 
     #[test]

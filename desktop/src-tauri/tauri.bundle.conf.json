@@ -1,0 +1,9 @@
+{
+  "bundle": {
+    "resources": {
+      "../package/runtime/": "runtime/",
+      "../package/app/": "app/",
+      "../package/LIZENZEN.txt": "LIZENZEN.txt"
+    }
+  }
+}
