@@ -501,6 +501,15 @@ class TimelineBranch(Strict):
     features: list["Feature"] = Field(default_factory=list, max_length=MAX_FEATURES)
 
 
+class Load(Strict):
+    """Lastfall für die Druckausrichtung: Richtung der Beanspruchung im Teilkoordinatensystem (vor der Drucklage).
+    FDM-Teile sind quer zu den Schichten deutlich schwächer; die Ausrichtung berücksichtigt das."""
+    kind: Literal["zug", "biegung", "schub", "druck"] = "biegung"
+    axis: Literal["X", "Y", "Z"] = Field(description="zug/druck: Kraftrichtung; biegung: Längsachse des gebogenen Bereichs "
+                                                     "(Zugfasern laufen entlang dieser Achse); schub: Kraftrichtung")
+    note: str = Field(default="", max_length=200)
+
+
 class Part(Strict):
     id: Id
     label: str = Field(max_length=120)
@@ -517,6 +526,7 @@ class Part(Strict):
     branches: list[TimelineBranch] = Field(default_factory=list, max_length=20,
                                            description="Verzweigungen der Zeitachse: inaktive Alternativen ab einem Schritt")
     branch_label: str | None = Field(default=None, max_length=120, description="Name des aktiven Zweigs (Standard: Hauptzweig)")
+    loads: list[Load] = Field(default_factory=list, max_length=6, description="Lastfälle für die Druckausrichtung (Festigkeit)")
 
     @model_validator(mode="after")
     def _check(self) -> "Part":
@@ -570,6 +580,58 @@ class Requirement(Strict):
 class ManualCheck(Strict):
     id: Id
     text: str = Field(max_length=500)
+
+
+TEST_TYPES = ("abstand", "kollisionsfrei", "ueberstand", "mass", "punkt", "hub", "druck")
+
+
+class GeoTest(Strict):
+    """Ausführbare Prüfung am gebauten Modell (Geometrie, Bewegung, Druck). Grenzwerte min/max in mm, mm³ oder mm².
+
+    abstand: kleinster Abstand der Teile a und b (bei = Gelenkwerte). kollisionsfrei: keine Durchdringung, optional
+    über den Weg eines Gelenks (gelenk, von, bis). ueberstand: wie weit a in Richtung achse über b hinausragt.
+    mass: Abmessung (x, y, z) oder volumen eines Teils. punkt: an punkt (Montagelage) ist Material bzw. keines.
+    hub: Gelenk hat Anschläge und fährt den ganzen Weg kollisionsfrei; Wert = Hub. druck: Überhang-/Auflagefläche
+    in Drucklage (was = ueberhang oder auflage)."""
+    id: Id
+    label: str = Field(max_length=200)
+    type: Literal["abstand", "kollisionsfrei", "ueberstand", "mass", "punkt", "hub", "druck"]
+    a: Id | None = None
+    b: Id | None = None
+    teil: Id | None = None
+    gelenk: Id | None = None
+    bei: dict[Id, Number] = Field(default_factory=dict, description="Gelenkwerte für diese Prüfung")
+    achse: Literal["X", "Y", "Z", "-X", "-Y", "-Z"] | None = None
+    von: Number | None = None
+    bis: Number | None = None
+    schritte: int = Field(default=12, ge=2, le=60)
+    punkt: tuple[Number, Number, Number] | None = None
+    material: StrictBool | None = None
+    was: Literal["x", "y", "z", "volumen", "ueberhang", "auflage"] | None = None
+    min: Number | None = None
+    max: Number | None = None
+    hard: StrictBool = True
+
+    @model_validator(mode="after")
+    def _check(self) -> "GeoTest":
+        need = {"abstand": ("a", "b"), "ueberstand": ("a", "b", "achse"), "mass": ("teil", "was"), "punkt": ("teil", "punkt", "material"),
+                "hub": ("gelenk",), "druck": ("teil", "was"), "kollisionsfrei": ()}[self.type]
+        miss = [k for k in need if getattr(self, k) is None]
+        if miss:
+            raise ValueError(f"Prüfung '{self.id}' ({self.type}) braucht: {', '.join(miss)}")
+        if self.type in ("abstand", "ueberstand", "mass", "hub", "druck") and self.min is None and self.max is None:
+            raise ValueError(f"Prüfung '{self.id}' ({self.type}) braucht min und/oder max")
+        if self.type == "kollisionsfrei" and (self.gelenk is None) != (self.von is None or self.bis is None) and self.gelenk is None:
+            raise ValueError(f"Prüfung '{self.id}': von/bis nur zusammen mit gelenk")
+        if self.type == "kollisionsfrei" and self.gelenk is not None and (self.von is None or self.bis is None):
+            raise ValueError(f"Prüfung '{self.id}': mit gelenk auch von und bis angeben")
+        if self.type == "mass" and self.was not in ("x", "y", "z", "volumen"):
+            raise ValueError(f"Prüfung '{self.id}': was = x, y, z oder volumen")
+        if self.type == "druck" and self.was not in ("ueberhang", "auflage"):
+            raise ValueError(f"Prüfung '{self.id}': was = ueberhang oder auflage")
+        if self.min is not None and self.max is not None and self.min > self.max:
+            raise ValueError(f"Prüfung '{self.id}': min ist größer als max")
+        return self
 
 
 class Settings(Strict):
@@ -667,6 +729,7 @@ class Model(Strict):
     parts: list[Part] = Field(default_factory=list, max_length=MAX_PARTS)
     requirements: list[Requirement] = Field(default_factory=list)
     manual_checks: list[ManualCheck] = Field(default_factory=list)
+    tests: list[GeoTest] = Field(default_factory=list, max_length=100, description="Ausführbare Prüfungen (nur vom Benutzer festlegbar)")
     settings: Settings = Field(default_factory=Settings)
     assembly: Assembly = Field(default_factory=Assembly)
 
@@ -680,6 +743,11 @@ class Model(Strict):
                 raise ValueError(f"Teil-ID '{p.id}' doppelt")
             ids.add(p.id)
         _check_assembly(self, ids)
+        tids = set()
+        for t in self.tests:
+            if t.id in tids:
+                raise ValueError(f"Prüfungs-ID '{t.id}' doppelt")
+            tids.add(t.id)
         rids = set()
         for r in self.requirements:
             if r.id in rids:
@@ -728,7 +796,7 @@ def dump_model(m: Model) -> dict[str, Any]:
             if isinstance(f, ShellFeature) and f.open:
                 dp["features"][fi]["open"] = [o.model_dump(mode="json") for o in f.open]
     # Reihenfolge der Schlüssel lesbar halten
-    order = ["schema_version", "units", "parameters", "parts", "assembly", "requirements", "manual_checks", "settings"]
+    order = ["schema_version", "units", "parameters", "parts", "assembly", "requirements", "manual_checks", "tests", "settings"]
     return {k: d[k] for k in order if k in d}
 
 

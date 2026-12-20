@@ -373,7 +373,7 @@ class Project:
         return content_hash({"id": p["id"], "base_revision": p["base_revision"], "summary": p["summary"],
                              "commands": p["commands"]})[:24]
 
-    def create_proposal(self, raw: Any, origin: str = "agent") -> dict[str, Any]:
+    def create_proposal(self, raw: Any, origin: str = "agent", tests: list[dict[str, Any]] | None = None) -> dict[str, Any]:
         """Validiert den ganzen Stapel, baut isoliert auf einer Kopie und speichert proposals/<id>.json."""
         with self._mutex:
             self._require_writable()
@@ -394,7 +394,7 @@ class Project:
             new_data = dump_model(new)
             errors: list[dict[str, Any]] = []
             try:
-                rep = self.engine.call("report", model_data=new_data)
+                rep = self.engine.call("report", model_data=new_data, tests=tests or None)
             except CadError as e:
                 rep = None
                 errors = e.to_list()
@@ -411,6 +411,10 @@ class Project:
                 "result_revision": revision_of(new), "status": status, "errors": errors,
             }
             prop["content_hash"] = self.proposal_hash(prop)
+            if tests:  # Prüfungen des Agenten: Beleg für den Menschen, nicht Teil des geprüften Inhalts
+                prop["tests"] = tests
+                prop["test_results"] = [{k: c.get(k) for k in ("test", "label", "status", "value", "unit", "limit", "message") if c.get(k) is not None}
+                                        for c in (rep or {}).get("checks", []) if c.get("test") and c["test"] in {t["id"] for t in tests}]
             atomic_write_json(self._proposal_path(pid), prop)
             return prop
 

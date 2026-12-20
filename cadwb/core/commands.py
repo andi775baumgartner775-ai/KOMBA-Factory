@@ -11,7 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field, StrictBool
 
 from .errors import CadError, Issue
 from .jsonio import content_hash
-from .model import (ID_RE, Expr, Feature, Id, ManualCheck, Model, Number, Parameter, Part, Pose,
+from .model import (ID_RE, Expr, Feature, GeoTest, Id, ManualCheck, Model, Number, Parameter, Part, Pose,
                     Requirement, Settings, collect_refs, dump_model, parse_model)
 from .validate import validate_semantics
 
@@ -67,6 +67,7 @@ class UpdatePart(_Cmd):
     rollback: Id | Literal[""] | None = Field(default=None, description="Rücksprung auf diesen Schritt; \"\" hebt ihn auf")
     library: dict[str, Any] | None = Field(default=None, description="Bibliotheksbezug ersetzen (Tausch)")
     fit_faces: list[dict[str, Any]] | None = Field(default=None, max_length=20, description="Passflächen ersetzen ([] = keine)")
+    loads: list[dict[str, Any]] | None = Field(default=None, max_length=6, description="Lastfälle ersetzen ([] = keine)")
 
 
 class TimelineBranchCmd(_Cmd):
@@ -163,12 +164,24 @@ class SetManualCheck(_Cmd):
     check: ManualCheck
 
 
+class SetTest(_Cmd):
+    """Nur UI: ausführbare Prüfung anlegen oder ersetzen."""
+    op: Literal["set_test"]
+    test: GeoTest
+
+
+class RemoveTest(_Cmd):
+    op: Literal["remove_test"]
+    id: Id
+
+
 Command = Annotated[Union[AddParameter, SetParameter, SetParameterMeta, RemoveParameter, AddPart, UpdatePart,
                           RemovePart, DuplicatePart, TimelineBranchCmd, AddFeature, UpdateFeature, RemoveFeature, SetPose, SetAssemblyItem, RemoveAssemblyItem, SetJointValue,
-                          SetSettings, SetRequirement, RemoveRequirement, SetManualCheck],
+                          SetSettings, SetRequirement, RemoveRequirement, SetManualCheck, SetTest, RemoveTest],
                     Field(discriminator="op")]
 
-AGENT_FORBIDDEN = {"set_parameter_meta", "set_settings", "set_requirement", "remove_requirement", "set_manual_check"}
+AGENT_FORBIDDEN = {"set_parameter_meta", "set_settings", "set_requirement", "remove_requirement", "set_manual_check",
+                   "set_test", "remove_test"}
 
 
 class Batch(BaseModel):
@@ -396,6 +409,16 @@ def apply_commands(model: Model, commands: list[Any], origin: Literal["user", "a
                     p["fit_faces"] = ff
                 else:
                     p.pop("fit_faces", None)
+            if c.loads is not None:
+                from .model import Load
+                try:
+                    ld = [Load.model_validate(x).model_dump(mode="json", exclude_defaults=True) | {"axis": x.get("axis")} for x in c.loads]
+                except Exception as e:  # noqa: BLE001
+                    raise CadError("SCHEMA_INVALID", f"Lastfall ungültig: {e}", path=path) from None
+                if ld:
+                    p["loads"] = ld
+                else:
+                    p.pop("loads", None)
             if c.rollback == "":
                 p.pop("rollback", None)
             elif c.rollback is not None:
@@ -486,6 +509,20 @@ def apply_commands(model: Model, commands: list[Any], origin: Literal["user", "a
             if not any(r["id"] == c.id for r in reqs):
                 raise CadError("NOT_FOUND", f"Anforderung '{c.id}' existiert nicht", path=path)
             data["requirements"] = [r for r in reqs if r["id"] != c.id]
+        elif op == "set_test":
+            ts = data.setdefault("tests", [])
+            d = c.test.model_dump(mode="json", exclude_defaults=True) | {"id": c.test.id, "label": c.test.label, "type": c.test.type}
+            for i, t in enumerate(ts):
+                if t["id"] == c.test.id:
+                    ts[i] = d
+                    break
+            else:
+                ts.append(d)
+        elif op == "remove_test":
+            ts = data.get("tests", [])
+            if not any(t["id"] == c.id for t in ts):
+                raise CadError("NOT_FOUND", f"Prüfung '{c.id}' existiert nicht", path=path)
+            data["tests"] = [t for t in ts if t["id"] != c.id]
         elif op == "set_manual_check":
             mc = data["manual_checks"]
             d = c.check.model_dump(mode="json")
@@ -512,6 +549,8 @@ def _check_agent_invariants(old: Model, new: Model) -> None:
             raise CadError("FORBIDDEN_FOR_AGENT", f"Grenzen oder Sperre von '{pid}' darf ein Agent nicht ändern", ids=[pid])
     if [r.model_dump() for r in old.requirements] != [r.model_dump() for r in new.requirements]:
         raise CadError("FORBIDDEN_FOR_AGENT", "Anforderungen darf ein Agent nicht ändern")
+    if [t.model_dump() for t in old.tests] != [t.model_dump() for t in new.tests]:
+        raise CadError("FORBIDDEN_FOR_AGENT", "Prüfungen darf ein Agent nicht ändern")
     if old.settings.model_dump() != new.settings.model_dump():
         raise CadError("FORBIDDEN_FOR_AGENT", "Einstellungen darf ein Agent nicht ändern")
 

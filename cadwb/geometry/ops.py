@@ -89,9 +89,12 @@ def op_build(model_data: dict[str, Any], quality: str = "normal", mesh: bool = T
     return out
 
 
-def op_report(model_data: dict[str, Any]) -> dict[str, Any]:
+def op_report(model_data: dict[str, Any], tests: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+    """Prüfbericht; 'tests' sind zusätzliche Ad-hoc-Prüfungen eines Agenten (nicht gespeichert)."""
+    from .geotests import parse_tests
     model, mb = _get(model_data)
-    return full_report(model, mb)
+    extra = parse_tests(tests) if tests else None
+    return full_report(model, mb, extra)
 
 
 def op_metrics(model_data: dict[str, Any]) -> dict[str, Any]:

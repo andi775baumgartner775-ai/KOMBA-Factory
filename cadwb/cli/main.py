@@ -348,6 +348,53 @@ def ansicht(out: Path = typer.Option(..., "--out", "-o", help="Ziel-PNG (wird ni
 
 
 @app.command()
+def bauen(file: Optional[Path] = typer.Option(None, "--file", "-f", help="JSON mit commands, optional tests, summary"),
+          bild: Optional[Path] = typer.Option(None, "--bild", help="Bild als PNG speichern (wird nicht überschrieben)"),
+          vorschlag: bool = typer.Option(False, "--vorschlag", help="Bei grünem Ergebnis gleich als Vorschlag einreichen"),
+          proposal: Optional[str] = typer.Option(None, help="Stattdessen einen vorhandenen Vorschlag auswerten")) -> None:
+    """Ein Aufruf: Befehle anwenden (ohne zu speichern), aufbauen, prüfen, Druck prüfen, Bild, optional Vorschlag."""
+    import base64
+    body: dict[str, Any] = {}
+    if file is not None:
+        try:
+            raw = json.loads(file.read_text("utf-8"))
+        except (OSError, ValueError) as e:
+            _emit({"ok": False, "revision": None, "data": None, "warnings": [],
+                   "errors": [{"code": "SCHEMA_INVALID", "path": "file", "message": f"Datei nicht lesbar: {e}"}]})
+            return
+        body = {k: raw[k] for k in ("commands", "tests", "summary", "image") if k in raw}
+    if bild is not None:
+        if bild.exists():
+            _emit({"ok": False, "revision": None, "data": None, "warnings": [],
+                   "errors": [{"code": "TARGET_EXISTS", "path": "bild", "message": f"'{bild.name}' existiert bereits"}]})
+            return
+        body.setdefault("image", True)
+    if vorschlag:
+        body["propose"] = True
+    if proposal:
+        body["proposal"] = proposal
+    try:
+        b = _backend(True)
+    except CadError as e:
+        _emit({"ok": False, "revision": None, "data": None, "warnings": [], "errors": e.to_list()})
+        return
+    try:
+        res = b.request("POST", "/api/agent/build", body)
+        if res.get("ok") and res["data"].get("png_b64"):
+            png = base64.b64decode(res["data"].pop("png_b64"))
+            if bild is not None:
+                bild.parent.mkdir(parents=True, exist_ok=True)
+                with open(bild, "xb") as f:
+                    f.write(png)
+                res["data"]["image_file"] = str(bild.resolve())
+    except CadError as e:
+        res = {"ok": False, "revision": None, "data": None, "warnings": [], "errors": e.to_list()}
+    finally:
+        b.close()
+    _emit(res)
+
+
+@app.command()
 def abstand(a: str = typer.Argument(..., help="Teil/Instanz A"), b: str = typer.Argument(..., help="Teil/Instanz B"),
             mode: str = typer.Option("assembly"), proposal: Optional[str] = typer.Option(None)) -> None:
     """Exakter Mindestabstand zweier Teile (frei, berührung, durchdringung)."""

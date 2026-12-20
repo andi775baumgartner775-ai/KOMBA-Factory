@@ -33,6 +33,10 @@ def set_root(root: str | None) -> None:
     _ROOT = Path(root) if root else None
 
 
+def get_root() -> Path | None:
+    return _ROOT
+
+
 def sha256_bytes(b: bytes) -> str:
     return hashlib.sha256(b).hexdigest()
 

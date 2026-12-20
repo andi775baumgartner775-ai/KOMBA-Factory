@@ -1574,6 +1574,87 @@ def create_app(state: State) -> FastAPI:
             return res
         return handle(request, fn)
 
+    @app.post("/api/agent/build")
+    async def post_agent_build(request: Request) -> JSONResponse:
+        """Ein Aufruf für Agenten: Befehle auf dem aktuellen Stand anwenden (nichts wird gespeichert), aufbauen, prüfen
+        (inkl. eigener Prüfungen), Druck-Schnellprüfung, optional Bild und optional gleich als Vorschlag einreichen."""
+        b = await _safe_body(request)
+        if isinstance(b, JSONResponse):
+            return b
+
+        def fn() -> Any:
+            from ..core.commands import apply_commands, parse_commands
+            from ..geometry.geotests import parse_tests
+            p = state.require_project()
+            if b.get("base_revision") and str(b["base_revision"]) != p.revision:
+                raise CadError("REVISION_CONFLICT", "Befehle beruhen auf einem älteren Stand", hint="kontext neu lesen")
+            raw_cmds = b.get("commands") or []
+            tests = b.get("tests") or []
+            if tests:
+                tests = [t.model_dump(mode="json", exclude_defaults=True) | {"id": t.id, "label": t.label, "type": t.type}
+                         for t in parse_tests(tests)]
+            role = getattr(request.state, "role", None)
+            if b.get("proposal"):
+                new, _ = model_for(str(b["proposal"]))
+            elif raw_cmds:
+                new = apply_commands(p.require_model(), parse_commands(raw_cmds), "user" if role == "ui" else "agent")
+            else:
+                new = p.require_model()
+            md = dump_model(new)
+            build = state.engine.call("metrics", model_data=md)
+            parts: dict[str, Any] = {}
+            for k, v in (build.get("parts") or {}).items():
+                e: dict[str, Any] = {"ok": v.get("ok"), "size": (v.get("metrics") or {}).get("bbox", {}).get("size"),
+                                     "volume": (v.get("metrics") or {}).get("volume")}
+                bad = [s for s in v.get("steps") or [] if not s.get("ok", True)]
+                if bad:
+                    e["failed_step"] = bad[0].get("id")
+                    e["errors"] = v.get("errors")
+                parts[k] = e
+            res: dict[str, Any] = {"base_revision": p.revision, "result_revision": revision_of(new), "parts": parts,
+                                   "build_ok": all(x["ok"] for x in parts.values()) and not (build.get("errors") or []),
+                                   "errors": build.get("errors") or []}
+            rep = _try(lambda: state.engine.call("report", model_data=md, tests=tests or None))
+            if rep is not None:
+                res["report"] = {"summary": rep.get("summary"), "blocking": rep.get("blocking"),
+                                 "auffaellig": [{k: c.get(k) for k in ("id", "status", "message", "remedy", "parts") if c.get(k) not in (None, "", [])}
+                                                for c in rep.get("checks", []) if c.get("status") != "pass" and not c.get("test")]}
+                res["tests"] = [{k: c.get(k) for k in ("test", "label", "status", "value", "unit", "limit", "message", "remedy", "collision")
+                                 if c.get(k) not in (None, "")} for c in rep.get("checks", []) if c.get("test")]
+            st = _try(lambda: Fertigung(p).status()) or {}
+            pc = _try(lambda: state.engine.call("printcheck", timeout=120, model_data=md, threshold_deg=st.get("threshold_deg"),
+                                                limits=st.get("limits"), walls=st.get("walls")))
+            if pc is not None:
+                res["druck"] = {"profil": st.get("profile_state"), "threshold_deg": pc.get("threshold_deg"),
+                                "parts": {k: {"ok": v.get("ok"), "area_mm2": v.get("area_mm2"), "fits_bed": (v.get("fits") or {}).get("ok")}
+                                          for k, v in (pc.get("parts") or {}).items()}}
+            img = b.get("image")
+            if img and any(x["ok"] for x in parts.values()):
+                kw = {k: img[k] for k in ("views", "width", "height", "highlight", "section", "mode", "parts", "direction") if k in img} \
+                    if isinstance(img, dict) else {"views": ["iso", "iso_hinten"], "width": 520, "height": 400}
+                r = _try(lambda: state.engine.call("render", timeout=120, model_data=md, **kw))
+                if r is not None:
+                    res["png_b64"] = r["png_b64"]
+                    res["image"] = {k: r[k] for k in ("size", "views", "legend")}
+            failed = [t for t in res.get("tests", []) if t["status"] in ("fail", "error")]
+            ready = res["build_ok"] and rep is not None and not rep.get("blocking")
+            res["ready"] = ready
+            if b.get("propose"):
+                if not raw_cmds:
+                    raise CadError("SCHEMA_INVALID", "propose braucht commands", path="commands")
+                if ready or b.get("propose") == "force":
+                    prop = p.create_proposal({"base_revision": p.revision, "summary": str(b.get("summary") or "Vorschlag"),
+                                              "commands": raw_cmds}, "agent", tests=tests or None)
+                    res["proposal"] = {k: prop.get(k) for k in ("id", "status", "reused") if prop.get(k) is not None}
+            res["next"] = ("Aufbaufehler beheben: " + "; ".join(f"{k}/{v['failed_step']}" for k, v in parts.items() if v.get("failed_step"))
+                           if not res["build_ok"] else
+                           "Prüfungen nachbessern: " + ", ".join(t["test"] for t in failed) if failed else
+                           "Blockierende Prüfpunkte beheben: " + ", ".join(rep.get("blocking") or []) if rep is not None and rep.get("blocking") else
+                           "Vorschlag liegt vor – der Mensch nimmt in der App an" if res.get("proposal") else
+                           "Bereit: mit propose:true als Vorschlag einreichen")
+            return res
+        return handle(request, fn)
+
     @app.post("/api/auftrag/precheck")
     async def post_auftrag_precheck(request: Request) -> JSONResponse:
         b = await _safe_body(request)

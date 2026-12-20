@@ -154,7 +154,7 @@ def bed_checks(model: Model, mb: ModelBuild) -> list[dict[str, Any]]:
     return out
 
 
-def full_report(model: Model, mb: ModelBuild) -> dict[str, Any]:
+def full_report(model: Model, mb: ModelBuild, extra_tests: list[Any] | None = None, ctx: dict[str, Any] | None = None) -> dict[str, Any]:
     checks = body_checks(model, mb)
     reqs = evaluate_requirements(model, mb.env)
     for r in reqs:
@@ -165,6 +165,10 @@ def full_report(model: Model, mb: ModelBuild) -> dict[str, Any]:
     checks += collision_checks(model, mb)
     checks += fdm_checks(model, mb)
     checks += bed_checks(model, mb)
+    tests = list(model.tests) + list(extra_tests or [])
+    if tests:
+        from .geotests import print_context, run_tests
+        checks += run_tests(model, mb, tests, ctx if ctx is not None else print_context())
     summary = {s: sum(1 for c in checks if c["status"] == s) for s in ("pass", "warn", "fail", "unknown", "error")}
     blocking = [c["id"] for c in checks if c.get("blocking")]
     return {"revision": mb.revision, "checks": checks, "summary": summary, "blocking": blocking}

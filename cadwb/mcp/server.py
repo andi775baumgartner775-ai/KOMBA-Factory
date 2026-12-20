@@ -94,8 +94,8 @@ def build_tools() -> list[Tool]:
                       "tools": [t.name for t in TOOLS],
                       "agent_forbidden": ["Vorschläge annehmen", "Undo/Redo", "Einstellungen und Druckprofile", "Sperren",
                                           "Anforderungen", "Grenzen", "Prüfregeln", "Ressourcen", "beliebiger Code", "Druckstart"],
-                      "workflow": "kontext → ansicht (sehen) → teil/abstand/pruefen (exakt) → arbeitskopie_pruefen → vorschlag_anlegen → "
-                                  "ansicht mit proposal + vorschlag_vergleich; Annahme nur durch den Menschen in der App",
+                      "workflow": "kontext → bauen (commands + tests + image; wiederholen bis ready) → bauen mit propose:true → "
+                                  "Annahme nur durch den Menschen in der App. Einzelwerkzeuge (ansicht, abstand, teil …) für Details.",
                       "not_available": []},
                       "errors": [], "warnings": []}))
     T.append(Tool("kontext", "Projektstand kurz: Revision, Teile, Parameter (änderbar/gesperrt/abgeleitet), offene Pins, Anforderungen.",
@@ -167,6 +167,19 @@ def build_tools() -> list[Tool]:
                   _schema({"base_revision": {"type": "string"}, "commands": {"type": "array", "items": {"type": "object"}},
                            "auftrag": {"type": "object"}}, ["base_revision", "commands"]),
                   lambda b, a: b.request("POST", "/api/workcopy/check", a)))
+    # ---- Ein Aufruf: bauen, prüfen, sehen, einreichen
+    T.append(Tool("bauen", "HAUPTWERKZEUG. Befehle auf den aktuellen Stand anwenden (nichts wird gespeichert) und in EINER Antwort: "
+                  "Aufbau je Teil (fehlgeschlagener Schritt mit Grund), Prüfbericht, eigene Prüfungen (tests: abstand, kollisionsfrei, "
+                  "ueberstand, mass, punkt, hub, druck), Druck-Schnellprüfung, Bild. Mit propose:true wird bei grünem Ergebnis gleich "
+                  "ein Vorschlag angelegt. Maße dürfen Formeltext sein (\"3*breite/4\"). Ohne commands: aktueller Stand.",
+                  _schema({"commands": {"type": "array", "description": "Befehle nach schema (leer = aktueller Stand)"},
+                           "tests": {"type": "array", "description": "Ad-hoc-Prüfungen: {id,label,type,…,min,max}; siehe schema GeoTest"},
+                           "image": {"description": "true = Standardbild (iso + iso_hinten) oder Objekt wie bei ansicht"},
+                           "propose": {"description": "true: bei grünem Ergebnis Vorschlag anlegen; \"force\": auch bei Rot"},
+                           "summary": {"type": "string", "description": "Kurzbeschreibung des Vorschlags"},
+                           "base_revision": {"type": "string"}, "proposal": _PROP}),
+                  lambda b, a: b.request("POST", "/api/agent/build", a), read_only=False))
+
     # ---- Sehen und Messen (für Agenten gebaut: Bild + exakte Werte)
     view_props = {
         "views": {"type": "array", "items": {"type": "string", "enum": ["iso", "iso_hinten", "iso_unten", "oben", "unten", "vorne", "hinten", "rechts", "links"]},
