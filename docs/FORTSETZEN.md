@@ -71,13 +71,12 @@ Aufträge, Veraltung). Agenten sind in `cadwb/mcp/server.py` (stdio) und `cadwb/
 Siehe `docs/ABNAHME.md`, Status `teil`/`real-offen`. Alle Funktionsblöcke A–F sind gebaut; offen sind nur noch
 Prüfungen, die echte Hardware, einen zweiten Rechner oder den Nutzer brauchen:
 
-1. **DES-18 Gestaltungsfreigabe** durch den Nutzer (subjektiv, nur er kann sie geben).
-2. **TEST-07 sauberer Zweitrechner ohne Internet:** Installer auf einem frischen Windows 11 (VM oder Gerät)
+1. **TEST-07 sauberer Zweitrechner ohne Internet:** Installer auf einem frischen Windows 11 (VM oder Gerät)
    ohne Netz installieren und starten.
-3. **ARCH-03:** bewusst dokumentierte Abweichung (Sitzungen/Aufträge im Python-Dienst statt in Rust).
-4. **Auslieferung:** Code-Signatur, Paketgröße (ipython/jedi/scipy kommen als harte Abhängigkeiten von
+2. **ARCH-03:** bewusst dokumentierte Abweichung (Sitzungen/Aufträge im Python-Dienst statt in Rust).
+3. **Auslieferung:** Code-Signatur, Paketgröße (ipython/jedi/scipy kommen als harte Abhängigkeiten von
    build123d mit).
-5. **KI-Steuerung weiter ausbauen** (für Claude/Agenten, `cadwb/mcp/server.py`, `cadwb/geometry/render.py`):
+4. **KI-Steuerung weiter ausbauen** (für Claude/Agenten, `cadwb/mcp/server.py`, `cadwb/geometry/render.py`):
    Ideen: Bildvergleich vorher/nachher in einem Bild, Beschriftung von Flächen-IDs im Bild für gezieltes
    `messen`, Schichtvorschau als Bild.
 

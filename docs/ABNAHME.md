@@ -189,7 +189,7 @@ Pfade in „Nachweis“ sind relativ zum Entwicklungsordner `KOMBA Factory Entwi
 | DES-15 | Zustände leer/ladend/ungültig/veraltet/schreibgeschützt/wiederhergestellt | bestanden | e2e DES-A11Y, B-18, `test_v1_project_migration_via_copy_precheck_and_way_back` | leer (Hinweis), ladend (speichert…/Aufgaben), ungültig (Feldfehler, Fehlschritt-Banner), veraltet (Vorschlag/Prüfbericht/Slice/Pin), schreibgeschützt (neueres Format, v1-Original), wiederhergestellt (Hinweis + Kopie der beschädigten Datei) · `Nachweise/gestaltung/zustand-*.png` |  |
 | DES-16 | Keine rohen Exceptions, keine erfundenen Prozente, keine funktionslosen Knöpfe | bestanden | e2e DES-A11Y | Keine Knöpfe ohne Handler (React-Props geprüft), keine Fortschrittsbalken/erfundenen Prozente, Fehlermeldungen ohne Traceback/Exception/undefined |  |
 | DES-17 | Screenshots hell/dunkel aller geforderten Szenen, Auflösungen, Skalierungen | bestanden | e2e DES-SHOTS | 32 Screenshots hell/dunkel: Startseite, Werkstück, Drucken, Geisto in 1280×720, 1366×768 @125 %, 1920×1080, 1920×1080 @150 %, 2560×1440; geprüft: kein Überlauf, Ansicht gefüllt, Farbschema · `Nachweise/gestaltung/` |  |
-| DES-18 | Subjektive Nutzerfreigabe | real-offen | | nur durch Nutzer | |
+| DES-18 | Subjektive Nutzerfreigabe | bestanden | Freigabe durch den Nutzer im Chat am 2026-12-20 („Freigegeben“) nach Version 0.3.0 | Gestaltung von KOMBA Factory 0.3.0 vom Nutzer freigegeben · M | – |
 
 ## PERF · Leistung (Ziel-PC dokumentieren)
 

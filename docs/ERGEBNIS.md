@@ -2,10 +2,9 @@
 
 **Kurz:** Alle Funktionsblöcke des Masterprompts (A Konstruktion, B Agenten, C Bibliothek/Import,
 D Baugruppen/Bewegung, E Drucken, F Lernen/Export) sind gebaut und automatisch geprüft. Dazu gehören Design,
-Installer und Dokumentation. 152 von 155 Prüfpunkten sind bestanden. **Offen bleiben drei Punkte:**
+Installer und Dokumentation. 153 von 155 Prüfpunkten sind bestanden, darunter die Gestaltungsfreigabe durch den Nutzer (DES-18). **Teilweise belegt bleiben zwei Punkte:**
 - ein sauberer Zweitrechner ohne Netz (TEST-07)
 - eine bewusst dokumentierte Architekturabweichung (ARCH-03)
-- die Gestaltungsfreigabe, die nur du geben kannst (DES-18)
 
 Zusätzlich gibt es neue **KI-Steuerung für Claude**: Bild, Schnitt und exakte Abstände für Agenten.
 
@@ -13,10 +12,10 @@ Die Abnahmematrix zählt 155 Prüfpunkte:
 
 | Status | Anzahl |
 |---|---|
-| bestanden | 152 |
+| bestanden | 153 |
 | teil | 2 (ARCH-03, TEST-07) |
 | offen | 0 |
-| real-offen | 1 (DES-18, Gestaltungsfreigabe durch den Nutzer) |
+| real-offen | 0 |
 
 Details: `KOMBA Factory Entwicklung/docs/ABNAHME.md`.
 
@@ -181,13 +180,11 @@ Die Agentenrechte bleiben gleich: Agenten lesen und schlagen nur vor. Nachweis: 
 |---|---|
 | ARCH-03 | Sitzungen, Aufträge und Abbruch liegen im Python-Dienst, nicht in Rust. Die Abweichung ist bewusst und dokumentiert. |
 | TEST-07 sauberer Rechner | Geprüft ist eine Installation aus der Paketlaufzeit ohne Entwicklungsumgebung. Der Dienst lauscht nur auf 127.0.0.1, externe Verbindungen: 0. Ein frischer Zweitrechner oder eine VM ohne Netz fehlt. |
-| DES-18 | Die subjektive Gestaltungsfreigabe kann nur der Nutzer geben. |
 
 ## Kleinste nächste Handlung
 
-1. App starten und die Gestaltung freigeben oder Änderungswünsche nennen (DES-18).
-2. SpaceMouse laden (Akku stand beim Test auf 1 %) und das Fahrgefühl prüfen.
-3. Optional: den Installer auf einem zweiten Rechner ohne Netz testen (TEST-07).
+1. SpaceMouse laden (Akku stand beim Test auf 1 %) und das Fahrgefühl prüfen.
+2. Optional: den Installer auf einem zweiten Rechner ohne Netz testen (TEST-07).
 
 ## Heute zusätzlich belegt
 
@@ -200,6 +197,7 @@ Die Agentenrechte bleiben gleich: Agenten lesen und schlagen nur vor. Nachweis: 
   - Projekt unverändert, ein Deinstallationseintrag.
   - Danach deinstalliert, Projekt bleibt erhalten.
 - **TEST-05:** Klicktest im installierten Desktopfenster.
+- **DES-18:** Gestaltung vom Nutzer freigegeben.
 - **DES-06:** Geisto in der Taskleiste (`Nachweise/abschluss/taskleiste-geisto.png`).
 - **A-23:** echte SpaceMouse-Bewegung auf allen 6 Achsen (522 Berichte in 90 s).
   - Der Akku stand auf 1 % und lieferte Ausreißer bis ±20 000.
