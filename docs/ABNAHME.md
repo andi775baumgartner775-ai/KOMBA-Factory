@@ -1,0 +1,226 @@
+# KOMBA Factory · Abnahmematrix
+
+Laufende Matrix zum Masterprompt (`../MASTERPROMPT KOMBA Factory.md`). Jede Zeile ist ein atomarer Prüfpunkt.
+Kein Punkt wird durch Umbenennen, Abschwächen oder Weglassen geschlossen.
+
+**Status:** `offen` · `teil` (Teilumfang gebaut/geprüft, Rest benannt) · `bestanden` (automatisch belegt) ·
+`real-offen` (Software belegt, reale Hardware/Nutzerprüfung fehlt) · `blockiert` (Ursache benannt)
+
+**Nachweisart:** R = rechnerisch bestätigt · S = simuliert/synthetisch · G = geschätzt · M = real gemessen · U = ungeprüft
+
+Pfade in „Nachweis“ sind relativ zum Entwicklungsordner `KOMBA Factory Entwicklung/`.
+
+## 0 · Altbestand und Etappe 0
+
+| ID | Akzeptanzkriterium | Status | Test | Ergebnis / Nachweis | Risiko |
+|---|---|---|---|---|---|
+| ALT-01 | Ausgangsstand gesichert, getrennt von aktiver Arbeitskopie | bestanden | Kopie + Git-Commit `1204776` | `../Sicherung KOMBA Factory Ausgang/`, Git-Historie auf `6135306` (GitHub) aufgesetzt | – |
+| ALT-02 | Aktuelle Windows-Testbilanz Python gemessen (statt historischer 49/5/1) | bestanden | `uv run pytest -q -rs` | 64 bestanden, 1 übersprungen (Symlink-Recht fehlt) · `Nachweise/etappe0/pytest.txt` · M | Symlink-Test nur mit Entwicklermodus |
+| ALT-03 | STL/Spieltest in Pfad mit Leerzeichen, ä, ü, ß identisch zu ASCII | bestanden | `test_export_and_testfit_unicode_path_match_ascii`, `test_stl_writer_matches_occt_writer` | grün unter Windows · M | – |
+| ALT-04 | Junction/umgeleitetes Ziel bei Export und Spieltest abgewiesen, Ziel unverändert | bestanden | `test_junction_exports_rejected_outside_untouched`, `test_worker_guard_rejects_redirected_target` | grün, Junction real angelegt · M | – |
+| ALT-05 | Zu lange Pfade → `INVALID_PATH` mit Hinweis, andere Fehler unterscheidbar | bestanden | `test_path_length_uses_real_names_and_suffix`, `test_os_errors_are_classified`, `test_create_project_too_long_path_windows` | grün · M | Langpfade am Ziel-PC aus |
+| ALT-06 | Neue externe Vorschläge ohne F5 ≤ 5 s, Eingabe/Kamera/Auswahl bleiben | bestanden | e2e `LIVE` | `Nachweise/etappe0/e2e-results.json` · M (Chrome headless) | – |
+| ALT-07 | Keine alte Vorschau/Fehler nach Enter/Esc, verspätete Antworten verworfen | bestanden | e2e `PREVIEW` | ebd. · M | – |
+| ALT-08 | Referenzplatte 80×50×3, Volumen 12000−12π mm³ | bestanden | `test_a01_plate` | 11962,30089 mm³ · R | – |
+| ALT-09 | Referenzgehäuse 2 Körper, Montagehöhe 27 mm | bestanden | `test_enclosure_reference_dims` | grün · R | – |
+| ALT-10 | Alle v1-Browsertests (NAV, A02–A05, A10, A14, M4, START) unter Windows | bestanden | `PW_CHANNEL=chrome node ui/e2e/run.cjs` | 12/12 · M | headless SwiftShader, keine echte GPU |
+| ALT-11 | v1-CLI-Exitcodes, Fehlertypen, Grenzen bleiben | teil | Python-Tests | unverändert gegenüber 0.1; Vertragstest gegen neue Schichten folgt (ARCH-05) | – |
+
+## ARCH · Architektur
+
+| ID | Akzeptanzkriterium | Status | Test | Ergebnis / Nachweis | Risiko |
+|---|---|---|---|---|---|
+| ARCH-01 | Rust + Tauri 2 Desktop-Rahmen, startet und zeigt das Werkstück | offen | Desktop-Build + Start | | |
+| ARCH-02 | Rust beaufsichtigt CAD-Dienst: Start, Absturz → kontrollierter Neustart, Prozessbaum endet mit App | offen | Rust-Test + manueller Kill | | |
+| ARCH-03 | Rust verwaltet Sitzungen, Aufträge, Abbruch, Dateizugriff | offen | | | |
+| ARCH-04 | CAD-Worker warm, Laufzeit-/Speichergrenze, letzte gültige Ansicht mit Hinweis | teil | `test_a10_worker_kill_timeout_and_rapid_changes` | Zeitlimit 30 s + Neustart vorhanden; Speichergrenze fehlt | |
+| ARCH-05 | Eine Befehlslogik für UI, CLI, MCP, KI; gemeinsamer Vertragstest | offen | | | |
+| ARCH-06 | Genau ein schreibender Dienst je Projekt (CLI + Desktop parallel) | teil | `test_lock_busy`, `test_launcher_and_cli_roundtrip` | OS-Dateisperre v1 vorhanden | |
+| ARCH-07 | v1-Projekte öffnen; Migration über Kopie mit Vorprüfung und Rückweg | offen | | | |
+| ARCH-08 | Unbekannte neuere Formate schreibgeschützt | teil | `test_higher_schema_version_read_only` | v1 vorhanden | |
+| ARCH-09 | SQLite für Bibliotheksindex/Suche | offen | | | |
+| ARCH-10 | Komponenten- und Profilstände projektbezogen gespeichert | offen | | | |
+| ARCH-11 | Analysen tragen Revision, Instanz, Drucktransformation, Profil-Fingerabdruck, Engineversion | offen | | | |
+| ARCH-12 | Abhängige Ergebnisse sofort veraltet, späte Antworten verworfen, nur Betroffenes neu | offen | | | |
+| ARCH-13 | Notiz löst kein Slicing aus; Düsenwechsel entwertet Slice, nicht Konstruktion | offen | | | |
+| ARCH-14 | Getrennte Revisionen Modell / Anmerkungen / Fertigung | teil | v1: Modell + Anmerkungen getrennt | Fertigung fehlt | |
+| ARCH-15 | Keine offenen Netzwerkschnittstellen, projektgebundene Rechte | teil | `test_host_and_origin_checks`, `test_cli_token_cannot_accept_or_commit` | 127.0.0.1 + Token | |
+| ARCH-16 | Keine Skripte/Shell aus Modellen, Profilen, Bibliotheken, KI | offen | | | |
+| ARCH-17 | Importprüfung Größe, Pfade, Archive, Links, Junctions, reservierte Namen, Unicode | teil | v1-Pfadtests | Importe fehlen noch | |
+| ARCH-18 | Wiederherstellung nach Stromausfall, voller Platte, Workerabsturz, unterbrochener Migration | teil | `test_corrupt_file_restore`, `test_a10_write_failure_keeps_last_state` | Migration fehlt | |
+
+## A · Konstruieren von Hand
+
+| ID | Akzeptanzkriterium | Status | Test | Ergebnis / Nachweis | Risiko |
+|---|---|---|---|---|---|
+| A-01 | Alle v1-Funktionen und Beispiele erhalten | teil | ALT-02, ALT-10 | grün | |
+| A-02 | Skizze auf Ebene: Linie, Bogen, Kreis, Rechteck, Konstruktionsgeometrie | offen | | | |
+| A-03 | Skizze auf Fläche, Projektion, Fangpunkte | offen | | | |
+| A-04 | Maße und geometrische Bedingungen, Löser | offen | | | |
+| A-05 | Freiheitsgrade, Über-/Unterbestimmung, konkurrierende Bedingungen sichtbar | offen | | | |
+| A-06 | Beispiele unter-, voll-, überbestimmt geprüft | offen | | | |
+| A-07 | Features Quader, Zylinder, Extrusion (Skizze), Rotation, Sweep, Loft | teil | v1 Quader/Zylinder/Extrusion Rechteck+Kreis | Rotation/Sweep/Loft fehlen | |
+| A-08 | Wandung (Shell), boolesche Operationen | teil | v1 add/cut | Shell fehlt | |
+| A-09 | Bohrung mit Senkung | teil | v1 Bohrung | Senkung fehlt | |
+| A-10 | Fase/Rundung inkl. geeigneter gekrümmter Kanten | teil | v1 gerade Kanten | gekrümmt fehlt | |
+| A-11 | Spiegeln und Muster | offen | | | |
+| A-12 | Ziehgriffe + numerische Eingabe mit Live-Vorschau, Esc, Undo | teil | v1 Zahleneingabe mit Vorschau | Ziehgriffe fehlen | |
+| A-13 | Fehlgeschlagenes Feature zeigt betroffene Geometrie, letzter gültiger Zustand bleibt | teil | `test_a06_errors_leave_file_intact` | Geometriemarkierung fehlt | |
+| A-14 | Parameter mit Einheiten, Formeln, Favoriten, Sperren, Grenzen, Zyklen, Abhängigkeiten | teil | v1 | Einheiten nur mm | |
+| A-15 | Stabile semantische Referenzen, Neuzuordnung bei Verlust/Teilung/Mehrdeutigkeit | teil | `test_m0_edge_selection_survives_width_change` | Neuzuordnungs-UI fehlt | |
+| A-16 | Zeitachse: Rücksprung, Unterdrücken, Bearbeiten, Neuaufbau, Verzweigungen | offen | | | |
+| A-17 | Versionen vergleichen, einzelne Teile mit Abhängigkeitsprüfung übernehmen | offen | | | |
+| A-18 | ≥ 30 Undo-Schritte | bestanden | `test_a11_batch_undo_redo_restart` | 30 · R | |
+| A-19 | Fusion-Maus: Mitte verschieben, Umschalt+Mitte Orbit am Treffer, Rad zum Zeiger, Doppelklick einpassen | bestanden | e2e `NAV` | S (aufgezeichnete Eingaben) | Gefühl mit echter Maus offen |
+| A-20 | Kürzel S, E, F, C, M, I, P, V, Ansichten; anpassbar; nicht beim Tippen | teil | v1 | Anpassbarkeit fehlt | |
+| A-21 | Zahleneingabe mit Komma und Punkt | bestanden | v1 Fields | | |
+| A-22 | Kontextmenü, Suchpalette, Ansichtswürfel, Messen, Schnitt, Isolieren, Explosionsansicht | teil | v1 | Würfel, Explosion fehlen | |
+| A-23 | SpaceMouse 6 Achsen, Empfindlichkeit, Invertierung, Totzone, Fokus, Wiederverbinden | offen | | | Gerät nicht angeschlossen erkannt |
+| A-24 | **Abnahme A:** leeres Projekt → Gehäuse mit Deckel ohne KI, 80→90, Undo/Redo, speichern, öffnen, exportieren, Referenzverlust sichtbar und reparierbar | offen | | | |
+
+## B · KI als Werkzeug
+
+| ID | Akzeptanzkriterium | Status | Test | Ergebnis / Nachweis | Risiko |
+|---|---|---|---|---|---|
+| B-01 | Modus Manuell ohne Modellprozess | offen | | | |
+| B-02 | Modus Assistiert: Pin, Mehrfachauswahl, Leertaste am Cursor | offen | | | |
+| B-03 | Modus Autonom in Arbeitskopie mit Zeit-/Ressourcen-/Iterationsgrenzen, Pause, Abbruch | offen | | | |
+| B-04 | Geisto-Assistent und externe Agenten parallel, gleicher Projektstand | offen | | | |
+| B-05 | Echte lokale Inferenz ohne Schlüssel (LM Studio lokal vorhanden) | offen | | | |
+| B-06 | Modelle und Werkzeugfähigkeit geprüft, Inbetriebnahme dokumentiert | offen | | | |
+| B-07 | Optionale lokale Spracheingabe mit sichtbarer Aufnahme und Korrektur | offen | | | |
+| B-08 | cad-cli erhalten | bestanden | v1-Tests | | |
+| B-09 | MCP über stdio mit Werkzeugen (Fähigkeiten, Schema, Auswahl, Pins, Anforderungen, Komponentensuche, Abhängigkeiten, Maße, Vorschau, Prüfen, Slice, Variantenvergleich, Vorschlag) | offen | | | |
+| B-10 | Kurze maschinenlesbare Antworten mit Einheiten und IDs, Details auf Anfrage | offen | | | |
+| B-11 | Isolierte Sitzung, Wiederholung ohne doppelte Features, atomisches Rollback | offen | | | |
+| B-12 | Auftrag mit Ziel, Sperren, harten/weichen Anforderungen, Teilen, Prüfprofil | offen | | | |
+| B-13 | Harte Grenzen vor Optimierung, Konflikt mit Alternativen, keine Erfolgsbehauptung bei Unbekanntem | offen | | | |
+| B-14 | Varianten mit unterschiedlichen Lösungsprinzipien und Vergleich | offen | | | |
+| B-15 | Vorher/Nachher synchron mit Maßdifferenzen, Teile ±, Prüfstatus, Anforderungen | teil | v1 A03/A04 | Teile ± und Anforderungen teilweise | |
+| B-16 | Annahme prüft Basisrevision + content_hash, ein Undo-Schritt | bestanden | `test_proposal_tamper_detected`, A03 | | |
+| B-17 | REVISION_CONFLICT: Änderungen erhalten, Neuaufbau anbieten | teil | A05 | Neuaufbau-Angebot fehlt | |
+| B-18 | **Abnahme B:** lokaler Assistent + externer Agent am selben Pin, Mensch ändert Maß, beide Vorschläge scheitern, neuer Vorschlag annehmen + Undo | offen | | | |
+| B-19 | Verbotene Befehle und manipulierte Vorschläge UI-unabhängig abgewiesen | teil | `test_agent_cannot_touch_locks_requirements_settings` | MCP-Weg fehlt | |
+| B-20 | Echter Modellaufruf und echter CLI/MCP-Ablauf separat belegt | offen | | | |
+
+## C · Teilewissen, Bestand, Rekonstruktion
+
+| ID | Akzeptanzkriterium | Status | Test | Ergebnis / Nachweis | Risiko |
+|---|---|---|---|---|---|
+| C-01 | Lokale durchsuchbare Bibliothek (Normteile, Elektronik, Antriebe, Lager, Verbinder, Mechanismen, eigene) | offen | | | |
+| C-02 | Startdaten je Kategorie mit Quelle, Version, Lizenz, bestätigten/unbekannten Werten | offen | | | |
+| C-03 | Befestigungsbild, Anschlüsse, Freiräume, vereinfachte Kollisionsgeometrie | offen | | | |
+| C-04 | Bestand mit Stückzahl, Varianten, Lagerort | offen | | | |
+| C-05 | Stückliste: Druck-, Kauf-, vorhandene, fehlende Teile; keine Bestellung | offen | | | |
+| C-06 | Importwege für Bauteil-, Drucker-, Filamentdaten; Versionswechsel nur bewusst | offen | | | |
+| C-07 | Keine erfundenen Herstellerangaben | offen | | | |
+| C-08 | Import STEP, STL, 3MF, DXF als Referenz | offen | | | |
+| C-09 | Zeichnung/Foto/Skizze/Scan: Maßstab und Perspektive kalibrieren | offen | | | |
+| C-10 | Parametrische Rekonstruktion Konturen/Bohrmuster/Grundkörper, Restnetz, Abweichung | offen | | | |
+| C-11 | Tests: bekannte Geometrie, fehlende Skalierung, beschädigte Quellen | offen | | | |
+| C-12 | Leitfall 2: Motortausch über benannte Schnittstellen, betroffene Teile, Sperren, Konflikte | offen | | | |
+
+## D · Baugruppen und Prüfstand
+
+| ID | Akzeptanzkriterium | Status | Test | Ergebnis / Nachweis | Risiko |
+|---|---|---|---|---|---|
+| D-01 | Instanzen, Unterbaugruppen, lokale Bezugssysteme | offen | | | |
+| D-02 | Gelenke starr, Dreh, Linear, gekoppelt, Anschläge | offen | | | |
+| D-03 | Antrieb Hub/Drehzahl/Richtung, Wiedergabe, Zeitlupe, Einzelschritt, Rücklauf | offen | | | |
+| D-04 | Kurve kleinster Abstand, verknüpft mit 3D-Markierung | offen | | | |
+| D-05 | Kollision/Spiel über Bewegungsweg inkl. Grenzlagen und Rückhub, sichtbare Auflösung | offen | | | |
+| D-06 | Engstelle zwischen zwei freien Endlagen gefunden | offen | | | |
+| D-07 | Montagepfad, Werkzeugzugang, Kabelraum über Hüllkörper | offen | | | |
+| D-08 | Feder/Übersetzung/Kraft nur mit anwendbarem Modell, Referenzfälle | offen | | | |
+| D-09 | Automatische Teilung mit Verbindungen, erneute Prüfung | offen | | | |
+| D-10 | Leitfall 3: klemmende Führung, Befund an Revision/Stellung/Profil, Probekörper | offen | | | |
+
+## E · Mini-Slicer
+
+| ID | Akzeptanzkriterium | Status | Test | Ergebnis / Nachweis | Risiko |
+|---|---|---|---|---|---|
+| E-01 | Profile Maschine/Bauraum/Düse/Schicht/Material/Kühlung/Brücken/Wände/Support, aktive Version sichtbar | offen | | | |
+| E-02 | Drucklage je Instanz unabhängig von Montagelage | teil | v1 print_pose | | |
+| E-03 | Bambu-Profile nutzen, keine erfundenen Grenzen | offen | | Bambu Studio CLI lokal funktionsfähig (Risikoprobe) | |
+| E-04 | Schnellprüfung: Überhang, Auflage, dünne Wände, Bauraum, Inseln, Brücken | offen | | | |
+| E-05 | Overlay mit Legende, Filter, Kategorien inkl. „ungeprüft“ | offen | | | |
+| E-06 | Echte Schichtberechnung als lokaler Hintergrundprozess, Version fixiert, keine Profilskripte | offen | | | |
+| E-07 | Schichtregler, Bahnen nach Typ, Support, Material, Zeit mit Herkunft | offen | | | |
+| E-08 | Prognose vs. tatsächlich erzeugte Stützen getrennt | offen | | | |
+| E-09 | Drucklagenvergleich mit Zielen und Zielkonflikten | offen | | | |
+| E-10 | Editierbare Druckvarianten (Fase, Tropfenbohrung, Teilung) mit Erhalt von Passflächen | offen | | | |
+| E-11 | **Abnahme E:** Testkörper (Wand, Ausleger, Brücke, Insel, Steg, eingeschlossene Stütze, zu groß) | offen | | | |
+| E-12 | Drehen/Düse/Profil wechseln → alte Ergebnisse erscheinen nicht wieder | offen | | | |
+| E-13 | Leitfall 1 vollständig bis zum Maß | offen | | | |
+| E-14 | Vergleich mit Bambu Studio dokumentiert | offen | | | |
+
+## F · Druckerlernen und Export
+
+| ID | Akzeptanzkriterium | Status | Test | Ergebnis / Nachweis | Risiko |
+|---|---|---|---|---|---|
+| F-01 | Kalibrierkörper Achse, Passung, Presssitz, Überhang, Brücke | teil | v1 Spieltest | weitere fehlen | |
+| F-02 | Spieltest 4 Ringe 0,15–0,30 erhalten | bestanden | `test_a12_testfit` | | |
+| F-03 | Messreihen mit Soll/Ist, Richtung, Material, Charge, Maschine, Düse, Profil, Datum, Anzahl | offen | | | |
+| F-04 | Notizen/Fotos an Revision und Stelle, Fehlschläge bleiben | teil | v1 Drucknotizen | Fotos/Stelle fehlen | |
+| F-05 | Korrekturvorschlag mit Datenbasis, keine automatische Profiländerung | offen | | | |
+| F-06 | Zwei widersprüchliche Profile, getrennte Messreihen | offen | | | |
+| F-07 | Export STL je Teil, STEP-Baugruppe, STEP je Teil, 3MF, Stückliste, Prüfmanifest | teil | v1 STL/STEP/Manifest | 3MF, Stückliste fehlen | |
+| F-08 | Unabhängiges Zurücklesen und Vergleich | teil | v1 STL/STEP | 3MF fehlt | |
+| F-09 | Bambu Studio als geprüfter Übergabeweg | teil | Projektnotiz: real bestanden (v0.1) | 3MF-Übergabe fehlt | |
+
+## DES · Gestaltung
+
+| ID | Akzeptanzkriterium | Status | Test | Ergebnis / Nachweis | Risiko |
+|---|---|---|---|---|---|
+| DES-01 | Gestaltungsquelle KOMBA gelesen, Commit dokumentiert | bestanden | | KOMBA `027a0259bd0a847f0b3842c6619819e3c36d41b4` | |
+| DES-02 | Farbtokens hell/dunkel laut Vorgabe, Orange separat geprüft | offen | | | |
+| DES-03 | Kontrast ≥ 4,5:1 normaler Text | offen | | | |
+| DES-04 | Geisto: Raster erhalten, Helm mit Krempe, Hammer, Gesicht frei | offen | | | |
+| DES-05 | Größenoptimierte Fassungen 16–256 px, Pixelquelle, PNG, ICO, Kontaktbogen hell/dunkel | offen | | | |
+| DES-06 | Icon in EXE, Installer, Taskleiste, Fenstertitel, Verknüpfung | offen | | | |
+| DES-07 | Geisto-Zustände mit reduzierter Bewegung | offen | | | |
+| DES-08 | Arbeitsfläche: Raster, Kantenglättung, Kanten, Kontaktschatten, Prüfmodus | offen | | | |
+| DES-09 | Projektzeile, Kontextbereiche Skizze/Modell/Baugruppe/Prüfen/Drucken | offen | | | |
+| DES-10 | Baum links, Ansicht Mitte mit Würfel, rechts Eigenschaften/Prüfung/Geisto, unten Zeitleiste + Druckstatus | teil | v1 | Würfel, Geisto, Druckstatus fehlen | |
+| DES-11 | Layout merken/zurücksetzen, Seitenbereiche einklappen | offen | | | |
+| DES-12 | Einstiegsansicht: neu, öffnen, zuletzt, Beispiele | teil | e2e START | Beispiele fehlen | |
+| DES-13 | Deutsche Texte mit korrekten Umlauten | offen | | v1 nutzt teils „ae/oe/ue“ | |
+| DES-14 | Tastaturbedienung, sichtbarer Fokus, zugängliche Namen | offen | | | |
+| DES-15 | Zustände leer/ladend/ungültig/veraltet/schreibgeschützt/wiederhergestellt | offen | | | |
+| DES-16 | Keine rohen Exceptions, keine erfundenen Prozente, keine funktionslosen Knöpfe | offen | | | |
+| DES-17 | Screenshots hell/dunkel aller geforderten Szenen, Auflösungen, Skalierungen | offen | | | |
+| DES-18 | Subjektive Nutzerfreigabe | real-offen | | nur durch Nutzer | |
+
+## PERF · Leistung (Ziel-PC dokumentieren)
+
+| ID | Akzeptanzkriterium | Status | Test | Ergebnis / Nachweis | Risiko |
+|---|---|---|---|---|---|
+| PERF-01 | Eingabereaktion ≤ 100 ms P95, auch bei laufendem Slice | offen | | | |
+| PERF-02 | Referenzgehäuse 60 fps bei 1080p | offen | | | |
+| PERF-03 | Testbaugruppe ≥ 30 Komponenten ≥ 30 fps | offen | | | |
+| PERF-04 | Warme Maßvorschau ≤ 500 ms P95 | teil | e2e PERF | Container-Wert alt; Windows-Wert in `Nachweise/etappe0/e2e-results.json` | |
+| PERF-05 | Keine Prozessreste/Speicherwachstum bei Wiederholung | offen | | | |
+
+## TEST · Testebenen und Auslieferung
+
+| ID | Akzeptanzkriterium | Status | Test | Ergebnis / Nachweis | Risiko |
+|---|---|---|---|---|---|
+| TEST-01 | Rust-Tests, fmt, Clippy | offen | | | |
+| TEST-02 | Python-Tests | bestanden | ALT-02 | | |
+| TEST-03 | Schema-/Paritätstests | offen | | | |
+| TEST-04 | TypeScript-Typprüfung + Produktionsbuild | bestanden | `npm run build` | reproduzierbar, keine Git-Änderung | |
+| TEST-05 | Echte Desktop-Tests | offen | | | |
+| TEST-06 | Windows-Paket (Installer) baut | offen | | | |
+| TEST-07 | Paket in sauberer Windows-Umgebung ohne Internet | offen | | | Keine VM/Sandbox verfügbar? prüfen |
+| TEST-08 | Update und Deinstallation ohne Datenverlust | offen | | | |
+| TEST-09 | Drei Leitfälle vom leeren Projekt bis zum Export | offen | | | |
+
+## DOC · Lieferung
+
+| ID | Akzeptanzkriterium | Status | Test | Ergebnis / Nachweis | Risiko |
+|---|---|---|---|---|---|
+| DOC-01 | Handbuch Deutsch | offen | | | |
+| DOC-02 | Lokale Agentenanleitung (CLI + MCP) | offen | | | |
+| DOC-03 | Lizenzübersicht inkl. Slicer/Profile/Modelle | offen | | | |
+| DOC-04 | Wiederherstellungsverfahren | offen | | | |
+| DOC-05 | `ERGEBNIS KOMBA Factory.md` | offen | | | |
