@@ -1,0 +1,31 @@
+[
+ {
+  "schritt": "Konstruktion aus leerem Projekt",
+  "revision": "rd97bf97eca462317"
+ },
+ {
+  "schritt": "Druckanalyse: frei beginnende Schicht",
+  "befund": {
+   "z": 8.0,
+   "area_mm2": 9.0,
+   "features": [
+    "n"
+   ],
+   "assignment": "eindeutig"
+  }
+ },
+ {
+  "schritt": "Variante angenommen (Mensch)",
+  "inseln_danach": 0,
+  "diff_teile": 1
+ },
+ {
+  "schritt": "Undo = Ausgang, Redo, Export",
+  "dateien": [
+   "assembly.step",
+   "halter.stl",
+   "manifest.json",
+   "teile.3mf"
+  ]
+ }
+]

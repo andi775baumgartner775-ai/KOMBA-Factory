@@ -213,7 +213,7 @@ Pfade in „Nachweis“ sind relativ zum Entwicklungsordner `KOMBA Factory Entwi
 | TEST-06 | Windows-Paket (Installer) baut | bestanden | `tools/build_package.py` + `npm run paket` | NSIS 194,3 MiB, eigene Python-Laufzeit · `Nachweise/etappe7/installer.md` · M | nicht signiert |
 | TEST-07 | Paket in sauberer Windows-Umgebung ohne Internet | teil | Testinstallation in eigenen Ordner | Läuft ohne .venv/Entwicklungsordner aus Paketlaufzeit | kein sauberer Zweitrechner/VM, Internet nicht getrennt |
 | TEST-08 | Update und Deinstallation ohne Datenverlust | teil | stille Deinstallation | Programm entfernt, Projekte/fremde Apps unberührt | Update-Installation nicht geprüft |
-| TEST-09 | Drei Leitfälle vom leeren Projekt bis zum Export | offen | | | |
+| TEST-09 | Drei Leitfälle vom leeren Projekt bis zum Export | bestanden | `tests/test_leitfaelle.py` (3 Tests, echter Worker und Dienst), e2e E-13, C-LIB, D-10-UI | Leitfall 1: leeres Projekt → Halter → frei beginnende Schicht z = 8 (eindeutig Schritt n) → Agentenvorschlag (ohne Übernahmerecht) → Vergleich → Annahme durch den Menschen → keine Insel → Undo = Ausgang → Redo → Export STL/3MF/STEP. Leitfall 2: leeres Projekt → NEMA17 aus Bibliothek, Halter an Schnittstellen, fremde Bohrung → Tausch NEMA23 nur Halter betroffen, fremde Bohrung unverändert, gesperrt = Konflikt → Export STL/STEP/Stückliste. Leitfall 3: leeres Projekt → Führung, Gelenk, Bewegung → Befund Rückhub → Probekörper → Messung → Variante verglichen → bestätigt → angenommen, Spiel 0,1 → 0,4 mm → Export · Protokolle `Nachweise/leitfaelle/` | Leitfall 1 ohne installierte Druck-Engine: Schichtnummer aus Profilwerten (mit Engine in e2e E-13 belegt) |
 
 ## DOC · Lieferung
 

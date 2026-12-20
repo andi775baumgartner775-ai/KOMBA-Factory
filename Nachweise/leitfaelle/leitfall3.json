@@ -1,0 +1,40 @@
+[
+ {
+  "schritt": "Führung und Bewegung aus leerem Projekt",
+  "revision": "r9e32367c819f6727"
+ },
+ {
+  "schritt": "Befund, Probekörper, Messung",
+  "befund": {
+   "id": "bef-c548e1",
+   "revision": "r9e32367c819f6727",
+   "position": {
+    "index": 58,
+    "q": 44,
+    "phase": "zurück"
+   },
+   "status": "hypothese"
+  },
+  "probekoerper": [
+   "probe_schlitten.stl",
+   "probe_grat.stl"
+  ]
+ },
+ {
+  "schritt": "Variante verglichen, Ursache bestätigt, angenommen",
+  "spiel_vorher": 0.1,
+  "spiel_nachher": 0.4
+ },
+ {
+  "schritt": "Export",
+  "dateien": [
+   "bett.stl",
+   "grat.stl",
+   "manifest.json",
+   "schlitten.stl",
+   "teile.3mf",
+   "wange_l.stl",
+   "wange_r.stl"
+  ]
+ }
+]

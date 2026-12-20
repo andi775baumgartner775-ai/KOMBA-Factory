@@ -1,0 +1,59 @@
+[
+ {
+  "schritt": "Motor aus Bibliothek, Halter an benannten Schnittstellen",
+  "revision": "rbae9404543a1b9db"
+ },
+ {
+  "schritt": "Tausch NEMA17 -> NEMA23 vorab",
+  "betroffen": [
+   "halter"
+  ],
+  "aenderungen": {
+   "flansch": [
+    42.3,
+    56.4
+   ],
+   "lochabstand": [
+    31.0,
+    47.14
+   ],
+   "loch": [
+    3.0,
+    5.0
+   ],
+   "bund_d": [
+    22.0,
+    38.1
+   ],
+   "bund_h": [
+    2.0,
+    1.6
+   ],
+   "welle_d": [
+    5.0,
+    6.35
+   ],
+   "laenge": [
+    40.0,
+    56.0
+   ],
+   "welle_l": [
+    24.0,
+    21.0
+   ]
+  }
+ },
+ {
+  "schritt": "gesperrt = Konflikt ohne Befehle; entsperrt getauscht"
+ },
+ {
+  "schritt": "Export",
+  "dateien": [
+   "assembly.step",
+   "deckel.stl",
+   "halter.stl",
+   "manifest.json",
+   "stueckliste.csv"
+  ]
+ }
+]
