@@ -761,6 +761,33 @@ export class ViewerCore {
     this.requestRender();
   }
 
+  /** A-23: 3D-Maus, Objektmodus. t = Verschiebung (rechts, vor, hoch), r = Drehung (kippen vor, kippen seitlich, drehen),
+   *  Werte bereits skaliert (−1…1 je Sekunde × Empfindlichkeit), dt in Sekunden. */
+  navigate6(t: number[], r: number[], dt: number) {
+    const dist = this.camera.position.distanceTo(this.pivot) || 100;
+    const right = new THREE.Vector3(1, 0, 0).applyQuaternion(this.camera.quaternion);
+    const up = new THREE.Vector3(0, 1, 0).applyQuaternion(this.camera.quaternion);
+    const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(this.camera.quaternion);
+    const k = dist * dt;
+    const move = right.clone().multiplyScalar(-t[0] * k).add(up.clone().multiplyScalar(-t[2] * k));
+    this.camera.position.add(move);
+    this.pivot.add(move);
+    // Vor/Zurück = Zoom zum Drehpunkt (nicht hindurch)
+    const z = Math.max(-0.9, Math.min(0.9, t[1] * dt * 1.5));
+    const newDist = Math.max(0.5, dist * (1 - z));
+    this.camera.position.add(fwd.clone().multiplyScalar(dist - newDist));
+    const a = 1.6 * dt;
+    const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -r[2] * a)
+      .multiply(new THREE.Quaternion().setFromAxisAngle(right, -r[0] * a))
+      .multiply(new THREE.Quaternion().setFromAxisAngle(fwd, r[1] * a));
+    const off = this.camera.position.clone().sub(this.pivot).applyQuaternion(q);
+    this.camera.position.copy(this.pivot).add(off);
+    this.camera.quaternion.premultiply(q);
+    this.camera.near = Math.max(0.05, newDist / 1000);
+    this.camera.updateProjectionMatrix();
+    this.requestRender();
+  }
+
   zoom(x: number, y: number, delta: number) {
     const hit = this.pick(x, y);
     let target: THREE.Vector3;

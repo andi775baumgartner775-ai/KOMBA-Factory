@@ -1297,6 +1297,38 @@ def create_app(state: State) -> FastAPI:
             return state.engine.status()
         return handle(request, fn, ui_only=True)
 
+    # ------------------------------------------------------------ A-23 3D-Maus
+    def _spacemouse() -> Any:
+        sm = getattr(state, "spacemouse", None)
+        if sm is None:
+            from .spacemouse import SpaceMouse
+            sm = state.spacemouse = SpaceMouse()
+            sm.start()
+        return sm
+
+    @app.get("/api/spacemouse")
+    def get_spacemouse(request: Request) -> JSONResponse:
+        """Zustand der 3D-Maus (6 Achsen, Tasten, verbunden). Nur die Oberfläche; Agenten steuern keine Ansicht."""
+        return handle(request, lambda: _spacemouse().view(), ui_only=True)
+
+    @app.post("/api/debug/spacemouse")
+    async def debug_spacemouse(request: Request) -> JSONResponse:
+        """Testmodus: HID-Bericht einspeisen (Hex), als käme er vom Gerät."""
+        b = await _safe_body(request)
+        if isinstance(b, JSONResponse):
+            return b
+
+        def fn() -> Any:
+            if not state.debug:
+                raise CadError("FORBIDDEN_FOR_AGENT", "Nur im Testmodus (CADWB_DEBUG=1)")
+            sm = _spacemouse()
+            for hx in b.get("reports") or []:
+                sm.feed(bytes.fromhex(str(hx)))
+            if "connected" in b:
+                sm._set(connected=bool(b["connected"]), device=sm.state.get("device") or {"name": "Testgerät", "vid": "256f", "pid": "0000", "usage": "multi-axis"})
+            return sm.view()
+        return handle(request, fn, ui_only=True)
+
     @app.post("/api/debug/fail-builds")
     def debug_fail_builds(request: Request, n: int = 1) -> JSONResponse:
         def fn() -> Any:

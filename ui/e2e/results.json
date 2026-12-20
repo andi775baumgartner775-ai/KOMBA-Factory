@@ -1,11 +1,12 @@
 [
  {
-  "id": "C-10-UI",
-  "name": "Netz rekonstruieren: gestufte Platte mit Bohrbild → parametrisches Teil, Abweichung, Netz als Referenz",
+  "id": "A-23-UI",
+  "name": "3D-Maus: Verbindung, Bewegung nur mit Fokus, Totzone, Invertierung, Einstellungen",
   "status": "pass",
-  "ms": 64223,
+  "ms": 15407,
   "detail": {
-   "status": "Exakt rekonstruiert: Achse Z, 2 Stufen (0 / 4 / 10 mm), 12 Skizzenelemente; Bohrbilder: 4× ⌀3,4Abweichung max. 0 mm, mit"
+   "dot1": -69.13007598266469,
+   "dot2": 77.56980539583466
   }
  }
 ]

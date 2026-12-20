@@ -13,7 +13,7 @@ const WIN = process.platform === "win32";
 
 const ROOT = path.resolve(__dirname, "..", "..");
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), "cadwb-e2e-"));
-const env = { ...process.env, CADWB_STATE_DIR: path.join(TMP, "state"), CADWB_DEBUG: "1", KOMBA_FACTORY_EXAMPLES_DIR: path.join(TMP, "Beispiele") };
+const env = { ...process.env, CADWB_STATE_DIR: path.join(TMP, "state"), CADWB_DEBUG: "1", CADWB_NO_SPACEMOUSE: "1", KOMBA_FACTORY_EXAMPLES_DIR: path.join(TMP, "Beispiele") };
 delete env.UV_NATIVE_TLS;
 const results = [];
 const servers = [];
@@ -2306,6 +2306,57 @@ async function clickWorld(page, p, opts = {}) { const s = await screen(page, p);
       const exact = 60 * 40 * 4 + 20 * 20 * 6 - 4 * Math.PI * 1.7 ** 2 * 4;
       assert(Math.abs(b.data.parts.platte.metrics.volume - exact) / exact < 1e-4, String(b.data.parts.platte.metrics.volume));
       return { status: st.slice(0, 120) };
+    });
+
+    await test("A-23-UI", "3D-Maus: Verbindung, Bewegung nur mit Fokus, Totzone, Invertierung, Einstellungen", async () => {
+      const dirS = init("Maus", "plate");
+      const p = await open(browser, await start(dirS));
+      await p.waitForFunction(() => window.__cad?.viewer?.parts?.size > 0, null, { timeout: 30000 });
+      const inject = (axes) => p.evaluate((a) => fetch("/api/debug/spacemouse", { method: "POST", headers: { "X-CAD-UI": "1", "Content-Type": "application/json" },
+        body: JSON.stringify({ connected: true, reports: [[1, ...a].map((v, i) => i === 0 ? v.toString(16).padStart(2, "0") : (((v & 0xffff) & 0xff).toString(16).padStart(2, "0") + (((v & 0xffff) >> 8).toString(16).padStart(2, "0")))).join("")] }) }).then((r) => r.json()), axes);
+      const cam = () => p.evaluate(() => window.__cad.viewer.camera.position.toArray());
+      const moved = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+      await inject([0, 0, 0, 0, 0, 0]);
+      await p.waitForSelector("[data-testid=sm-chip]", { timeout: 5000 });
+      // innerhalb der Totzone: keine Bewegung
+      await inject([10, 0, 0, 0, 0, 0]);
+      let c0 = await cam(); await p.waitForTimeout(500);
+      assert(moved(await cam(), c0) < 1e-9, "Totzone");
+      // Ausschlag nach rechts: Kamera bewegt sich
+      await inject([300, 0, 0, 0, 0, 0]);
+      c0 = await cam(); await p.waitForTimeout(500);
+      const c1 = await cam();
+      const right = await p.evaluate(() => { const v = window.__cad.viewer; const THREE = v.camera.position.constructor; return new THREE(1, 0, 0).applyQuaternion(v.camera.quaternion).toArray(); });
+      const d1 = [c1[0] - c0[0], c1[1] - c0[1], c1[2] - c0[2]];
+      const dot1 = d1[0] * right[0] + d1[1] * right[1] + d1[2] * right[2];
+      assert(moved(c1, c0) > 0.5, `Bewegung ${moved(c1, c0)}`);
+      // ohne Fokus: keine Bewegung
+      await p.evaluate(() => { window.__hf = document.hasFocus; document.hasFocus = () => false; });
+      await p.waitForTimeout(300);
+      c0 = await cam(); await p.waitForTimeout(500);
+      assert(moved(await cam(), c0) < 1e-9, "ohne Fokus bewegt");
+      await p.evaluate(() => { document.hasFocus = window.__hf; });
+      // Einstellungen: Achse X umkehren → Gegenrichtung
+      await inject([0, 0, 0, 0, 0, 0]);
+      await p.click("[data-testid=sm-chip]");
+      await p.waitForSelector("[data-testid=dlg-spacemouse]");
+      assert((await p.textContent("[data-testid=sm-status]")).includes("Verbunden"), "Status");
+      await p.check("[data-testid=sm-inv-0]");
+      await p.screenshot({ path: path.join(__dirname, "dreid-maus.png") });
+      await p.keyboard.press("Escape");
+      await inject([300, 0, 0, 0, 0, 0]);
+      c0 = await cam(); await p.waitForTimeout(500);
+      const c2 = await cam();
+      const d2 = [c2[0] - c0[0], c2[1] - c0[1], c2[2] - c0[2]];
+      const dot2 = d2[0] * right[0] + d2[1] * right[1] + d2[2] * right[2];
+      assert(Math.sign(dot1) === -Math.sign(dot2) && Math.abs(dot2) > 0.3, `Invertierung ${dot1} ${dot2}`);
+      await inject([0, 0, 0, 0, 0, 0]);
+      const saved = await p.evaluate(() => JSON.parse(localStorage.getItem("kf.spacemouse")));
+      assert(saved.invert[0] === true, "gespeichert");
+      // Gerät getrennt: Chip verschwindet
+      await p.evaluate(() => fetch("/api/debug/spacemouse", { method: "POST", headers: { "X-CAD-UI": "1", "Content-Type": "application/json" }, body: JSON.stringify({ connected: false }) }));
+      await p.waitForSelector("[data-testid=sm-chip]", { state: "detached", timeout: 5000 });
+      return { dot1, dot2 };
     });
 
     await test("B-UI", "Geisto mit echtem lokalem Modell: Bitte -> Vorschlag -> Vergleich -> Annahme durch den Menschen -> Undo", async () => {

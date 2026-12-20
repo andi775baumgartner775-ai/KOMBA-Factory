@@ -7,6 +7,7 @@ import { ImportDialog, LibraryDialog } from "./components/Library";
 import { LearningDialog } from "./components/Learning";
 import { RefRepairDialog, type Pending } from "./components/RefRepair";
 import { SplitDialog } from "./components/Split";
+import { loadSm, SpaceMouseDialog, useSpaceMouse } from "./components/SpaceMouse";
 import type { GeistoMode } from "./components/Geisto";
 import { Errors, ExportDialog, NotesDialog, Palette, PinDialog, ProjectDialog, ProposalPanel, SettingsDialog, StartScreen, TestfitDialog, VariantDialog, VersionsDialog } from "./components/Project";
 import { fmt } from "./util";
@@ -54,6 +55,8 @@ export default function App() {
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const [isolatePrev, setIsolatePrev] = useState<Set<string> | null>(null);
   const [mode, setMode] = useState<"assembly" | "print">("assembly");
+  const [smSettings, setSmSettings] = useState(loadSm);
+  const [smOpen, setSmOpen] = useState(false);
   const [section, setSection] = useState<Section>({ enabled: false, axis: "Z", offset: 12, flip: false });
   const [tool, setTool] = useState<null | "measure" | "pin">(null);
   const [locDismissed, setLocDismissed] = useState<string | null>(null);
@@ -89,6 +92,7 @@ export default function App() {
     return () => window.removeEventListener("mousemove", mv);
   }, []);
   const viewer = useRef<ViewerCore | null>(null);
+  const sm = useSpaceMouse(() => viewer.current, smSettings);
   const seq = useRef({ build: 0, preview: 0, report: 0, diff: 0 });
 
   const model = srv?.model ?? null;
@@ -761,6 +765,7 @@ export default function App() {
       </div>
       {model && <Timeline model={model} build={shown} sel={sel} setSel={setSel} commit={commit} />}
       <Report report={report} stale={reportStale} open={reportOpen} toggle={() => setReportOpen(!reportOpen)} onRun={loadReport} />
+      {smOpen && <SpaceMouseDialog state={sm} settings={smSettings} onChange={setSmSettings} onClose={() => setSmOpen(false)} />}
       <div className="statusbar" data-testid="statusbar">
         <span>Revision <b data-testid="revision">{revision}</b></span>
         <span>Worker {srv?.worker?.alive === false ? <b className="bad">neu zu starten</b> : "bereit"}{srv?.worker?.restarts ? ` (${srv.worker.restarts} Neustarts)` : ""}</span>
@@ -771,6 +776,7 @@ export default function App() {
             : <span className="muted">noch keine Schichtberechnung</span>}
         </button>
         {hover && <span className="muted">{hover.part} · {hover.kind} #{hover.index}{hover.approx ? "" : ""}</span>}
+        {sm?.connected && <button className="linkbtn" data-testid="sm-chip" title="3D-Maus – Einstellungen" onClick={() => setSmOpen(true)}>3D-Maus{smSettings.enabled ? "" : " (aus)"}</button>}
         <span className="grow" />
         {busy && <span>Berechne…</span>}
         <span className="muted">Mittlere Maustaste: Verschieben · Umschalt+Mitte: Orbit · Rad: Zoom · S: Befehle</span>

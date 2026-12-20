@@ -384,3 +384,6 @@ kbd { font: 11px var(--font-mono); background: var(--panel-2); border: 1px solid
 
 .tl-branches { display: inline-flex; gap: 4px; align-items: center; margin-right: 6px; }
 .tl-branches select { max-width: 220px; }
+
+.sm-bar { position: relative; height: 6px; background: var(--line, #ddd); border-radius: 3px; }
+.sm-bar > div { position: absolute; top: -2px; width: 4px; height: 10px; margin-left: -2px; background: var(--accent); border-radius: 2px; }
