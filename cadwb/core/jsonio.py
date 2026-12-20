@@ -155,5 +155,24 @@ def atomic_write_text(path: Path, text: str) -> None:
         raise CadError("WRITE_FAILED", f"Schreiben von {path.name} fehlgeschlagen: {e}. Letzter gültiger Stand bleibt erhalten.") from None
 
 
+def atomic_write_bytes(path: Path, data: bytes) -> None:
+    """Binärdatei atomar schreiben (gleiches Verfahren wie Text)."""
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=str(path.parent))
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
+            f.flush()
+            os.fsync(f.fileno())
+        replace_with_retry(tmp, path)
+    except OSError as e:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise CadError("WRITE_FAILED", f"Schreiben von {path.name} fehlgeschlagen: {e}") from None
+
+
 def atomic_write_json(path: Path, obj: Any) -> None:
     atomic_write_text(path, pretty_dumps(obj))

@@ -86,3 +86,18 @@ Protokolle 2025-06-18, 2025-03-26 und 2024-11-05. Jede Antwort enthält einen ku
 Läuft die App, nutzt cad-mcp deren Dienst. Sonst öffnet es das Projekt nur für jeden Aufruf und hält
 keine Sperre. Die Annahme eines Vorschlags erfolgt immer in der App. Auf Konflikte (Revision geändert)
 reagiert der Agent mit `kontext` und einem neuen Vorschlag.
+
+## HTTP-Endpunkte für Bewegung, Bibliothek und Import (Agentenrecht über `X-CAD-Token`)
+
+| Endpunkt | Agent | Zweck |
+|---|---|---|
+| `POST /api/motion`, `POST /api/kinematics` | lesen | Bewegungsablauf mit Abstand/Kollision, Gelenkstellungen berechnen (ändert nichts) |
+| `GET /api/library?q=&category=`, `GET /api/library/item?id=` | lesen | Bibliothek durchsuchen, Werte mit Status und Quelle |
+| `POST /api/library/insert` `{item, part, variant?, measured?}` | Plan | Befehle zum Einfügen (Parameter `<teil>_<wert>` + Teil mit Bibliotheksbezug); als Vorschlag einreichen |
+| `POST /api/library/swap` `{part, item, variant?, measured?}` | Plan | Tausch über Schnittstellen: Änderungen, betroffene Teile, Konflikte, Befehle |
+| `GET /api/library/inventory` | lesen | Bestand |
+| `POST /api/library/inventory`, `/api/library/import`, `/api/library/own` | **nur App** | Bestand ändern, Pakete/eigene Einträge |
+| `POST /api/import/probe`, `POST /api/import` | **nur App** | Datei prüfen bzw. unter `imports/` ablegen |
+
+Neue Befehle im Modell: `set_assembly_item`, `remove_assembly_item`, `set_joint_value`, `update_part.library`,
+Feature `import`. Unbekannte Herstellerwerte werden nie geschätzt: ohne Messwert antwortet der Dienst mit `VALUE_UNKNOWN`.

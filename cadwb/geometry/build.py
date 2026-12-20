@@ -18,7 +18,7 @@ from ..core.expr import Env
 from ..core.jsonio import content_hash
 from ..core.model import (BoxFeature, CylinderFeature, EdgeFeature, EdgeSelector, ExtrudeFeature, FaceSelector,
                           HoleFeature, LoftFeature, MirrorFeature, Model, Part, PatternFeature, Pose, RevolveFeature,
-                          ShellFeature, SweepFeature)
+                          ShellFeature, SweepFeature, ImportFeature)
 from ..core.sketch import dimension_values, solve_sketch
 
 KERNEL_TOL = 1e-6  # Toleranz des CAD-Kernels, unabhängig von FDM-Passungen
@@ -341,6 +341,15 @@ def _feature_tool(f: Any, body: Any, env: Env, path: str, ids: list[str], pb: "P
         return _cyl(env.evaluate(f.diameter), env.evaluate(f.height), env.vec(f.at), f.axis)
     if isinstance(f, HoleFeature):
         return _hole_tool(f, body, env, path)
+    if isinstance(f, ImportFeature):
+        from .importers import load_import
+        s = load_import(f)
+        k = env.evaluate(f.scale, path + "/scale")
+        if not k > 0:
+            raise CadError("OUT_OF_RANGE", "Skalierung muss größer als 0 sein", path=path + "/scale", ids=ids)
+        if abs(k - 1) > 1e-12:
+            s = s.scale(k)
+        return Pos(*env.vec(f.at, path + "/at")) * s
     if isinstance(f, (ExtrudeFeature, RevolveFeature)):
         from .sketchgeo import sketch_solid
         fr, solved = _sketch_step(f, body, env, path + "/sketch", ids, pb, f.sketch, f.id)

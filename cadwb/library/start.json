@@ -1,0 +1,2114 @@
+{
+ "format": "komba-bibliothek",
+ "version": "2026.12.1",
+ "items": [
+  {
+   "id": "iso4762_m2",
+   "category": "normteil",
+   "name": "Zylinderschraube ISO 4762 M2",
+   "tags": [
+    "schraube",
+    "innensechskant",
+    "din 912",
+    "m2"
+   ],
+   "version": "1",
+   "source": "ISO 4762; Durchgangsloch ISO 273 mittel",
+   "license": "Maße aus Norm übernommen (Zahlenwerte, kein Normtext)",
+   "template": "screw",
+   "values": {
+    "d": {
+     "value": 2,
+     "status": "bestätigt",
+     "source": "ISO 4762"
+    },
+    "dk": {
+     "value": 3.8,
+     "status": "bestätigt",
+     "source": "ISO 4762 (dk max)"
+    },
+    "k": {
+     "value": 2,
+     "status": "bestätigt",
+     "source": "ISO 4762 (k max)"
+    },
+    "s": {
+     "value": 1.5,
+     "status": "bestätigt",
+     "source": "ISO 4762"
+    },
+    "loch": {
+     "value": 2.4,
+     "status": "bestätigt",
+     "source": "ISO 273 mittel"
+    }
+   },
+   "variants": {
+    "l6": {
+     "label": "Länge 6 mm",
+     "values": {
+      "l": 6
+     }
+    },
+    "l8": {
+     "label": "Länge 8 mm",
+     "values": {
+      "l": 8
+     }
+    },
+    "l10": {
+     "label": "Länge 10 mm",
+     "values": {
+      "l": 10
+     }
+    },
+    "l12": {
+     "label": "Länge 12 mm",
+     "values": {
+      "l": 12
+     }
+    }
+   },
+   "interfaces": [
+    {
+     "name": "durchgangsloch",
+     "kind": "lochbild",
+     "params": [
+      "loch"
+     ],
+     "description": "Durchgangsbohrung für das Gegenstück"
+    }
+   ],
+   "clearances": {
+    "kopf_freiraum_d": 4.8
+   },
+   "notes": "Vereinfachte Geometrie: ohne Innensechskant und Gewinde."
+  },
+  {
+   "id": "iso4762_m2_5",
+   "category": "normteil",
+   "name": "Zylinderschraube ISO 4762 M2.5",
+   "tags": [
+    "schraube",
+    "innensechskant",
+    "din 912",
+    "m2.5"
+   ],
+   "version": "1",
+   "source": "ISO 4762; Durchgangsloch ISO 273 mittel",
+   "license": "Maße aus Norm übernommen (Zahlenwerte, kein Normtext)",
+   "template": "screw",
+   "values": {
+    "d": {
+     "value": 2.5,
+     "status": "bestätigt",
+     "source": "ISO 4762"
+    },
+    "dk": {
+     "value": 4.5,
+     "status": "bestätigt",
+     "source": "ISO 4762 (dk max)"
+    },
+    "k": {
+     "value": 2.5,
+     "status": "bestätigt",
+     "source": "ISO 4762 (k max)"
+    },
+    "s": {
+     "value": 2,
+     "status": "bestätigt",
+     "source": "ISO 4762"
+    },
+    "loch": {
+     "value": 2.9,
+     "status": "bestätigt",
+     "source": "ISO 273 mittel"
+    }
+   },
+   "variants": {
+    "l6": {
+     "label": "Länge 6 mm",
+     "values": {
+      "l": 6
+     }
+    },
+    "l8": {
+     "label": "Länge 8 mm",
+     "values": {
+      "l": 8
+     }
+    },
+    "l10": {
+     "label": "Länge 10 mm",
+     "values": {
+      "l": 10
+     }
+    },
+    "l12": {
+     "label": "Länge 12 mm",
+     "values": {
+      "l": 12
+     }
+    },
+    "l16": {
+     "label": "Länge 16 mm",
+     "values": {
+      "l": 16
+     }
+    }
+   },
+   "interfaces": [
+    {
+     "name": "durchgangsloch",
+     "kind": "lochbild",
+     "params": [
+      "loch"
+     ],
+     "description": "Durchgangsbohrung für das Gegenstück"
+    }
+   ],
+   "clearances": {
+    "kopf_freiraum_d": 5.5
+   },
+   "notes": "Vereinfachte Geometrie: ohne Innensechskant und Gewinde."
+  },
+  {
+   "id": "iso4762_m3",
+   "category": "normteil",
+   "name": "Zylinderschraube ISO 4762 M3",
+   "tags": [
+    "schraube",
+    "innensechskant",
+    "din 912",
+    "m3"
+   ],
+   "version": "1",
+   "source": "ISO 4762; Durchgangsloch ISO 273 mittel",
+   "license": "Maße aus Norm übernommen (Zahlenwerte, kein Normtext)",
+   "template": "screw",
+   "values": {
+    "d": {
+     "value": 3,
+     "status": "bestätigt",
+     "source": "ISO 4762"
+    },
+    "dk": {
+     "value": 5.5,
+     "status": "bestätigt",
+     "source": "ISO 4762 (dk max)"
+    },
+    "k": {
+     "value": 3,
+     "status": "bestätigt",
+     "source": "ISO 4762 (k max)"
+    },
+    "s": {
+     "value": 2.5,
+     "status": "bestätigt",
+     "source": "ISO 4762"
+    },
+    "loch": {
+     "value": 3.4,
+     "status": "bestätigt",
+     "source": "ISO 273 mittel"
+    }
+   },
+   "variants": {
+    "l6": {
+     "label": "Länge 6 mm",
+     "values": {
+      "l": 6
+     }
+    },
+    "l8": {
+     "label": "Länge 8 mm",
+     "values": {
+      "l": 8
+     }
+    },
+    "l10": {
+     "label": "Länge 10 mm",
+     "values": {
+      "l": 10
+     }
+    },
+    "l12": {
+     "label": "Länge 12 mm",
+     "values": {
+      "l": 12
+     }
+    },
+    "l16": {
+     "label": "Länge 16 mm",
+     "values": {
+      "l": 16
+     }
+    },
+    "l20": {
+     "label": "Länge 20 mm",
+     "values": {
+      "l": 20
+     }
+    },
+    "l25": {
+     "label": "Länge 25 mm",
+     "values": {
+      "l": 25
+     }
+    },
+    "l30": {
+     "label": "Länge 30 mm",
+     "values": {
+      "l": 30
+     }
+    }
+   },
+   "interfaces": [
+    {
+     "name": "durchgangsloch",
+     "kind": "lochbild",
+     "params": [
+      "loch"
+     ],
+     "description": "Durchgangsbohrung für das Gegenstück"
+    }
+   ],
+   "clearances": {
+    "kopf_freiraum_d": 6.5
+   },
+   "notes": "Vereinfachte Geometrie: ohne Innensechskant und Gewinde."
+  },
+  {
+   "id": "iso4762_m4",
+   "category": "normteil",
+   "name": "Zylinderschraube ISO 4762 M4",
+   "tags": [
+    "schraube",
+    "innensechskant",
+    "din 912",
+    "m4"
+   ],
+   "version": "1",
+   "source": "ISO 4762; Durchgangsloch ISO 273 mittel",
+   "license": "Maße aus Norm übernommen (Zahlenwerte, kein Normtext)",
+   "template": "screw",
+   "values": {
+    "d": {
+     "value": 4,
+     "status": "bestätigt",
+     "source": "ISO 4762"
+    },
+    "dk": {
+     "value": 7,
+     "status": "bestätigt",
+     "source": "ISO 4762 (dk max)"
+    },
+    "k": {
+     "value": 4,
+     "status": "bestätigt",
+     "source": "ISO 4762 (k max)"
+    },
+    "s": {
+     "value": 3,
+     "status": "bestätigt",
+     "source": "ISO 4762"
+    },
+    "loch": {
+     "value": 4.5,
+     "status": "bestätigt",
+     "source": "ISO 273 mittel"
+    }
+   },
+   "variants": {
+    "l8": {
+     "label": "Länge 8 mm",
+     "values": {
+      "l": 8
+     }
+    },
+    "l10": {
+     "label": "Länge 10 mm",
+     "values": {
+      "l": 10
+     }
+    },
+    "l12": {
+     "label": "Länge 12 mm",
+     "values": {
+      "l": 12
+     }
+    },
+    "l16": {
+     "label": "Länge 16 mm",
+     "values": {
+      "l": 16
+     }
+    },
+    "l20": {
+     "label": "Länge 20 mm",
+     "values": {
+      "l": 20
+     }
+    },
+    "l25": {
+     "label": "Länge 25 mm",
+     "values": {
+      "l": 25
+     }
+    },
+    "l30": {
+     "label": "Länge 30 mm",
+     "values": {
+      "l": 30
+     }
+    }
+   },
+   "interfaces": [
+    {
+     "name": "durchgangsloch",
+     "kind": "lochbild",
+     "params": [
+      "loch"
+     ],
+     "description": "Durchgangsbohrung für das Gegenstück"
+    }
+   ],
+   "clearances": {
+    "kopf_freiraum_d": 8
+   },
+   "notes": "Vereinfachte Geometrie: ohne Innensechskant und Gewinde."
+  },
+  {
+   "id": "iso4762_m5",
+   "category": "normteil",
+   "name": "Zylinderschraube ISO 4762 M5",
+   "tags": [
+    "schraube",
+    "innensechskant",
+    "din 912",
+    "m5"
+   ],
+   "version": "1",
+   "source": "ISO 4762; Durchgangsloch ISO 273 mittel",
+   "license": "Maße aus Norm übernommen (Zahlenwerte, kein Normtext)",
+   "template": "screw",
+   "values": {
+    "d": {
+     "value": 5,
+     "status": "bestätigt",
+     "source": "ISO 4762"
+    },
+    "dk": {
+     "value": 8.5,
+     "status": "bestätigt",
+     "source": "ISO 4762 (dk max)"
+    },
+    "k": {
+     "value": 5,
+     "status": "bestätigt",
+     "source": "ISO 4762 (k max)"
+    },
+    "s": {
+     "value": 4,
+     "status": "bestätigt",
+     "source": "ISO 4762"
+    },
+    "loch": {
+     "value": 5.5,
+     "status": "bestätigt",
+     "source": "ISO 273 mittel"
+    }
+   },
+   "variants": {
+    "l10": {
+     "label": "Länge 10 mm",
+     "values": {
+      "l": 10
+     }
+    },
+    "l12": {
+     "label": "Länge 12 mm",
+     "values": {
+      "l": 12
+     }
+    },
+    "l16": {
+     "label": "Länge 16 mm",
+     "values": {
+      "l": 16
+     }
+    },
+    "l20": {
+     "label": "Länge 20 mm",
+     "values": {
+      "l": 20
+     }
+    },
+    "l25": {
+     "label": "Länge 25 mm",
+     "values": {
+      "l": 25
+     }
+    },
+    "l30": {
+     "label": "Länge 30 mm",
+     "values": {
+      "l": 30
+     }
+    },
+    "l40": {
+     "label": "Länge 40 mm",
+     "values": {
+      "l": 40
+     }
+    }
+   },
+   "interfaces": [
+    {
+     "name": "durchgangsloch",
+     "kind": "lochbild",
+     "params": [
+      "loch"
+     ],
+     "description": "Durchgangsbohrung für das Gegenstück"
+    }
+   ],
+   "clearances": {
+    "kopf_freiraum_d": 9.5
+   },
+   "notes": "Vereinfachte Geometrie: ohne Innensechskant und Gewinde."
+  },
+  {
+   "id": "iso4762_m6",
+   "category": "normteil",
+   "name": "Zylinderschraube ISO 4762 M6",
+   "tags": [
+    "schraube",
+    "innensechskant",
+    "din 912",
+    "m6"
+   ],
+   "version": "1",
+   "source": "ISO 4762; Durchgangsloch ISO 273 mittel",
+   "license": "Maße aus Norm übernommen (Zahlenwerte, kein Normtext)",
+   "template": "screw",
+   "values": {
+    "d": {
+     "value": 6,
+     "status": "bestätigt",
+     "source": "ISO 4762"
+    },
+    "dk": {
+     "value": 10,
+     "status": "bestätigt",
+     "source": "ISO 4762 (dk max)"
+    },
+    "k": {
+     "value": 6,
+     "status": "bestätigt",
+     "source": "ISO 4762 (k max)"
+    },
+    "s": {
+     "value": 5,
+     "status": "bestätigt",
+     "source": "ISO 4762"
+    },
+    "loch": {
+     "value": 6.6,
+     "status": "bestätigt",
+     "source": "ISO 273 mittel"
+    }
+   },
+   "variants": {
+    "l12": {
+     "label": "Länge 12 mm",
+     "values": {
+      "l": 12
+     }
+    },
+    "l16": {
+     "label": "Länge 16 mm",
+     "values": {
+      "l": 16
+     }
+    },
+    "l20": {
+     "label": "Länge 20 mm",
+     "values": {
+      "l": 20
+     }
+    },
+    "l25": {
+     "label": "Länge 25 mm",
+     "values": {
+      "l": 25
+     }
+    },
+    "l30": {
+     "label": "Länge 30 mm",
+     "values": {
+      "l": 30
+     }
+    },
+    "l40": {
+     "label": "Länge 40 mm",
+     "values": {
+      "l": 40
+     }
+    }
+   },
+   "interfaces": [
+    {
+     "name": "durchgangsloch",
+     "kind": "lochbild",
+     "params": [
+      "loch"
+     ],
+     "description": "Durchgangsbohrung für das Gegenstück"
+    }
+   ],
+   "clearances": {
+    "kopf_freiraum_d": 11
+   },
+   "notes": "Vereinfachte Geometrie: ohne Innensechskant und Gewinde."
+  },
+  {
+   "id": "iso4762_m8",
+   "category": "normteil",
+   "name": "Zylinderschraube ISO 4762 M8",
+   "tags": [
+    "schraube",
+    "innensechskant",
+    "din 912",
+    "m8"
+   ],
+   "version": "1",
+   "source": "ISO 4762; Durchgangsloch ISO 273 mittel",
+   "license": "Maße aus Norm übernommen (Zahlenwerte, kein Normtext)",
+   "template": "screw",
+   "values": {
+    "d": {
+     "value": 8,
+     "status": "bestätigt",
+     "source": "ISO 4762"
+    },
+    "dk": {
+     "value": 13,
+     "status": "bestätigt",
+     "source": "ISO 4762 (dk max)"
+    },
+    "k": {
+     "value": 8,
+     "status": "bestätigt",
+     "source": "ISO 4762 (k max)"
+    },
+    "s": {
+     "value": 6,
+     "status": "bestätigt",
+     "source": "ISO 4762"
+    },
+    "loch": {
+     "value": 9.0,
+     "status": "bestätigt",
+     "source": "ISO 273 mittel"
+    }
+   },
+   "variants": {
+    "l16": {
+     "label": "Länge 16 mm",
+     "values": {
+      "l": 16
+     }
+    },
+    "l20": {
+     "label": "Länge 20 mm",
+     "values": {
+      "l": 20
+     }
+    },
+    "l25": {
+     "label": "Länge 25 mm",
+     "values": {
+      "l": 25
+     }
+    },
+    "l30": {
+     "label": "Länge 30 mm",
+     "values": {
+      "l": 30
+     }
+    },
+    "l40": {
+     "label": "Länge 40 mm",
+     "values": {
+      "l": 40
+     }
+    },
+    "l50": {
+     "label": "Länge 50 mm",
+     "values": {
+      "l": 50
+     }
+    }
+   },
+   "interfaces": [
+    {
+     "name": "durchgangsloch",
+     "kind": "lochbild",
+     "params": [
+      "loch"
+     ],
+     "description": "Durchgangsbohrung für das Gegenstück"
+    }
+   ],
+   "clearances": {
+    "kopf_freiraum_d": 14
+   },
+   "notes": "Vereinfachte Geometrie: ohne Innensechskant und Gewinde."
+  },
+  {
+   "id": "iso4032_m2",
+   "category": "normteil",
+   "name": "Sechskantmutter ISO 4032 M2",
+   "tags": [
+    "mutter",
+    "din 934",
+    "m2"
+   ],
+   "version": "1",
+   "source": "ISO 4032",
+   "license": "Maße aus Norm übernommen (Zahlenwerte, kein Normtext)",
+   "template": "nut",
+   "values": {
+    "d": {
+     "value": 2,
+     "status": "bestätigt",
+     "source": "ISO 4032"
+    },
+    "s": {
+     "value": 4,
+     "status": "bestätigt",
+     "source": "ISO 4032 (Schlüsselweite)"
+    },
+    "m": {
+     "value": 1.6,
+     "status": "bestätigt",
+     "source": "ISO 4032 (m max)"
+    }
+   },
+   "interfaces": [
+    {
+     "name": "sechskant",
+     "kind": "aufnahme",
+     "params": [
+      "s",
+      "m"
+     ],
+     "description": "Sechskanttasche: Schlüsselweite und Höhe"
+    }
+   ],
+   "notes": "Vereinfachte Geometrie: Umkreiszylinder statt Sechskant (konservativ für Kollision)."
+  },
+  {
+   "id": "iso4032_m2_5",
+   "category": "normteil",
+   "name": "Sechskantmutter ISO 4032 M2.5",
+   "tags": [
+    "mutter",
+    "din 934",
+    "m2.5"
+   ],
+   "version": "1",
+   "source": "ISO 4032",
+   "license": "Maße aus Norm übernommen (Zahlenwerte, kein Normtext)",
+   "template": "nut",
+   "values": {
+    "d": {
+     "value": 2.5,
+     "status": "bestätigt",
+     "source": "ISO 4032"
+    },
+    "s": {
+     "value": 5,
+     "status": "bestätigt",
+     "source": "ISO 4032 (Schlüsselweite)"
+    },
+    "m": {
+     "value": 2,
+     "status": "bestätigt",
+     "source": "ISO 4032 (m max)"
+    }
+   },
+   "interfaces": [
+    {
+     "name": "sechskant",
+     "kind": "aufnahme",
+     "params": [
+      "s",
+      "m"
+     ],
+     "description": "Sechskanttasche: Schlüsselweite und Höhe"
+    }
+   ],
+   "notes": "Vereinfachte Geometrie: Umkreiszylinder statt Sechskant (konservativ für Kollision)."
+  },
+  {
+   "id": "iso4032_m3",
+   "category": "normteil",
+   "name": "Sechskantmutter ISO 4032 M3",
+   "tags": [
+    "mutter",
+    "din 934",
+    "m3"
+   ],
+   "version": "1",
+   "source": "ISO 4032",
+   "license": "Maße aus Norm übernommen (Zahlenwerte, kein Normtext)",
+   "template": "nut",
+   "values": {
+    "d": {
+     "value": 3,
+     "status": "bestätigt",
+     "source": "ISO 4032"
+    },
+    "s": {
+     "value": 5.5,
+     "status": "bestätigt",
+     "source": "ISO 4032 (Schlüsselweite)"
+    },
+    "m": {
+     "value": 2.4,
+     "status": "bestätigt",
+     "source": "ISO 4032 (m max)"
+    }
+   },
+   "interfaces": [
+    {
+     "name": "sechskant",
+     "kind": "aufnahme",
+     "params": [
+      "s",
+      "m"
+     ],
+     "description": "Sechskanttasche: Schlüsselweite und Höhe"
+    }
+   ],
+   "notes": "Vereinfachte Geometrie: Umkreiszylinder statt Sechskant (konservativ für Kollision)."
+  },
+  {
+   "id": "iso4032_m4",
+   "category": "normteil",
+   "name": "Sechskantmutter ISO 4032 M4",
+   "tags": [
+    "mutter",
+    "din 934",
+    "m4"
+   ],
+   "version": "1",
+   "source": "ISO 4032",
+   "license": "Maße aus Norm übernommen (Zahlenwerte, kein Normtext)",
+   "template": "nut",
+   "values": {
+    "d": {
+     "value": 4,
+     "status": "bestätigt",
+     "source": "ISO 4032"
+    },
+    "s": {
+     "value": 7,
+     "status": "bestätigt",
+     "source": "ISO 4032 (Schlüsselweite)"
+    },
+    "m": {
+     "value": 3.2,
+     "status": "bestätigt",
+     "source": "ISO 4032 (m max)"
+    }
+   },
+   "interfaces": [
+    {
+     "name": "sechskant",
+     "kind": "aufnahme",
+     "params": [
+      "s",
+      "m"
+     ],
+     "description": "Sechskanttasche: Schlüsselweite und Höhe"
+    }
+   ],
+   "notes": "Vereinfachte Geometrie: Umkreiszylinder statt Sechskant (konservativ für Kollision)."
+  },
+  {
+   "id": "iso4032_m5",
+   "category": "normteil",
+   "name": "Sechskantmutter ISO 4032 M5",
+   "tags": [
+    "mutter",
+    "din 934",
+    "m5"
+   ],
+   "version": "1",
+   "source": "ISO 4032",
+   "license": "Maße aus Norm übernommen (Zahlenwerte, kein Normtext)",
+   "template": "nut",
+   "values": {
+    "d": {
+     "value": 5,
+     "status": "bestätigt",
+     "source": "ISO 4032"
+    },
+    "s": {
+     "value": 8,
+     "status": "bestätigt",
+     "source": "ISO 4032 (Schlüsselweite)"
+    },
+    "m": {
+     "value": 4.7,
+     "status": "bestätigt",
+     "source": "ISO 4032 (m max)"
+    }
+   },
+   "interfaces": [
+    {
+     "name": "sechskant",
+     "kind": "aufnahme",
+     "params": [
+      "s",
+      "m"
+     ],
+     "description": "Sechskanttasche: Schlüsselweite und Höhe"
+    }
+   ],
+   "notes": "Vereinfachte Geometrie: Umkreiszylinder statt Sechskant (konservativ für Kollision)."
+  },
+  {
+   "id": "iso4032_m6",
+   "category": "normteil",
+   "name": "Sechskantmutter ISO 4032 M6",
+   "tags": [
+    "mutter",
+    "din 934",
+    "m6"
+   ],
+   "version": "1",
+   "source": "ISO 4032",
+   "license": "Maße aus Norm übernommen (Zahlenwerte, kein Normtext)",
+   "template": "nut",
+   "values": {
+    "d": {
+     "value": 6,
+     "status": "bestätigt",
+     "source": "ISO 4032"
+    },
+    "s": {
+     "value": 10,
+     "status": "bestätigt",
+     "source": "ISO 4032 (Schlüsselweite)"
+    },
+    "m": {
+     "value": 5.2,
+     "status": "bestätigt",
+     "source": "ISO 4032 (m max)"
+    }
+   },
+   "interfaces": [
+    {
+     "name": "sechskant",
+     "kind": "aufnahme",
+     "params": [
+      "s",
+      "m"
+     ],
+     "description": "Sechskanttasche: Schlüsselweite und Höhe"
+    }
+   ],
+   "notes": "Vereinfachte Geometrie: Umkreiszylinder statt Sechskant (konservativ für Kollision)."
+  },
+  {
+   "id": "iso4032_m8",
+   "category": "normteil",
+   "name": "Sechskantmutter ISO 4032 M8",
+   "tags": [
+    "mutter",
+    "din 934",
+    "m8"
+   ],
+   "version": "1",
+   "source": "ISO 4032",
+   "license": "Maße aus Norm übernommen (Zahlenwerte, kein Normtext)",
+   "template": "nut",
+   "values": {
+    "d": {
+     "value": 8,
+     "status": "bestätigt",
+     "source": "ISO 4032"
+    },
+    "s": {
+     "value": 13,
+     "status": "bestätigt",
+     "source": "ISO 4032 (Schlüsselweite)"
+    },
+    "m": {
+     "value": 6.8,
+     "status": "bestätigt",
+     "source": "ISO 4032 (m max)"
+    }
+   },
+   "interfaces": [
+    {
+     "name": "sechskant",
+     "kind": "aufnahme",
+     "params": [
+      "s",
+      "m"
+     ],
+     "description": "Sechskanttasche: Schlüsselweite und Höhe"
+    }
+   ],
+   "notes": "Vereinfachte Geometrie: Umkreiszylinder statt Sechskant (konservativ für Kollision)."
+  },
+  {
+   "id": "iso7089_m2",
+   "category": "normteil",
+   "name": "Scheibe ISO 7089 M2",
+   "tags": [
+    "scheibe",
+    "unterlegscheibe",
+    "din 125",
+    "m2"
+   ],
+   "version": "1",
+   "source": "ISO 7089",
+   "license": "Maße aus Norm übernommen (Zahlenwerte, kein Normtext)",
+   "template": "washer",
+   "values": {
+    "d1": {
+     "value": 2.2,
+     "status": "bestätigt",
+     "source": "ISO 7089"
+    },
+    "d2": {
+     "value": 5,
+     "status": "bestätigt",
+     "source": "ISO 7089"
+    },
+    "h": {
+     "value": 0.3,
+     "status": "bestätigt",
+     "source": "ISO 7089"
+    }
+   },
+   "interfaces": []
+  },
+  {
+   "id": "iso7089_m2_5",
+   "category": "normteil",
+   "name": "Scheibe ISO 7089 M2.5",
+   "tags": [
+    "scheibe",
+    "unterlegscheibe",
+    "din 125",
+    "m2.5"
+   ],
+   "version": "1",
+   "source": "ISO 7089",
+   "license": "Maße aus Norm übernommen (Zahlenwerte, kein Normtext)",
+   "template": "washer",
+   "values": {
+    "d1": {
+     "value": 2.7,
+     "status": "bestätigt",
+     "source": "ISO 7089"
+    },
+    "d2": {
+     "value": 6,
+     "status": "bestätigt",
+     "source": "ISO 7089"
+    },
+    "h": {
+     "value": 0.5,
+     "status": "bestätigt",
+     "source": "ISO 7089"
+    }
+   },
+   "interfaces": []
+  },
+  {
+   "id": "iso7089_m3",
+   "category": "normteil",
+   "name": "Scheibe ISO 7089 M3",
+   "tags": [
+    "scheibe",
+    "unterlegscheibe",
+    "din 125",
+    "m3"
+   ],
+   "version": "1",
+   "source": "ISO 7089",
+   "license": "Maße aus Norm übernommen (Zahlenwerte, kein Normtext)",
+   "template": "washer",
+   "values": {
+    "d1": {
+     "value": 3.2,
+     "status": "bestätigt",
+     "source": "ISO 7089"
+    },
+    "d2": {
+     "value": 7,
+     "status": "bestätigt",
+     "source": "ISO 7089"
+    },
+    "h": {
+     "value": 0.5,
+     "status": "bestätigt",
+     "source": "ISO 7089"
+    }
+   },
+   "interfaces": []
+  },
+  {
+   "id": "iso7089_m4",
+   "category": "normteil",
+   "name": "Scheibe ISO 7089 M4",
+   "tags": [
+    "scheibe",
+    "unterlegscheibe",
+    "din 125",
+    "m4"
+   ],
+   "version": "1",
+   "source": "ISO 7089",
+   "license": "Maße aus Norm übernommen (Zahlenwerte, kein Normtext)",
+   "template": "washer",
+   "values": {
+    "d1": {
+     "value": 4.3,
+     "status": "bestätigt",
+     "source": "ISO 7089"
+    },
+    "d2": {
+     "value": 9,
+     "status": "bestätigt",
+     "source": "ISO 7089"
+    },
+    "h": {
+     "value": 0.8,
+     "status": "bestätigt",
+     "source": "ISO 7089"
+    }
+   },
+   "interfaces": []
+  },
+  {
+   "id": "iso7089_m5",
+   "category": "normteil",
+   "name": "Scheibe ISO 7089 M5",
+   "tags": [
+    "scheibe",
+    "unterlegscheibe",
+    "din 125",
+    "m5"
+   ],
+   "version": "1",
+   "source": "ISO 7089",
+   "license": "Maße aus Norm übernommen (Zahlenwerte, kein Normtext)",
+   "template": "washer",
+   "values": {
+    "d1": {
+     "value": 5.3,
+     "status": "bestätigt",
+     "source": "ISO 7089"
+    },
+    "d2": {
+     "value": 10,
+     "status": "bestätigt",
+     "source": "ISO 7089"
+    },
+    "h": {
+     "value": 1,
+     "status": "bestätigt",
+     "source": "ISO 7089"
+    }
+   },
+   "interfaces": []
+  },
+  {
+   "id": "iso7089_m6",
+   "category": "normteil",
+   "name": "Scheibe ISO 7089 M6",
+   "tags": [
+    "scheibe",
+    "unterlegscheibe",
+    "din 125",
+    "m6"
+   ],
+   "version": "1",
+   "source": "ISO 7089",
+   "license": "Maße aus Norm übernommen (Zahlenwerte, kein Normtext)",
+   "template": "washer",
+   "values": {
+    "d1": {
+     "value": 6.4,
+     "status": "bestätigt",
+     "source": "ISO 7089"
+    },
+    "d2": {
+     "value": 12,
+     "status": "bestätigt",
+     "source": "ISO 7089"
+    },
+    "h": {
+     "value": 1.6,
+     "status": "bestätigt",
+     "source": "ISO 7089"
+    }
+   },
+   "interfaces": []
+  },
+  {
+   "id": "iso7089_m8",
+   "category": "normteil",
+   "name": "Scheibe ISO 7089 M8",
+   "tags": [
+    "scheibe",
+    "unterlegscheibe",
+    "din 125",
+    "m8"
+   ],
+   "version": "1",
+   "source": "ISO 7089",
+   "license": "Maße aus Norm übernommen (Zahlenwerte, kein Normtext)",
+   "template": "washer",
+   "values": {
+    "d1": {
+     "value": 8.4,
+     "status": "bestätigt",
+     "source": "ISO 7089"
+    },
+    "d2": {
+     "value": 16,
+     "status": "bestätigt",
+     "source": "ISO 7089"
+    },
+    "h": {
+     "value": 1.6,
+     "status": "bestätigt",
+     "source": "ISO 7089"
+    }
+   },
+   "interfaces": []
+  },
+  {
+   "id": "lager_623",
+   "category": "lager",
+   "name": "Rillenkugellager 623",
+   "tags": [
+    "kugellager",
+    "lager",
+    "623"
+   ],
+   "version": "1",
+   "source": "ISO 15 (Hauptabmessungen)",
+   "license": "Maße aus Norm übernommen (Zahlenwerte, kein Normtext)",
+   "template": "bearing",
+   "values": {
+    "d": {
+     "value": 3,
+     "status": "bestätigt",
+     "source": "ISO 15"
+    },
+    "da": {
+     "value": 10,
+     "status": "bestätigt",
+     "source": "ISO 15"
+    },
+    "b": {
+     "value": 4,
+     "status": "bestätigt",
+     "source": "ISO 15"
+    }
+   },
+   "interfaces": [
+    {
+     "name": "lagersitz",
+     "kind": "welle",
+     "params": [
+      "da",
+      "b"
+     ],
+     "description": "Bohrung für den Außenring"
+    },
+    {
+     "name": "welle",
+     "kind": "welle",
+     "params": [
+      "d"
+     ],
+     "description": "Wellendurchmesser"
+    }
+   ],
+   "notes": "Passungen (Toleranzen) nicht enthalten; im Spieltest ermitteln."
+  },
+  {
+   "id": "lager_625",
+   "category": "lager",
+   "name": "Rillenkugellager 625",
+   "tags": [
+    "kugellager",
+    "lager",
+    "625"
+   ],
+   "version": "1",
+   "source": "ISO 15 (Hauptabmessungen)",
+   "license": "Maße aus Norm übernommen (Zahlenwerte, kein Normtext)",
+   "template": "bearing",
+   "values": {
+    "d": {
+     "value": 5,
+     "status": "bestätigt",
+     "source": "ISO 15"
+    },
+    "da": {
+     "value": 16,
+     "status": "bestätigt",
+     "source": "ISO 15"
+    },
+    "b": {
+     "value": 5,
+     "status": "bestätigt",
+     "source": "ISO 15"
+    }
+   },
+   "interfaces": [
+    {
+     "name": "lagersitz",
+     "kind": "welle",
+     "params": [
+      "da",
+      "b"
+     ],
+     "description": "Bohrung für den Außenring"
+    },
+    {
+     "name": "welle",
+     "kind": "welle",
+     "params": [
+      "d"
+     ],
+     "description": "Wellendurchmesser"
+    }
+   ],
+   "notes": "Passungen (Toleranzen) nicht enthalten; im Spieltest ermitteln."
+  },
+  {
+   "id": "lager_688",
+   "category": "lager",
+   "name": "Rillenkugellager 688",
+   "tags": [
+    "kugellager",
+    "lager",
+    "688"
+   ],
+   "version": "1",
+   "source": "ISO 15 (Hauptabmessungen)",
+   "license": "Maße aus Norm übernommen (Zahlenwerte, kein Normtext)",
+   "template": "bearing",
+   "values": {
+    "d": {
+     "value": 8,
+     "status": "bestätigt",
+     "source": "ISO 15"
+    },
+    "da": {
+     "value": 16,
+     "status": "bestätigt",
+     "source": "ISO 15"
+    },
+    "b": {
+     "value": 5,
+     "status": "bestätigt",
+     "source": "ISO 15"
+    }
+   },
+   "interfaces": [
+    {
+     "name": "lagersitz",
+     "kind": "welle",
+     "params": [
+      "da",
+      "b"
+     ],
+     "description": "Bohrung für den Außenring"
+    },
+    {
+     "name": "welle",
+     "kind": "welle",
+     "params": [
+      "d"
+     ],
+     "description": "Wellendurchmesser"
+    }
+   ],
+   "notes": "Passungen (Toleranzen) nicht enthalten; im Spieltest ermitteln."
+  },
+  {
+   "id": "lager_608",
+   "category": "lager",
+   "name": "Rillenkugellager 608",
+   "tags": [
+    "kugellager",
+    "lager",
+    "608"
+   ],
+   "version": "1",
+   "source": "ISO 15 (Hauptabmessungen)",
+   "license": "Maße aus Norm übernommen (Zahlenwerte, kein Normtext)",
+   "template": "bearing",
+   "values": {
+    "d": {
+     "value": 8,
+     "status": "bestätigt",
+     "source": "ISO 15"
+    },
+    "da": {
+     "value": 22,
+     "status": "bestätigt",
+     "source": "ISO 15"
+    },
+    "b": {
+     "value": 7,
+     "status": "bestätigt",
+     "source": "ISO 15"
+    }
+   },
+   "interfaces": [
+    {
+     "name": "lagersitz",
+     "kind": "welle",
+     "params": [
+      "da",
+      "b"
+     ],
+     "description": "Bohrung für den Außenring"
+    },
+    {
+     "name": "welle",
+     "kind": "welle",
+     "params": [
+      "d"
+     ],
+     "description": "Wellendurchmesser"
+    }
+   ],
+   "notes": "Passungen (Toleranzen) nicht enthalten; im Spieltest ermitteln."
+  },
+  {
+   "id": "lager_6000",
+   "category": "lager",
+   "name": "Rillenkugellager 6000",
+   "tags": [
+    "kugellager",
+    "lager",
+    "6000"
+   ],
+   "version": "1",
+   "source": "ISO 15 (Hauptabmessungen)",
+   "license": "Maße aus Norm übernommen (Zahlenwerte, kein Normtext)",
+   "template": "bearing",
+   "values": {
+    "d": {
+     "value": 10,
+     "status": "bestätigt",
+     "source": "ISO 15"
+    },
+    "da": {
+     "value": 26,
+     "status": "bestätigt",
+     "source": "ISO 15"
+    },
+    "b": {
+     "value": 8,
+     "status": "bestätigt",
+     "source": "ISO 15"
+    }
+   },
+   "interfaces": [
+    {
+     "name": "lagersitz",
+     "kind": "welle",
+     "params": [
+      "da",
+      "b"
+     ],
+     "description": "Bohrung für den Außenring"
+    },
+    {
+     "name": "welle",
+     "kind": "welle",
+     "params": [
+      "d"
+     ],
+     "description": "Wellendurchmesser"
+    }
+   ],
+   "notes": "Passungen (Toleranzen) nicht enthalten; im Spieltest ermitteln."
+  },
+  {
+   "id": "lager_6200",
+   "category": "lager",
+   "name": "Rillenkugellager 6200",
+   "tags": [
+    "kugellager",
+    "lager",
+    "6200"
+   ],
+   "version": "1",
+   "source": "ISO 15 (Hauptabmessungen)",
+   "license": "Maße aus Norm übernommen (Zahlenwerte, kein Normtext)",
+   "template": "bearing",
+   "values": {
+    "d": {
+     "value": 10,
+     "status": "bestätigt",
+     "source": "ISO 15"
+    },
+    "da": {
+     "value": 30,
+     "status": "bestätigt",
+     "source": "ISO 15"
+    },
+    "b": {
+     "value": 9,
+     "status": "bestätigt",
+     "source": "ISO 15"
+    }
+   },
+   "interfaces": [
+    {
+     "name": "lagersitz",
+     "kind": "welle",
+     "params": [
+      "da",
+      "b"
+     ],
+     "description": "Bohrung für den Außenring"
+    },
+    {
+     "name": "welle",
+     "kind": "welle",
+     "params": [
+      "d"
+     ],
+     "description": "Wellendurchmesser"
+    }
+   ],
+   "notes": "Passungen (Toleranzen) nicht enthalten; im Spieltest ermitteln."
+  },
+  {
+   "id": "lager_6001",
+   "category": "lager",
+   "name": "Rillenkugellager 6001",
+   "tags": [
+    "kugellager",
+    "lager",
+    "6001"
+   ],
+   "version": "1",
+   "source": "ISO 15 (Hauptabmessungen)",
+   "license": "Maße aus Norm übernommen (Zahlenwerte, kein Normtext)",
+   "template": "bearing",
+   "values": {
+    "d": {
+     "value": 12,
+     "status": "bestätigt",
+     "source": "ISO 15"
+    },
+    "da": {
+     "value": 28,
+     "status": "bestätigt",
+     "source": "ISO 15"
+    },
+    "b": {
+     "value": 8,
+     "status": "bestätigt",
+     "source": "ISO 15"
+    }
+   },
+   "interfaces": [
+    {
+     "name": "lagersitz",
+     "kind": "welle",
+     "params": [
+      "da",
+      "b"
+     ],
+     "description": "Bohrung für den Außenring"
+    },
+    {
+     "name": "welle",
+     "kind": "welle",
+     "params": [
+      "d"
+     ],
+     "description": "Wellendurchmesser"
+    }
+   ],
+   "notes": "Passungen (Toleranzen) nicht enthalten; im Spieltest ermitteln."
+  },
+  {
+   "id": "lm8uu",
+   "category": "lager",
+   "name": "Linearkugellager LM8UU",
+   "tags": [
+    "linearlager",
+    "lm8uu",
+    "führung"
+   ],
+   "version": "1",
+   "source": "Reihe LM (Abmessungen dr × D × L, herstellerübergreifend gleich)",
+   "license": "Zahlenwerte",
+   "template": "bearing",
+   "values": {
+    "d": {
+     "value": 8,
+     "status": "bestätigt",
+     "source": "Reihe LM"
+    },
+    "da": {
+     "value": 15,
+     "status": "bestätigt",
+     "source": "Reihe LM"
+    },
+    "b": {
+     "value": 24,
+     "status": "bestätigt",
+     "source": "Reihe LM"
+    }
+   },
+   "interfaces": [
+    {
+     "name": "lagersitz",
+     "kind": "welle",
+     "params": [
+      "da",
+      "b"
+     ],
+     "description": "Aufnahme"
+    }
+   ],
+   "notes": "Nutmaße für Sicherungsringe sind herstellerabhängig und nicht enthalten."
+  },
+  {
+   "id": "nema17",
+   "category": "antrieb",
+   "name": "Schrittmotor NEMA 17",
+   "tags": [
+    "schrittmotor",
+    "stepper",
+    "nema 17",
+    "motor"
+   ],
+   "version": "1",
+   "source": "NEMA ICS 16 (Flansch, Lochbild, Zentrierbund, Welle)",
+   "license": "Zahlenwerte",
+   "template": "nema",
+   "values": {
+    "flansch": {
+     "value": 42.3,
+     "status": "bestätigt",
+     "source": "NEMA ICS 16"
+    },
+    "lochabstand": {
+     "value": 31.0,
+     "status": "bestätigt",
+     "source": "NEMA ICS 16"
+    },
+    "loch": {
+     "value": 3.0,
+     "status": "bestätigt",
+     "source": "M3 nach NEMA ICS 16"
+    },
+    "bund_d": {
+     "value": 22.0,
+     "status": "bestätigt",
+     "source": "NEMA ICS 16"
+    },
+    "bund_h": {
+     "value": 2.0,
+     "status": "bestätigt",
+     "source": "NEMA ICS 16"
+    },
+    "welle_d": {
+     "value": 5.0,
+     "status": "bestätigt",
+     "source": "NEMA ICS 16"
+    },
+    "laenge": {
+     "value": null,
+     "status": "unbekannt",
+     "source": "Herstellerabhängig: Körperlänge selbst messen"
+    },
+    "welle_l": {
+     "value": null,
+     "status": "unbekannt",
+     "source": "Herstellerabhängig: Wellenlänge selbst messen"
+    }
+   },
+   "interfaces": [
+    {
+     "name": "flansch",
+     "kind": "lochbild",
+     "params": [
+      "lochabstand",
+      "loch",
+      "bund_d"
+     ],
+     "description": "Befestigung: 4 Löcher im Quadrat, Zentrierbund"
+    },
+    {
+     "name": "welle",
+     "kind": "welle",
+     "params": [
+      "welle_d"
+     ],
+     "description": "Abtriebswelle"
+    }
+   ],
+   "notes": "Länge und Wellenlänge sind nicht genormt und müssen gemessen werden."
+  },
+  {
+   "id": "nema23",
+   "category": "antrieb",
+   "name": "Schrittmotor NEMA 23",
+   "tags": [
+    "schrittmotor",
+    "stepper",
+    "nema 23",
+    "motor"
+   ],
+   "version": "1",
+   "source": "NEMA ICS 16 (Flansch, Lochbild, Zentrierbund, Welle)",
+   "license": "Zahlenwerte",
+   "template": "nema",
+   "values": {
+    "flansch": {
+     "value": 56.4,
+     "status": "bestätigt",
+     "source": "NEMA ICS 16"
+    },
+    "lochabstand": {
+     "value": 47.14,
+     "status": "bestätigt",
+     "source": "NEMA ICS 16"
+    },
+    "loch": {
+     "value": null,
+     "status": "unbekannt",
+     "source": "Lochdurchmesser je nach Hersteller (≈5 mm): messen"
+    },
+    "bund_d": {
+     "value": 38.1,
+     "status": "bestätigt",
+     "source": "NEMA ICS 16"
+    },
+    "bund_h": {
+     "value": null,
+     "status": "unbekannt",
+     "source": "Bundhöhe herstellerabhängig: messen"
+    },
+    "welle_d": {
+     "value": 6.35,
+     "status": "bestätigt",
+     "source": "NEMA ICS 16"
+    },
+    "laenge": {
+     "value": null,
+     "status": "unbekannt",
+     "source": "Herstellerabhängig: Körperlänge selbst messen"
+    },
+    "welle_l": {
+     "value": null,
+     "status": "unbekannt",
+     "source": "Herstellerabhängig: Wellenlänge selbst messen"
+    }
+   },
+   "interfaces": [
+    {
+     "name": "flansch",
+     "kind": "lochbild",
+     "params": [
+      "lochabstand",
+      "loch",
+      "bund_d"
+     ],
+     "description": "Befestigung: 4 Löcher im Quadrat, Zentrierbund"
+    },
+    {
+     "name": "welle",
+     "kind": "welle",
+     "params": [
+      "welle_d"
+     ],
+     "description": "Abtriebswelle"
+    }
+   ],
+   "notes": "Nicht genormte Werte sind als unbekannt markiert."
+  },
+  {
+   "id": "rpi_pico",
+   "category": "elektronik",
+   "name": "Raspberry Pi Pico",
+   "tags": [
+    "mikrocontroller",
+    "rp2040",
+    "pico",
+    "platine"
+   ],
+   "version": "1",
+   "source": "Raspberry Pi Pico Datasheet, mechanische Zeichnung",
+   "license": "Zahlenwerte aus öffentlichem Datenblatt",
+   "template": "board",
+   "values": {
+    "breite": {
+     "value": 51.0,
+     "status": "bestätigt",
+     "source": "Datenblatt"
+    },
+    "tiefe": {
+     "value": 21.0,
+     "status": "bestätigt",
+     "source": "Datenblatt"
+    },
+    "loch": {
+     "value": 2.1,
+     "status": "bestätigt",
+     "source": "Datenblatt"
+    },
+    "loch_x": {
+     "value": 47.0,
+     "status": "bestätigt",
+     "source": "Datenblatt (Lochabstand lang)"
+    },
+    "loch_y": {
+     "value": 11.4,
+     "status": "bestätigt",
+     "source": "Datenblatt (Lochabstand kurz)"
+    },
+    "dicke": {
+     "value": null,
+     "status": "unbekannt",
+     "source": "Platinendicke messen"
+    },
+    "hoehe_bauteile": {
+     "value": null,
+     "status": "unbekannt",
+     "source": "Höhe der Bauteile messen"
+    }
+   },
+   "interfaces": [
+    {
+     "name": "befestigung",
+     "kind": "lochbild",
+     "params": [
+      "loch_x",
+      "loch_y",
+      "loch"
+     ],
+     "description": "4 Befestigungslöcher, mittig"
+    }
+   ],
+   "notes": "Steckerleisten und Bauteilhöhe nicht enthalten."
+  },
+  {
+   "id": "rpi_4b",
+   "category": "elektronik",
+   "name": "Raspberry Pi 4 Modell B",
+   "tags": [
+    "einplatinencomputer",
+    "raspberry pi",
+    "platine"
+   ],
+   "version": "1",
+   "source": "Raspberry Pi 4 Model B, mechanische Zeichnung",
+   "license": "Zahlenwerte aus öffentlicher Zeichnung",
+   "template": "board",
+   "values": {
+    "breite": {
+     "value": 85.0,
+     "status": "bestätigt",
+     "source": "Zeichnung"
+    },
+    "tiefe": {
+     "value": 56.0,
+     "status": "bestätigt",
+     "source": "Zeichnung"
+    },
+    "loch": {
+     "value": 2.7,
+     "status": "bestätigt",
+     "source": "Zeichnung (M2.5)"
+    },
+    "loch_x": {
+     "value": 58.0,
+     "status": "bestätigt",
+     "source": "Zeichnung"
+    },
+    "loch_y": {
+     "value": 49.0,
+     "status": "bestätigt",
+     "source": "Zeichnung"
+    },
+    "dicke": {
+     "value": null,
+     "status": "unbekannt",
+     "source": "Platinendicke messen"
+    },
+    "hoehe_bauteile": {
+     "value": null,
+     "status": "unbekannt",
+     "source": "Höhe der Anschlüsse messen"
+    }
+   },
+   "interfaces": [
+    {
+     "name": "befestigung",
+     "kind": "lochbild",
+     "params": [
+      "loch_x",
+      "loch_y",
+      "loch"
+     ],
+     "description": "4 Löcher M2.5"
+    }
+   ],
+   "notes": "Lochbild in der Zeichnung nicht mittig (3,5 mm vom linken Rand); hier vereinfacht mittig – vor Verwendung prüfen.",
+   "warnings": [
+    "Lochbild vereinfacht mittig angeordnet"
+   ]
+  },
+  {
+   "id": "welle_8",
+   "category": "mechanismus",
+   "name": "Präzisionswelle Ø8",
+   "tags": [
+    "welle",
+    "linearwelle",
+    "führung"
+   ],
+   "version": "1",
+   "source": "Durchmesser nach Bestellbezeichnung",
+   "license": "Zahlenwerte",
+   "template": "rod",
+   "values": {
+    "d": {
+     "value": 8.0,
+     "status": "bestätigt",
+     "source": "Nenndurchmesser"
+    }
+   },
+   "variants": {
+    "l100": {
+     "label": "Länge 100 mm",
+     "values": {
+      "l": 100
+     }
+    },
+    "l200": {
+     "label": "Länge 200 mm",
+     "values": {
+      "l": 200
+     }
+    },
+    "l300": {
+     "label": "Länge 300 mm",
+     "values": {
+      "l": 300
+     }
+    },
+    "l400": {
+     "label": "Länge 400 mm",
+     "values": {
+      "l": 400
+     }
+    }
+   },
+   "interfaces": [
+    {
+     "name": "welle",
+     "kind": "welle",
+     "params": [
+      "d"
+     ],
+     "description": "Wellendurchmesser"
+    }
+   ],
+   "notes": "Toleranz (z. B. h6) nicht enthalten."
+  },
+  {
+   "id": "gt2_20z",
+   "category": "mechanismus",
+   "name": "Zahnriemenrad GT2 20 Zähne",
+   "tags": [
+    "riemenrad",
+    "gt2",
+    "pulley",
+    "zahnriemen"
+   ],
+   "version": "1",
+   "source": "Teilung 2 mm; Wirkdurchmesser = Zähne × Teilung / π",
+   "license": "Zahlenwerte",
+   "template": "pulley",
+   "values": {
+    "teilung": {
+     "value": 2.0,
+     "status": "bestätigt",
+     "source": "GT2"
+    },
+    "zaehne": {
+     "value": 20,
+     "status": "bestätigt",
+     "source": "Bestellbezeichnung"
+    },
+    "wirk_d": {
+     "value": 12.732,
+     "status": "bestätigt",
+     "source": "berechnet 20·2/π"
+    },
+    "bohrung": {
+     "value": null,
+     "status": "unbekannt",
+     "source": "Bohrung herstellerabhängig (5 oder 8 mm): messen"
+    },
+    "breite": {
+     "value": null,
+     "status": "unbekannt",
+     "source": "Gesamtbreite herstellerabhängig: messen"
+    },
+    "bund_d": {
+     "value": null,
+     "status": "unbekannt",
+     "source": "Bunddurchmesser herstellerabhängig: messen"
+    }
+   },
+   "interfaces": [
+    {
+     "name": "welle",
+     "kind": "welle",
+     "params": [
+      "bohrung"
+     ],
+     "description": "Bohrung"
+    }
+   ],
+   "notes": "Nur Teilung und Wirkdurchmesser sind eindeutig; Rest messen."
+  },
+  {
+   "id": "jst_xh_2",
+   "category": "verbinder",
+   "name": "Steckverbinder JST XH, 2-polig",
+   "tags": [
+    "stecker",
+    "jst",
+    "xh",
+    "verbinder"
+   ],
+   "version": "1",
+   "source": "Rastermaß 2,5 mm (Reihe XH)",
+   "license": "Zahlenwerte",
+   "template": "box",
+   "values": {
+    "raster": {
+     "value": 2.5,
+     "status": "bestätigt",
+     "source": "Reihe XH"
+    },
+    "x": {
+     "value": null,
+     "status": "unbekannt",
+     "source": "Gehäusebreite messen"
+    },
+    "y": {
+     "value": null,
+     "status": "unbekannt",
+     "source": "Gehäusetiefe messen"
+    },
+    "z": {
+     "value": null,
+     "status": "unbekannt",
+     "source": "Gehäusehöhe messen"
+    }
+   },
+   "interfaces": [
+    {
+     "name": "raster",
+     "kind": "anschluss",
+     "params": [
+      "raster"
+     ],
+     "description": "Kontaktabstand"
+    }
+   ],
+   "notes": "Nur das Rastermaß ist sicher; Gehäusemaße messen."
+  },
+  {
+   "id": "profil_2020",
+   "category": "mechanismus",
+   "name": "Aluminiumprofil 20×20",
+   "tags": [
+    "profil",
+    "nutprofil",
+    "2020",
+    "alu"
+   ],
+   "version": "1",
+   "source": "Außenmaß nach Bestellbezeichnung",
+   "license": "Zahlenwerte",
+   "template": "box",
+   "values": {
+    "x": {
+     "value": 20.0,
+     "status": "bestätigt",
+     "source": "Bestellbezeichnung"
+    },
+    "y": {
+     "value": 20.0,
+     "status": "bestätigt",
+     "source": "Bestellbezeichnung"
+    },
+    "nut": {
+     "value": null,
+     "status": "unbekannt",
+     "source": "Nutbreite je nach System (B-Typ 6, I-Typ 5): messen"
+    }
+   },
+   "variants": {
+    "l100": {
+     "label": "Länge 100 mm",
+     "values": {
+      "z": 100
+     }
+    },
+    "l200": {
+     "label": "Länge 200 mm",
+     "values": {
+      "z": 200
+     }
+    },
+    "l300": {
+     "label": "Länge 300 mm",
+     "values": {
+      "z": 300
+     }
+    },
+    "l500": {
+     "label": "Länge 500 mm",
+     "values": {
+      "z": 500
+     }
+    }
+   },
+   "interfaces": [],
+   "notes": "Vereinfacht als Vollquader ohne Nuten (konservativ für Kollision)."
+  }
+ ]
+}

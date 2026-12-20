@@ -32,6 +32,8 @@ from ..ai.assistant import DEFAULT_ENDPOINT, AssistantJobs, list_models
 
 STATIC_DIR = Path(__file__).parent / "static"
 MAX_BODY = 2 * 1024 * 1024
+MAX_UPLOAD = 96 * 1024 * 1024  # Base64-Datei bis 64 MB, nur für Importe (nur Oberfläche)
+UPLOAD_PATHS = {"/api/import", "/api/import/probe", "/api/library/import"}
 
 
 class State:
@@ -115,7 +117,8 @@ def create_app(state: State) -> FastAPI:
         if sfs is not None and sfs not in ("same-origin", "none"):
             return JSONResponse(envelope(errors=[{"code": "FORBIDDEN", "path": "", "message": "Seitenübergreifende Anfrage abgewiesen"}]), 403)
         cl = request.headers.get("content-length")
-        if cl is not None and cl.isdigit() and int(cl) > MAX_BODY:
+        lim = MAX_UPLOAD if request.url.path in UPLOAD_PATHS else MAX_BODY
+        if cl is not None and cl.isdigit() and int(cl) > lim:
             return JSONResponse(envelope(errors=[{"code": "INPUT_TOO_LARGE", "path": "", "message": "Anfrage zu groß"}]), 413)
         path = request.url.path
         if path.startswith("/api/"):
@@ -163,11 +166,15 @@ def create_app(state: State) -> FastAPI:
                 state.project.last_errors = (state.project.last_errors + errs)[-10:]
             return JSONResponse(envelope(None, state.project.revision if state.project else None, errors=errs), _http_status(errs))
 
-    async def body(request: Request) -> Any:
+    async def body(request: Request, limit: int | None = None) -> Any:
         raw = await request.body()
         if not raw:
             return {}
-        return loads_strict(raw)
+        if limit is None:
+            if len(raw) > MAX_BODY:
+                raise CadError("INPUT_TOO_LARGE", "Anfrage zu groß")
+            return loads_strict(raw)
+        return loads_strict(raw, max_bytes=limit)
 
     def model_for(proposal: str | None) -> tuple[Model, dict[str, Any] | None]:
         p = state.require_project()
@@ -336,6 +343,166 @@ def create_app(state: State) -> FastAPI:
             d["commands"] = prop["commands"]
             return d
         return handle(request, fn)
+
+    # ------------------------------------------------------------ Etappe C: Bibliothek, Bestand, Import
+    def _lib() -> Any:
+        from ..library.catalog import Library
+        return Library.default()
+
+    @app.get("/api/library")
+    def get_library(request: Request, q: str = "", category: str | None = None) -> JSONResponse:
+        from ..library.catalog import CATEGORIES
+        return handle(request, lambda: {"items": _lib().search(q[:200], category), "categories": CATEGORIES})
+
+    @app.get("/api/library/item")
+    def get_library_item(request: Request, id: str) -> JSONResponse:
+        def fn() -> Any:
+            lib = _lib()
+            it = lib.get(id)
+            st = [r for r in lib.inventory() if r["item"] == id]
+            return {"item": it.model_dump(), "origin": lib.origin(id), "inventory": st}
+        return handle(request, fn)
+
+    @app.post("/api/library/insert")
+    async def post_library_insert(request: Request) -> JSONResponse:
+        """Nur Plan (Befehle); übernehmen per /api/commands (UI) oder als Vorschlag (Agent)."""
+        b = await _safe_body(request)
+        if isinstance(b, JSONResponse):
+            return b
+        def fn() -> Any:
+            from ..library.catalog import insert_plan
+            m = state.require_project().require_model()
+            plan = insert_plan(_lib().get(str(b.get("item", ""))), str(b.get("part", "")), b.get("variant") or None,
+                               b.get("measured") or None, set(m.parameters), {p.id for p in m.parts} | {i.id for i in m.assembly.instances})
+            plan["base_revision"] = state.require_project().revision
+            return plan
+        return handle(request, fn)
+
+    @app.post("/api/library/swap")
+    async def post_library_swap(request: Request) -> JSONResponse:
+        b = await _safe_body(request)
+        if isinstance(b, JSONResponse):
+            return b
+        def fn() -> Any:
+            from ..core.commands import apply_commands, parse_commands
+            from ..library.catalog import swap_plan
+            p = state.require_project()
+            m = p.require_model()
+            plan = swap_plan(m, str(b.get("part", "")), _lib().get(str(b.get("item", ""))), b.get("variant") or None, b.get("measured") or None)
+            plan["base_revision"] = p.revision
+            plan["build_errors"] = []
+            if plan["commands"]:
+                try:
+                    new = apply_commands(m, parse_commands(plan["commands"]))
+                    bn = state.engine.call("build", model_data=dump_model(new), mesh=False)
+                    plan["build_errors"] = [e for e in bn["errors"]]
+                    bo = state.engine.call("build", model_data=dump_model(m), mesh=False)
+                    plan["diff"] = insight.diff(m, new, bo, bn, None, None)["parts"]
+                except CadError as e:
+                    plan["build_errors"] = [i.to_dict() for i in e.issues]
+                if plan["build_errors"]:
+                    plan["conflicts"].append({"parameter": "", "reason": "Neuaufbau mit neuen Werten schlägt fehl: " +
+                                              "; ".join(x["message"] for x in plan["build_errors"])})
+                    plan["commands"] = []
+            return plan
+        return handle(request, fn)
+
+    @app.get("/api/library/inventory")
+    def get_inventory(request: Request) -> JSONResponse:
+        return handle(request, lambda: {"inventory": _lib().inventory()})
+
+    @app.post("/api/library/inventory")
+    async def post_inventory(request: Request) -> JSONResponse:
+        b = await _safe_body(request)
+        if isinstance(b, JSONResponse):
+            return b
+        def fn() -> Any:
+            _lib().set_stock(str(b.get("item", "")), str(b.get("variant") or ""), str(b.get("location") or ""), b.get("qty"))
+            return {"inventory": _lib().inventory()}
+        return handle(request, fn, ui_only=True)
+
+    @app.post("/api/library/import")
+    async def post_library_import(request: Request) -> JSONResponse:
+        if getattr(request.state, "role", None) != "ui":  # vor dem Lesen großer Daten abweisen
+            return handle(request, lambda: None, ui_only=True)
+        b = await _safe_body(request, limit=32 * 1024 * 1024)
+        if isinstance(b, JSONResponse):
+            return b
+        return handle(request, lambda: _lib().import_pack(b.get("pack"), bool(b.get("allow_update", False))), ui_only=True)
+
+    @app.post("/api/library/own")
+    async def post_library_own(request: Request) -> JSONResponse:
+        b = await _safe_body(request)
+        if isinstance(b, JSONResponse):
+            return b
+        return handle(request, lambda: {"item": _lib().save_own(b.get("item")).model_dump()}, ui_only=True)
+
+    def _upload(b: dict[str, Any]) -> tuple[str, bytes]:
+        import base64
+        name = str(b.get("name", ""))
+        try:
+            data = base64.b64decode(str(b.get("data", "")), validate=True)
+        except Exception:  # noqa: BLE001
+            raise CadError("SCHEMA_INVALID", "Dateiinhalt ist kein gültiges Base64") from None
+        from ..geometry.importers import FORMATS, MAX_FILE
+        ext = name.rsplit(".", 1)[-1].lower() if "." in name else ""
+        if ext not in FORMATS:
+            raise CadError("IMPORT_FORMAT", f"Format '.{ext}' wird nicht unterstützt (STEP, STL, 3MF, DXF)")
+        if len(data) > MAX_FILE:
+            raise CadError("TOO_LARGE", f"Datei größer als {MAX_FILE // 2**20} MB")
+        return name, data
+
+    @app.post("/api/import/probe")
+    async def post_import_probe(request: Request) -> JSONResponse:
+        if getattr(request.state, "role", None) != "ui":  # vor dem Lesen großer Daten abweisen
+            return handle(request, lambda: None, ui_only=True)
+        b = await _safe_body(request, limit=96 * 1024 * 1024)
+        if isinstance(b, JSONResponse):
+            return b
+        def fn() -> Any:
+            from ..geometry.importers import FORMATS
+            name, data = _upload(b)
+            return state.engine.call("import_probe", timeout=180, data=data, fmt=FORMATS[name.rsplit(".", 1)[-1].lower()])
+        return handle(request, fn, ui_only=True)
+
+    @app.post("/api/import")
+    async def post_import(request: Request) -> JSONResponse:
+        if getattr(request.state, "role", None) != "ui":  # vor dem Lesen großer Daten abweisen
+            return handle(request, lambda: None, ui_only=True)
+        """Datei ins Projekt (imports/) legen und Befehle zum Anlegen des Teils liefern (Übernahme per /api/commands)."""
+        b = await _safe_body(request, limit=96 * 1024 * 1024)
+        if isinstance(b, JSONResponse):
+            return b
+        def fn() -> Any:
+            from ..core.model import ID_RE
+            from ..geometry.importers import FORMATS
+            p = state.require_project()
+            name, data = _upload(b)
+            fmt = FORMATS[name.rsplit(".", 1)[-1].lower()]
+            info = state.engine.call("import_probe", timeout=180, data=data, fmt=fmt)  # erst prüfen, dann ablegen
+            m = p.require_model()
+            pid = str(b.get("part") or "")
+            if not ID_RE.fullmatch(pid) or pid in {x.id for x in m.parts}:
+                raise CadError("ID_EXISTS" if pid else "SCHEMA_INVALID", f"Teil-ID '{pid}' ungültig oder vergeben", ids=[pid] if pid else [])
+            role = "print" if b.get("role") == "print" else "reference"
+            label = str(b.get("label") or name)[:120]
+            if fmt == "dxf":
+                t = b.get("thickness", 3)
+                if not isinstance(t, (int, float)) or isinstance(t, bool) or not 0 < t <= 1000:
+                    raise CadError("OUT_OF_RANGE", "Dicke muss zwischen 0 und 1000 mm liegen")
+                feats = [{"id": "kontur", "op": "extrude", "sketch": info["sketch"], "distance": t}]
+                stored = p.store_import(name, data)  # Quelle bleibt im Projekt nachvollziehbar
+            else:
+                stored = p.store_import(name, data)
+                feats = [{"id": "import", "op": "import", "file": stored["file"], "sha256": stored["sha256"], "format": fmt}]
+                sc = b.get("scale", 1)
+                if sc != 1:
+                    if not isinstance(sc, (int, float)) or isinstance(sc, bool) or not 0 < sc <= 10000:
+                        raise CadError("OUT_OF_RANGE", "Skalierung muss größer als 0 sein")
+                    feats[0]["scale"] = sc
+            cmds = [{"op": "add_part", "part": {"id": pid, "label": label, "role": role, "features": feats}}]
+            return {"stored": stored, "probe": {k: v for k, v in info.items() if k != "sketch"}, "commands": cmds, "base_revision": p.revision}
+        return handle(request, fn, ui_only=True)
 
     # ------------------------------------------------------------ Etappe D: Bewegung (nur lesen, alle Rollen)
     @app.post("/api/motion")
@@ -862,9 +1029,9 @@ def create_app(state: State) -> FastAPI:
             return handle(request, fn)
         return handle(request, fn, ui_only=True)
 
-    async def _safe_body(request: Request) -> Any:
+    async def _safe_body(request: Request, limit: int | None = None) -> Any:
         try:
-            b = await body(request)
+            b = await body(request, limit)
         except CadError as e:
             errs = e.to_list()
             return JSONResponse(envelope(errors=errs), _http_status(errs))

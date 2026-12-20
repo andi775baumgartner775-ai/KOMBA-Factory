@@ -78,3 +78,43 @@ export const OP_LABEL: Record<string, string> = {
   shell: "Wandung", mirror: "Spiegeln", pattern: "Muster",
   sweep: "Sweep", add_sweep: "+ Sweep", cut_sweep: "− Sweep", loft: "Loft", add_loft: "+ Loft", cut_loft: "− Loft",
 };
+
+// ---------------------------------------------------------------- Projektive Abbildung (Bildkalibrierung, C-09)
+export type Mat3 = number[]; // zeilenweise 3×3
+export function mat3mul(a: Mat3, b: Mat3): Mat3 {
+  const r = new Array(9).fill(0);
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) for (let k = 0; k < 3; k++) r[i * 3 + j] += a[i * 3 + k] * b[k * 3 + j];
+  return r;
+}
+export function mat3apply(m: Mat3, p: [number, number]): [number, number] {
+  const w = m[6] * p[0] + m[7] * p[1] + m[8];
+  return [(m[0] * p[0] + m[1] * p[1] + m[2]) / w, (m[3] * p[0] + m[4] * p[1] + m[5]) / w];
+}
+export function mat3inv(m: Mat3): Mat3 {
+  const [a, b, c, d, e, f, g, h, i] = m;
+  const A = e * i - f * h, B = -(d * i - f * g), C = d * h - e * g;
+  const det = a * A + b * B + c * C;
+  if (Math.abs(det) < 1e-18) throw new Error("singulär");
+  return [A / det, -(b * i - c * h) / det, (b * f - c * e) / det, B / det, (a * i - c * g) / det, -(a * f - c * d) / det, C / det, -(a * h - b * g) / det, (a * e - b * d) / det];
+}
+/** Homographie aus vier Punktpaaren src -> dst (Gauß-Elimination, 8 Unbekannte). */
+export function homography(src: [number, number][], dst: [number, number][]): Mat3 {
+  const A: number[][] = [];
+  for (let k = 0; k < 4; k++) {
+    const [x, y] = src[k], [u, v] = dst[k];
+    A.push([x, y, 1, 0, 0, 0, -u * x, -u * y, u]);
+    A.push([0, 0, 0, x, y, 1, -v * x, -v * y, v]);
+  }
+  for (let c = 0; c < 8; c++) {
+    let p = c;
+    for (let r = c + 1; r < 8; r++) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r;
+    if (Math.abs(A[p][c]) < 1e-12) throw new Error("Punkte liegen auf einer Linie");
+    [A[c], A[p]] = [A[p], A[c]];
+    for (let r = 0; r < 8; r++) if (r !== c) { const f = A[r][c] / A[c][c]; for (let k = c; k < 9; k++) A[r][k] -= f * A[c][k]; }
+  }
+  const h = A.map((row, i) => row[8] / row[i]);
+  return [...h, 1];
+}
+export function cssMatrix3d(m: Mat3): string {
+  return `matrix3d(${m[0]},${m[3]},0,${m[6]},${m[1]},${m[4]},0,${m[7]},0,0,1,0,${m[2]},${m[5]},0,${m[8]})`;
+}

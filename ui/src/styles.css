@@ -274,3 +274,18 @@ kbd { font: 11px var(--font-mono); background: var(--panel-2); border: 1px solid
 .distchart .cursor { stroke: #555; stroke-dasharray: 2 2; }
 .distchart .turn { stroke: var(--line); stroke-dasharray: 4 3; }
 .distchart .lbl { font-size: 8px; fill: var(--muted, #888); }
+
+.sk-bg { position: absolute; left: 0; top: 0; transform-origin: 0 0; pointer-events: none; max-width: none; image-rendering: auto; }
+.sketch-canvas svg { position: relative; }
+.sk-calbar { position: absolute; left: 8px; top: 8px; right: 8px; z-index: 3; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-s); padding: 6px 8px; font-size: 12px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.sk-calpt { position: absolute; z-index: 2; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 8px; line-height: 10px; text-align: center; pointer-events: none; }
+
+.lib { display: grid; grid-template-columns: 260px 1fr; gap: 12px; min-height: 380px; max-height: 62vh; }
+.lib-list { overflow: auto; border-right: 1px solid var(--line); padding-right: 8px; }
+.lib-search { display: flex; flex-direction: column; gap: 4px; margin-bottom: 6px; position: sticky; top: 0; background: var(--panel); }
+.lib-row { padding: 5px 6px; border-radius: var(--radius-s); cursor: pointer; }
+.lib-row:hover { background: var(--hover); } .lib-row.sel { background: var(--accent-soft, var(--hover)); outline: 1px solid var(--accent); }
+.lib-detail { overflow: auto; } .lib-detail h3 { margin: 0 0 4px; }
+.lib-st { font-size: 11px; padding: 1px 6px; border-radius: 8px; border: 1px solid var(--line); }
+.lib-st.ok { color: var(--ok); } .lib-st.unk { color: var(--bad); border-color: var(--bad); } .lib-st.meas { color: var(--info); }
+.lib-stock, .lib-swapplan { margin-top: 10px; padding: 8px; border: 1px solid var(--line); border-radius: var(--radius-s); }

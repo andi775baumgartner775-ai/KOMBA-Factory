@@ -1,11 +1,8 @@
 [
  {
-  "id": "D-MOT",
-  "name": "Gelenk, Instanz, Bewegung anlegen, Weg prüfen, Kollision/Engstelle zeigen, Wiedergabe, Stellung speichern",
+  "id": "C-LIB",
+  "name": "Bibliothek suchen, Werte/Status, Einfügen mit Messwerten, Bestand, Motortausch, Import STL/DXF, Bild kalibrieren",
   "status": "pass",
-  "ms": 49982,
-  "detail": {
-   "kollision_bei": "87.875"
-  }
+  "ms": 17367
  }
 ]

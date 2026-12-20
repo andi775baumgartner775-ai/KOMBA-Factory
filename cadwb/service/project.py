@@ -79,6 +79,10 @@ class Project:
         if not self.root.is_dir():
             raise CadError("NO_PROJECT", f"Projektordner existiert nicht: {self.root.name}")
         self.engine = engine
+        try:
+            engine.root = str(self.root)  # Importdateien liegen unter <Projekt>/imports
+        except AttributeError:
+            pass
         self.lock = FileLock(self.root)
         self._mutex = threading.RLock()
         self.read_only = False
@@ -519,8 +523,12 @@ class Project:
             names = export_file_names(print_ids, formats, step_per_part)
             out = prepare_output_dir(self.root, self.root / "exports" / self.revision, names)  # type: ignore[operator]
             try:
+                stock = None
+                if "bom" in formats and any(p.library for p in m.parts):
+                    from ..library.catalog import Library
+                    stock = Library.default().stock()
                 res = self.engine.call("export", timeout=120, model_data=dump_model(m), out_dir=str(out), parts=parts,
-                                       formats=formats, step_per_part=step_per_part, root=str(self.root))
+                                       formats=formats, step_per_part=step_per_part, root=str(self.root), stock=stock)
             except BaseException:
                 _remove_if_empty(out)
                 raise
@@ -560,6 +568,36 @@ class Project:
         if not f.is_file():
             raise CadError("NOT_FOUND", f"Kein Projekt '{source}' neben diesem Projekt")
         return parse_model(load_file(f))
+
+    def store_import(self, name: str, data: bytes) -> dict[str, Any]:
+        """Importdatei in <Projekt>/imports ablegen (nie überschreiben, gleiche Datei wiederverwenden)."""
+        from ..geometry.importers import FORMATS, MAX_FILE, sha256_bytes
+        self._require_writable()
+        check_filename(name)
+        ext = name.rsplit(".", 1)[-1].lower() if "." in name else ""
+        if ext not in FORMATS:
+            raise CadError("IMPORT_FORMAT", f"Format '.{ext}' wird nicht unterstützt (STEP, STL, 3MF, DXF)")
+        if len(data) == 0:
+            raise CadError("IMPORT_INVALID", "Datei ist leer")
+        if len(data) > MAX_FILE:
+            raise CadError("TOO_LARGE", f"Datei größer als {MAX_FILE // 2**20} MB")
+        sha = sha256_bytes(data)
+        d = self.root / "imports"
+        if d.exists() and (d.is_symlink() or not d.is_dir()):
+            raise CadError("PATH_INVALID", "imports ist kein normaler Ordner (Link/Datei)")
+        d.mkdir(exist_ok=True)
+        stem, dot, suf = name.rpartition(".")
+        target, k = d / name, 1
+        while target.exists():
+            if target.is_file() and not target.is_symlink() and sha256_bytes(target.read_bytes()) == sha:
+                break
+            k += 1
+            target = d / f"{stem} ({k}).{suf}"
+        if not target.exists():
+            check_within(self.root, target)
+            from ..core.jsonio import atomic_write_bytes
+            atomic_write_bytes(target, data)
+        return {"file": f"imports/{target.name}", "sha256": sha, "format": FORMATS[ext], "size": len(data)}
 
     def save_variant(self, name: str) -> dict[str, Any]:
         with self._mutex:

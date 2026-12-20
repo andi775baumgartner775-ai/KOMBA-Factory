@@ -160,7 +160,8 @@ def _open_out_dir(out_dir: Path) -> Path:
 
 def export_model(model: Model, mb: ModelBuild, out_dir: Path, parts: list[str] | None = None,
                  formats: tuple[str, ...] = ("stl", "step"), step_per_part: bool = False,
-                 checks: list[dict[str, Any]] | None = None, root: Path | None = None) -> dict[str, Any]:
+                 checks: list[dict[str, Any]] | None = None, root: Path | None = None,
+                 stock: dict[str, int] | None = None) -> dict[str, Any]:
     if mb.errors:
         raise CadError("GEOMETRY_INVALID", "Ungültige Geometrie wird nicht exportiert", hint="Prüfbericht ansehen")
     selected = [p for p in model.parts if parts is None or p.id in parts]
@@ -175,6 +176,7 @@ def export_model(model: Model, mb: ModelBuild, out_dir: Path, parts: list[str] |
     step_solids = []
     mf_objects: list[dict[str, Any]] = []
     bom_rows: list[dict[str, Any]] = []
+    count = {p.id: 1 + sum(1 for i in model.assembly.instances if i.part == p.id) for p in model.parts}
     try:
         for p in model.parts:
             if p.role != "print":
@@ -207,7 +209,7 @@ def export_model(model: Model, mb: ModelBuild, out_dir: Path, parts: list[str] |
                                        "cad_size": (_bbox(ps3)[1] - _bbox(ps3)[0]).tolist()})
                 if "bom" in formats:
                     met = solid_metrics(ps3)
-                    bom_rows.append({"id": p.id, "label": p.label, "role": "Druckteil", "fertigung": "3D-Druck", "anzahl": 1,
+                    bom_rows.append({"id": p.id, "label": p.label, "role": "Druckteil", "fertigung": "3D-Druck", "anzahl": count[p.id],
                                      "material": p.material_label, "volume": met.get("volume"), "size": met["bbox"]["size"],
                                      "file": f"{name}.stl" if "stl" in formats else ("teile.3mf" if "3mf" in formats else "")})
             if "step" in formats:
@@ -223,11 +225,26 @@ def export_model(model: Model, mb: ModelBuild, out_dir: Path, parts: list[str] |
             if parts is not None and p.id not in parts and p.role == "print":
                 excluded.append({"id": p.id, "reason": "Nicht ausgewählt"})
         if "bom" in formats:
+            need: dict[str, int] = {}
+            for p in model.parts:
+                if p.library is not None:
+                    k = f"{p.library.item}|{p.library.variant or ''}"
+                    need[k] = need.get(k, 0) + count[p.id]
             for p in model.parts:
                 if p.role == "reference":
                     pb = mb.parts[p.id]
                     met = solid_metrics(pb.solid) if pb.solid is not None else {}
-                    bom_rows.append({"id": p.id, "label": p.label, "role": "Referenzkörper", "anzahl": 1,
+                    if p.library is not None:
+                        k = f"{p.library.item}|{p.library.variant or ''}"
+                        have = (stock or {}).get(k, 0)
+                        st = (f"vorhanden ({have} im Bestand)" if have >= need[k] else
+                              f"fehlt {need[k] - have} (Bestand {have}, Bedarf {need[k]})")
+                        bom_rows.append({"id": p.id, "label": p.label, "role": "Kaufteil", "anzahl": count[p.id],
+                                         "fertigung": f"Kauf/Bestand: {st} · Bibliothek {p.library.item} v{p.library.version}",
+                                         "material": p.material_label, "volume": met.get("volume"),
+                                         "size": (met.get("bbox") or {}).get("size"), "file": ""})
+                        continue
+                    bom_rows.append({"id": p.id, "label": p.label, "role": "Referenzkörper", "anzahl": count[p.id],
                                      "fertigung": "nicht gefertigt (Kauf-/Bestandsteil oder Umgebung, ungeprüft)",
                                      "material": p.material_label, "volume": met.get("volume"),
                                      "size": (met.get("bbox") or {}).get("size"), "file": ""})
@@ -252,7 +269,7 @@ def export_model(model: Model, mb: ModelBuild, out_dir: Path, parts: list[str] |
             write_new_bytes(fp, bom_csv(bom_rows), root, "Stückliste", verify=lambda tmp: rows_back.extend(read_bom(tmp)))
             run.files.append(fp)
             bom_info = {"file": "stueckliste.csv", "rows": len(rows_back), "ok": len(rows_back) == len(bom_rows),
-                        "note": "Keine Bestellung, keine Preise. Kauf- und Bestandsteile erst mit Bibliothek (offen)."}
+                        "note": "Keine Bestellung, keine Preise. Kaufteile aus der Bibliothek mit Bestandsabgleich (vorhanden/fehlt)."}
             files.append("stueckliste.csv")
         asm_info = None
         if "step" in formats and step_solids:

@@ -113,6 +113,7 @@ export type Features = [
     | PatternFeature
     | SweepFeature
     | LoftFeature
+    | ImportFeature
   ),
   ...(
     | BoxFeature
@@ -126,6 +127,7 @@ export type Features = [
     | PatternFeature
     | SweepFeature
     | LoftFeature
+    | ImportFeature
   )[]
 ];
 export type Id5 = string;
@@ -478,13 +480,34 @@ export type Sections =
   | [Sketch, Sketch, Sketch, Sketch, Sketch, Sketch, Sketch, Sketch, Sketch, Sketch, Sketch]
   | [Sketch, Sketch, Sketch, Sketch, Sketch, Sketch, Sketch, Sketch, Sketch, Sketch, Sketch, Sketch];
 export type Ruled = boolean;
+export type Id21 = string;
+export type Label14 = string | null;
+/**
+ * Unterdrückt: Schritt wird beim Aufbau übersprungen
+ */
+export type Suppressed11 = boolean;
+export type Op16 = "import";
+export type File = string;
+export type Sha256 = string;
+export type Format = "step" | "stl" | "3mf";
+/**
+ * @minItems 3
+ * @maxItems 3
+ */
+export type At7 = [unknown, unknown, unknown];
 /**
  * Rücksprung: Aufbau endet nach diesem Schritt (Zeitachse)
  */
 export type Rollback = string | null;
-export type Op16 = "update_part";
-export type Id21 = string;
-export type Label14 = string | null;
+export type Item = string;
+export type Version = string;
+export type Name = string;
+export type Category = string;
+export type Variant = string | null;
+export type Measured = string[];
+export type Op17 = "update_part";
+export type Id22 = string;
+export type Label15 = string | null;
 export type Role1 = ("print" | "reference") | null;
 export type Color1 = string | null;
 export type MaterialLabel1 = string | null;
@@ -492,18 +515,24 @@ export type MaterialLabel1 = string | null;
  * Rücksprung auf diesen Schritt; "" hebt ihn auf
  */
 export type Rollback1 = string | "" | null;
-export type Op17 = "remove_part";
-export type Id22 = string;
-export type Op18 = "duplicate_part";
+/**
+ * Bibliotheksbezug ersetzen (Tausch)
+ */
+export type Library = {
+  [k: string]: unknown;
+} | null;
+export type Op18 = "remove_part";
 export type Id23 = string;
+export type Op19 = "duplicate_part";
+export type Id24 = string;
 export type NewId = string;
-export type Label15 = string | null;
+export type Label16 = string | null;
 /**
  * @minItems 3
  * @maxItems 3
  */
 export type Offset = [unknown, unknown, unknown];
-export type Op19 = "add_feature";
+export type Op20 = "add_feature";
 export type Part1 = string;
 export type Feature =
   | BoxFeature
@@ -516,24 +545,25 @@ export type Feature =
   | MirrorFeature
   | PatternFeature
   | SweepFeature
-  | LoftFeature;
-export type Op20 = "update_feature";
+  | LoftFeature
+  | ImportFeature;
+export type Op21 = "update_feature";
 export type Part2 = string;
-export type Id24 = string;
-export type Op21 = "remove_feature";
-export type Part3 = string;
 export type Id25 = string;
-export type Op22 = "set_pose";
+export type Op22 = "remove_feature";
+export type Part3 = string;
+export type Id26 = string;
+export type Op23 = "set_pose";
 export type Part4 = string;
 export type Kind3 = "assembly" | "print";
-export type Op23 = "set_assembly_item";
+export type Op24 = "set_assembly_item";
 export type Kind4 = "group" | "instance" | "joint" | "motion";
-export type Op24 = "remove_assembly_item";
+export type Op25 = "remove_assembly_item";
 export type Kind5 = "group" | "instance" | "joint" | "motion";
-export type Id26 = string;
-export type Op25 = "set_joint_value";
 export type Id27 = string;
-export type Op26 = "set_settings";
+export type Op26 = "set_joint_value";
+export type Id28 = string;
+export type Op27 = "set_settings";
 /**
  * Mindestwandstärke für FDM-Hinweise in mm
  */
@@ -542,16 +572,16 @@ export type MinWall = number | null;
  * Nutzbare Druckfläche B x T x H in mm
  */
 export type Bed = [unknown, unknown, unknown] | null;
-export type Op27 = "set_requirement";
-export type Id28 = string;
-export type Label16 = string;
+export type Op28 = "set_requirement";
+export type Id29 = string;
+export type Label17 = string;
 export type Min2 = number | null;
 export type Max2 = number | null;
 export type Hard = boolean;
-export type Op28 = "remove_requirement";
-export type Id29 = string;
-export type Op29 = "set_manual_check";
+export type Op29 = "remove_requirement";
 export type Id30 = string;
+export type Op30 = "set_manual_check";
+export type Id31 = string;
 export type Text = string;
 
 export interface AddParameter {
@@ -605,6 +635,10 @@ export interface Part {
   print_pose?: Pose | null;
   features: Features;
   rollback?: Rollback;
+  /**
+   * Bibliotheksbezug (Kauf-/Bestandsteil)
+   */
+  library?: LibraryRef | null;
 }
 export interface Pose {
   rotation?: Rotation;
@@ -821,28 +855,54 @@ export interface LoftFeature {
   sections: Sections;
   ruled?: Ruled;
 }
-export interface UpdatePart {
-  op: Op16;
+/**
+ * Startkörper aus importierter Datei im Projektordner (imports/…), Inhalt per SHA-256 festgehalten.
+ */
+export interface ImportFeature {
   id: Id21;
   label?: Label14;
+  suppressed?: Suppressed11;
+  op: Op16;
+  file: File;
+  sha256: Sha256;
+  format: Format;
+  scale?: Expr1;
+  at?: At7;
+}
+/**
+ * Herkunft aus der Bauteilbibliothek (Kaufteil). Werte stehen als Parameter <teil>_<wert> im Modell.
+ */
+export interface LibraryRef {
+  item: Item;
+  version: Version;
+  name: Name;
+  category: Category;
+  variant?: Variant;
+  measured?: Measured;
+}
+export interface UpdatePart {
+  op: Op17;
+  id: Id22;
+  label?: Label15;
   role?: Role1;
   color?: Color1;
   material_label?: MaterialLabel1;
   rollback?: Rollback1;
+  library?: Library;
 }
 export interface RemovePart {
-  op: Op17;
-  id: Id22;
-}
-export interface DuplicatePart {
   op: Op18;
   id: Id23;
+}
+export interface DuplicatePart {
+  op: Op19;
+  id: Id24;
   new_id: NewId;
-  label?: Label15;
+  label?: Label16;
   offset?: Offset;
 }
 export interface AddFeature {
-  op: Op19;
+  op: Op20;
   part: Part1;
   feature: Feature;
 }
@@ -850,21 +910,21 @@ export interface AddFeature {
  * Felder eines Features teilweise ersetzen. 'id' und 'op' sind unveränderlich.
  */
 export interface UpdateFeature {
-  op: Op20;
+  op: Op21;
   part: Part2;
-  id: Id24;
+  id: Id25;
   set: Set;
 }
 export interface Set {
   [k: string]: unknown;
 }
 export interface RemoveFeature {
-  op: Op21;
+  op: Op22;
   part: Part3;
-  id: Id25;
+  id: Id26;
 }
 export interface SetPose {
-  op: Op22;
+  op: Op23;
   part: Part4;
   kind: Kind3;
   pose?: Pose | null;
@@ -873,31 +933,31 @@ export interface SetPose {
  * Baugruppe, Instanz, Gelenk oder Bewegung anlegen oder ersetzen (gleiche ID).
  */
 export interface SetAssemblyItem {
-  op: Op23;
+  op: Op24;
   kind: Kind4;
-  item: Item;
+  item: Item1;
 }
-export interface Item {
+export interface Item1 {
   [k: string]: unknown;
 }
 export interface RemoveAssemblyItem {
-  op: Op24;
+  op: Op25;
   kind: Kind5;
-  id: Id26;
+  id: Id27;
 }
 /**
  * Gelenkstellung speichern (Montagelage der Kette).
  */
 export interface SetJointValue {
-  op: Op25;
-  id: Id27;
+  op: Op26;
+  id: Id28;
   value: Expr1;
 }
 /**
  * Nur UI.
  */
 export interface SetSettings {
-  op: Op26;
+  op: Op27;
   settings: Settings;
 }
 export interface Settings {
@@ -908,26 +968,26 @@ export interface Settings {
  * Nur UI: Anforderung anlegen oder ersetzen.
  */
 export interface SetRequirement {
-  op: Op27;
+  op: Op28;
   requirement: Requirement;
 }
 export interface Requirement {
-  id: Id28;
-  label: Label16;
+  id: Id29;
+  label: Label17;
   expr: Expr1;
   min?: Min2;
   max?: Max2;
   hard?: Hard;
 }
 export interface RemoveRequirement {
-  op: Op28;
-  id: Id29;
+  op: Op29;
+  id: Id30;
 }
 export interface SetManualCheck {
-  op: Op29;
+  op: Op30;
   check: ManualCheck;
 }
 export interface ManualCheck {
-  id: Id30;
+  id: Id31;
   text: Text;
 }

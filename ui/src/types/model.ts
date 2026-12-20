@@ -83,6 +83,7 @@ export type Features = [
     | PatternFeature
     | SweepFeature
     | LoftFeature
+    | ImportFeature
   ),
   ...(
     | BoxFeature
@@ -96,6 +97,7 @@ export type Features = [
     | PatternFeature
     | SweepFeature
     | LoftFeature
+    | ImportFeature
   )[]
 ];
 export type Id1 = string;
@@ -448,21 +450,42 @@ export type Sections =
   | [Sketch, Sketch, Sketch, Sketch, Sketch, Sketch, Sketch, Sketch, Sketch, Sketch, Sketch]
   | [Sketch, Sketch, Sketch, Sketch, Sketch, Sketch, Sketch, Sketch, Sketch, Sketch, Sketch, Sketch];
 export type Ruled = boolean;
+export type Id17 = string;
+export type Label13 = string | null;
+/**
+ * Unterdrückt: Schritt wird beim Aufbau übersprungen
+ */
+export type Suppressed11 = boolean;
+export type Op11 = "import";
+export type File = string;
+export type Sha256 = string;
+export type Format = "step" | "stl" | "3mf";
+/**
+ * @minItems 3
+ * @maxItems 3
+ */
+export type At7 = [unknown, unknown, unknown];
 /**
  * Rücksprung: Aufbau endet nach diesem Schritt (Zeitachse)
  */
 export type Rollback = string | null;
+export type Item = string;
+export type Version = string;
+export type Name = string;
+export type Category = string;
+export type Variant = string | null;
+export type Measured = string[];
 /**
  * @maxItems 100
  */
 export type Parts = Part[];
-export type Id17 = string;
-export type Label13 = string;
+export type Id18 = string;
+export type Label14 = string;
 export type Min1 = number | null;
 export type Max1 = number | null;
 export type Hard = boolean;
 export type Requirements = Requirement[];
-export type Id18 = string;
+export type Id19 = string;
 export type Text = string;
 export type ManualChecks = ManualCheck[];
 /**
@@ -473,8 +496,8 @@ export type MinWall = number | null;
  * Nutzbare Druckfläche B x T x H in mm
  */
 export type Bed = [unknown, unknown, unknown] | null;
-export type Id19 = string;
-export type Label14 = string;
+export type Id20 = string;
+export type Label15 = string;
 /**
  * @maxItems 500
  */
@@ -483,15 +506,15 @@ export type Members = string[];
  * @maxItems 200
  */
 export type Groups = Group[];
-export type Id20 = string;
+export type Id21 = string;
 export type Part1 = string;
-export type Label15 = string | null;
+export type Label16 = string | null;
 /**
  * @maxItems 500
  */
 export type Instances = Instance[];
-export type Id21 = string;
-export type Label16 = string | null;
+export type Id22 = string;
+export type Label17 = string | null;
 export type Type6 = "fixed" | "revolute" | "prismatic";
 /**
  * Teil/Instanz, an dem das Gelenk hängt; leer = fest in der Welt
@@ -524,8 +547,8 @@ export type Free = number;
  * @maxItems 200
  */
 export type Joints = Joint[];
-export type Id22 = string;
-export type Label17 = string | null;
+export type Id23 = string;
+export type Label18 = string | null;
 export type Joint2 = string;
 export type Start1 = number;
 export type End1 = number;
@@ -587,6 +610,10 @@ export interface Part {
   print_pose?: Pose | null;
   features: Features;
   rollback?: Rollback;
+  /**
+   * Bibliotheksbezug (Kauf-/Bestandsteil)
+   */
+  library?: LibraryRef | null;
 }
 /**
  * This interface was referenced by `CADWorkbenchModelJsonSchemaVersion1`'s JSON-Schema
@@ -883,12 +910,43 @@ export interface LoftFeature {
   ruled?: Ruled;
 }
 /**
+ * Startkörper aus importierter Datei im Projektordner (imports/…), Inhalt per SHA-256 festgehalten.
+ *
+ * This interface was referenced by `CADWorkbenchModelJsonSchemaVersion1`'s JSON-Schema
+ * via the `definition` "ImportFeature".
+ */
+export interface ImportFeature {
+  id: Id17;
+  label?: Label13;
+  suppressed?: Suppressed11;
+  op: Op11;
+  file: File;
+  sha256: Sha256;
+  format: Format;
+  scale?: Expr1;
+  at?: At7;
+}
+/**
+ * Herkunft aus der Bauteilbibliothek (Kaufteil). Werte stehen als Parameter <teil>_<wert> im Modell.
+ *
+ * This interface was referenced by `CADWorkbenchModelJsonSchemaVersion1`'s JSON-Schema
+ * via the `definition` "LibraryRef".
+ */
+export interface LibraryRef {
+  item: Item;
+  version: Version;
+  name: Name;
+  category: Category;
+  variant?: Variant;
+  measured?: Measured;
+}
+/**
  * This interface was referenced by `CADWorkbenchModelJsonSchemaVersion1`'s JSON-Schema
  * via the `definition` "Requirement".
  */
 export interface Requirement {
-  id: Id17;
-  label: Label13;
+  id: Id18;
+  label: Label14;
   expr: Expr1;
   min?: Min1;
   max?: Max1;
@@ -899,7 +957,7 @@ export interface Requirement {
  * via the `definition` "ManualCheck".
  */
 export interface ManualCheck {
-  id: Id18;
+  id: Id19;
   text: Text;
 }
 /**
@@ -927,8 +985,8 @@ export interface Assembly {
  * via the `definition` "Group".
  */
 export interface Group {
-  id: Id19;
-  label: Label14;
+  id: Id20;
+  label: Label15;
   members?: Members;
   pose?: Pose;
 }
@@ -939,9 +997,9 @@ export interface Group {
  * via the `definition` "Instance".
  */
 export interface Instance {
-  id: Id20;
+  id: Id21;
   part: Part1;
-  label?: Label15;
+  label?: Label16;
   pose?: Pose;
 }
 /**
@@ -949,8 +1007,8 @@ export interface Instance {
  * via the `definition` "Joint".
  */
 export interface Joint {
-  id: Id21;
-  label?: Label16;
+  id: Id22;
+  label?: Label17;
   type: Type6;
   parent?: Parent;
   child: Child;
@@ -991,8 +1049,8 @@ export interface Spring {
  * via the `definition` "Motion".
  */
 export interface Motion {
-  id: Id22;
-  label?: Label17;
+  id: Id23;
+  label?: Label18;
   joint: Joint2;
   start: Start1;
   end: End1;

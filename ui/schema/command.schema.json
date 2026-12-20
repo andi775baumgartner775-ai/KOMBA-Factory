@@ -34,6 +34,7 @@
               "extrude": "#/$defs/ExtrudeFeature",
               "fillet": "#/$defs/EdgeFeature",
               "hole": "#/$defs/HoleFeature",
+              "import": "#/$defs/ImportFeature",
               "loft": "#/$defs/LoftFeature",
               "mirror": "#/$defs/MirrorFeature",
               "pattern": "#/$defs/PatternFeature",
@@ -76,6 +77,9 @@
             },
             {
               "$ref": "#/$defs/LoftFeature"
+            },
+            {
+              "$ref": "#/$defs/ImportFeature"
             }
           ],
           "title": "Feature"
@@ -730,6 +734,148 @@
       "title": "HoleFeature",
       "type": "object"
     },
+    "ImportFeature": {
+      "additionalProperties": false,
+      "description": "Startkörper aus importierter Datei im Projektordner (imports/…), Inhalt per SHA-256 festgehalten.",
+      "properties": {
+        "id": {
+          "pattern": "^[a-z][a-z0-9_]{0,47}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Label"
+        },
+        "suppressed": {
+          "default": false,
+          "description": "Unterdrückt: Schritt wird beim Aufbau übersprungen",
+          "title": "Suppressed",
+          "type": "boolean"
+        },
+        "op": {
+          "const": "import",
+          "title": "Op",
+          "type": "string"
+        },
+        "file": {
+          "pattern": "^imports/[^/\\\\:*?\\\"<>|]{1,120}$",
+          "title": "File",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        },
+        "format": {
+          "enum": [
+            "step",
+            "stl",
+            "3mf"
+          ],
+          "title": "Format",
+          "type": "string"
+        },
+        "scale": {
+          "$ref": "#/$defs/Expr"
+        },
+        "at": {
+          "default": [
+            0,
+            0,
+            0
+          ],
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "$ref": "#/$defs/Expr"
+            },
+            {
+              "$ref": "#/$defs/Expr"
+            },
+            {
+              "$ref": "#/$defs/Expr"
+            }
+          ],
+          "title": "At",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "op",
+        "file",
+        "sha256",
+        "format"
+      ],
+      "title": "ImportFeature",
+      "type": "object"
+    },
+    "LibraryRef": {
+      "additionalProperties": false,
+      "description": "Herkunft aus der Bauteilbibliothek (Kaufteil). Werte stehen als Parameter <teil>_<wert> im Modell.",
+      "properties": {
+        "item": {
+          "pattern": "^[a-z][a-z0-9_]{0,40}$",
+          "title": "Item",
+          "type": "string"
+        },
+        "version": {
+          "maxLength": 40,
+          "title": "Version",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 160,
+          "title": "Name",
+          "type": "string"
+        },
+        "category": {
+          "maxLength": 40,
+          "title": "Category",
+          "type": "string"
+        },
+        "variant": {
+          "anyOf": [
+            {
+              "maxLength": 40,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Variant"
+        },
+        "measured": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Measured",
+          "type": "array"
+        }
+      },
+      "required": [
+        "item",
+        "version",
+        "name",
+        "category"
+      ],
+      "title": "LibraryRef",
+      "type": "object"
+    },
     "LoftFeature": {
       "additionalProperties": false,
       "description": "Übergang durch ≥ 2 Querschnitte (je eine geschlossene Kontur ohne Loch), in der angegebenen Reihenfolge.",
@@ -1066,6 +1212,7 @@
                 "extrude": "#/$defs/ExtrudeFeature",
                 "fillet": "#/$defs/EdgeFeature",
                 "hole": "#/$defs/HoleFeature",
+                "import": "#/$defs/ImportFeature",
                 "loft": "#/$defs/LoftFeature",
                 "mirror": "#/$defs/MirrorFeature",
                 "pattern": "#/$defs/PatternFeature",
@@ -1108,6 +1255,9 @@
               },
               {
                 "$ref": "#/$defs/LoftFeature"
+              },
+              {
+                "$ref": "#/$defs/ImportFeature"
               }
             ]
           },
@@ -1129,6 +1279,18 @@
           "default": null,
           "description": "Rücksprung: Aufbau endet nach diesem Schritt (Zeitachse)",
           "title": "Rollback"
+        },
+        "library": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LibraryRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Bibliotheksbezug (Kauf-/Bestandsteil)"
         }
       },
       "required": [
@@ -2594,6 +2756,20 @@
           "default": null,
           "description": "Rücksprung auf diesen Schritt; \"\" hebt ihn auf",
           "title": "Rollback"
+        },
+        "library": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Bibliotheksbezug ersetzen (Tausch)",
+          "title": "Library"
         }
       },
       "required": [

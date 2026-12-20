@@ -97,12 +97,12 @@ def op_metrics(model_data: dict[str, Any]) -> dict[str, Any]:
 
 
 def op_export(model_data: dict[str, Any], out_dir: str, parts: list[str] | None, formats: list[str],
-              step_per_part: bool = False, root: str | None = None) -> dict[str, Any]:
+              step_per_part: bool = False, root: str | None = None, stock: dict[str, int] | None = None) -> dict[str, Any]:
     """`root`: Projektordner; jede Ausgabedatei wird vor der Freigabe erneut dagegen geprüft."""
     model, mb = _get(model_data)
     rep = full_report(model, mb)
     return {"manifest": export_model(model, mb, Path(out_dir), parts, tuple(formats), step_per_part, rep["checks"],
-                                     root=Path(root) if root else None),
+                                     root=Path(root) if root else None, stock=stock),
             "report": rep}
 
 
@@ -283,11 +283,20 @@ def op_kinematics(model_data: dict[str, Any], drive: dict[str, float]) -> dict[s
             "matrices": {k: v.round(12).tolist() for k, v in mats.items()}}
 
 
-OPS = {"motion": op_motion, "kinematics": op_kinematics, "build": op_build, "report": op_report, "metrics": op_metrics, "export": op_export, "testfit": op_testfit,
+def op_import_probe(data: bytes, fmt: str) -> dict[str, Any]:
+    from .importers import probe
+    return probe(data, fmt)
+
+
+OPS = {"import_probe": op_import_probe, "motion": op_motion, "kinematics": op_kinematics, "build": op_build, "report": op_report, "metrics": op_metrics, "export": op_export, "testfit": op_testfit,
        "selector": op_selector, "sketch_refs": op_sketch_refs, "measure": op_measure, "pins": op_pins, "printcheck": op_printcheck, "print_stl": op_print_stl, "ping": op_ping, "sleep": op_sleep}
 
 
 def dispatch(kind: str, kwargs: dict[str, Any]) -> dict[str, Any]:
+    root = kwargs.pop("_root", None)
+    if root is not None:
+        from .importers import set_root
+        set_root(root or None)
     fn = OPS.get(kind)
     if fn is None:
         raise CadError("INTERNAL", f"Unbekannter Geometrieauftrag {kind}")

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as RMouseEvent, type ReactElement, type WheelEvent as RWheelEvent } from "react";
 import { api, ApiFailure, type ApiError } from "../api";
 import { ExprField, NumField, Row } from "./Fields";
-import { fmt, newId } from "../util";
+import { cssMatrix3d, fmt, homography, mat3apply, mat3inv, mat3mul, newId, type Mat3 } from "../util";
 import type { Pick } from "../viewer/core";
 
 type Commit = (cmds: any[], summary: string) => Promise<boolean>;
@@ -170,6 +170,19 @@ export function SketchEditor(props: {
   const [errs, setErrs] = useState<ApiError[]>([]);
   const [refs, setRefs] = useState<any>(null);
   const [view, setView] = useState({ cx: 20, cy: 10, k: 6 });
+  // Hintergrundbild (Zeichnung/Foto/Scan) zum Nachzeichnen: H bildet Bildpixel auf Skizzen-mm ab (C-09)
+  const [bg, setBg] = useState<null | { src: string; w: number; h: number; H: Mat3; opacity: number; name: string }>(null);
+  const [cal, setCal] = useState<null | { kind: "scale" | "persp"; pts: [number, number][] }>(null);
+  const [calVals, setCalVals] = useState({ d: 50, w: 100, h: 50 });
+  const bgFile = useRef<HTMLInputElement>(null);
+  // Ansicht auf das Bild einpassen (unter der Kalibrierleiste)
+  const fitBg = (b: { w: number; h: number; H: Mat3 }) => {
+    const cs = [[0, 0], [b.w, 0], [b.w, b.h], [0, b.h]].map((c) => mat3apply(b.H, c as [number, number]));
+    const xs = cs.map((c) => c[0]), ys = cs.map((c) => c[1]);
+    const wm = Math.max(...xs) - Math.min(...xs), hm = Math.max(...ys) - Math.min(...ys);
+    const k = Math.min(size.w / (wm * 1.2), (size.h - 90) / (hm * 1.2));
+    setView({ cx: (Math.max(...xs) + Math.min(...xs)) / 2, cy: (Math.max(...ys) + Math.min(...ys)) / 2 + 35 / k, k });
+  };
   const [size, setSize] = useState({ w: 800, h: 520 });
   const svgRef = useRef<SVGSVGElement | null>(null);
   const drag = useRef<null | { kind: "pan"; sx: number; sy: number; cx: number; cy: number } | { kind: "pt"; ref: string; moved: boolean }>(null);
@@ -248,9 +261,10 @@ export function SketchEditor(props: {
   useEffect(() => {
     const w = window as any;
     if (!w.__cad) return;
-    w.__cad.sketch = { screenOf: (p: P2) => { const r = svgRef.current!.getBoundingClientRect(); const q = toScreen(p); return { x: r.left + q[0], y: r.top + q[1] }; }, view };
+    w.__cad.sketch = { screenOf: (p: P2) => { const r = svgRef.current!.getBoundingClientRect(); const q = toScreen(p); return { x: r.left + q[0], y: r.top + q[1] }; }, view,
+      bgToMm: (px: [number, number]) => (bg ? mat3apply(bg.H, px) : null) };
     return () => { if (w.__cad) delete w.__cad.sketch; };
-  }, [toScreen, view]);
+  }, [toScreen, view, bg]);
   const gridStep = useMemo(() => { for (const s of [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500]) if (s * view.k >= 12) return s; return 1000; }, [view.k]);
 
   const snapAt = (sx: number, sy: number, exclude: string[] = []): Snap => {
@@ -394,6 +408,11 @@ export function SketchEditor(props: {
   };
   const onDown = (e: RMouseEvent) => {
     const [sx, sy] = local(e);
+    if (cal && bg && e.button === 0) {
+      const need = cal.kind === "scale" ? 2 : 4;
+      if (cal.pts.length < need) setCal({ ...cal, pts: [...cal.pts, mat3apply(mat3inv(bg.H), toSketch(sx, sy))] });
+      return;
+    }
     if (e.button === 1 || (e.button === 0 && e.altKey)) {
       e.preventDefault();
       drag.current = { kind: "pan", sx, sy, cx: view.cx, cy: view.cy };
@@ -567,6 +586,26 @@ export function SketchEditor(props: {
             ))}
             <label className="chk"><input type="checkbox" data-testid="sk-construction" checked={construction} onChange={(e) => setConstruction(e.target.checked)} /> Hilfsgeometrie</label>
           </span>
+          <input ref={bgFile} type="file" accept="image/png,image/jpeg,image/webp" style={{ display: "none" }} data-testid="sk-bg-file" onChange={(e) => {
+            const f = e.target.files?.[0];
+            if (!f) return;
+            if (f.size > 30 * 1024 * 1024) { setErrs([{ code: "TOO_LARGE", path: "", message: "Bild größer als 30 MB" }]); return; }
+            const rd = new FileReader();
+            rd.onload = () => { const im = new Image(); im.onload = () => {
+              const s0 = 100 / Math.max(im.width, im.height); // zunächst 100 mm breit, danach kalibrieren
+              setBg({ src: String(rd.result), w: im.width, h: im.height, H: [s0, 0, 0, 0, -s0, im.height * s0, 0, 0, 1], opacity: 0.5, name: f.name });
+              fitBg({ w: im.width, h: im.height, H: [s0, 0, 0, 0, -s0, im.height * s0, 0, 0, 1] });
+            }; im.src = String(rd.result); };
+            rd.readAsDataURL(f);
+            e.target.value = "";
+          }} />
+          <button className="mini" data-testid="sk-bg-load" onClick={() => bgFile.current?.click()} title="Zeichnung, Foto oder Scan hinterlegen (nur lokal, wird nicht gespeichert)">Bild…</button>
+          {bg && <>
+            <button className="mini" data-testid="sk-bg-scale" onClick={() => { setCal({ kind: "scale", pts: [] }); fitBg(bg); }}>Maßstab</button>
+            <button className="mini" data-testid="sk-bg-persp" onClick={() => { setCal({ kind: "persp", pts: [] }); fitBg(bg); }}>Perspektive</button>
+            <input type="range" min={0.1} max={1} step={0.05} value={bg.opacity} onChange={(e) => setBg({ ...bg, opacity: Number(e.target.value) })} title="Deckkraft" style={{ width: 60 }} />
+            <button className="mini" onClick={() => { setBg(null); setCal(null); }} aria-label="Bild entfernen">✕</button>
+          </>}
           <span className="grow" />
           <span className="sketch-plane">
             Ebene{" "}
@@ -580,6 +619,31 @@ export function SketchEditor(props: {
         </div>
         <div className="sketch-main">
           <div className="sketch-canvas" onContextMenu={(e) => e.preventDefault()}>
+            {bg && <img src={bg.src} alt="" className="sk-bg" data-testid="sk-bg" style={{ opacity: bg.opacity,
+              transform: cssMatrix3d(mat3mul([view.k, 0, size.w / 2 - view.cx * view.k, 0, -view.k, size.h / 2 + view.cy * view.k, 0, 0, 1], bg.H)) }} />}
+            {cal && bg && <div className="sk-calbar" data-testid="sk-calbar">
+              {cal.kind === "scale" ? <>Maßstab: zwei Punkte mit bekanntem Abstand anklicken ({cal.pts.length}/2).
+                {cal.pts.length === 2 && <> Abstand <NumField value={calVals.d} width={64} unit="mm" min={0.001} onCommit={(v) => setCalVals({ ...calVals, d: v })} testid="sk-cal-d" /></>}</>
+                : <>Perspektive: vier Ecken eines bekannten Rechtecks anklicken, Reihenfolge links unten, rechts unten, rechts oben, links oben ({cal.pts.length}/4).
+                {cal.pts.length === 4 && <> Breite <NumField value={calVals.w} width={64} unit="mm" min={0.001} onCommit={(v) => setCalVals({ ...calVals, w: v })} testid="sk-cal-w" /> Höhe <NumField value={calVals.h} width={64} unit="mm" min={0.001} onCommit={(v) => setCalVals({ ...calVals, h: v })} testid="sk-cal-h" /></>}</>}
+              <button className="primary mini" data-testid="sk-cal-apply" disabled={cal.pts.length < (cal.kind === "scale" ? 2 : 4)} onClick={() => {
+                const H = bg.H;
+                if (cal.kind === "scale") {
+                  const a = mat3apply(H, cal.pts[0]), b = mat3apply(H, cal.pts[1]);
+                  const dm = Math.hypot(b[0] - a[0], b[1] - a[1]);
+                  if (dm < 1e-9) return;
+                  const f = calVals.d / dm;
+                  setBg({ ...bg, H: mat3mul([f, 0, a[0] * (1 - f), 0, f, a[1] * (1 - f), 0, 0, 1], H) });
+                } else {
+                  const o = mat3apply(H, cal.pts[0]);
+                  try { setBg({ ...bg, H: homography(cal.pts, [[o[0], o[1]], [o[0] + calVals.w, o[1]], [o[0] + calVals.w, o[1] + calVals.h], [o[0], o[1] + calVals.h]]) }); }
+                  catch { return; }
+                }
+                setCal(null);
+              }}>Übernehmen</button>
+              <button className="mini" onClick={() => setCal(null)}>Abbrechen</button>
+            </div>}
+            {cal && bg && cal.pts.map((p, i) => { const q = toScreen(mat3apply(bg.H, p)); return <span key={i} className="sk-calpt" style={{ left: q[0] - 5, top: q[1] - 5 }}>{i + 1}</span>; })}
             <svg ref={svgRef} width={size.w} height={size.h} data-testid="sk-canvas"
               onMouseDown={onDown} onMouseMove={onMove} onMouseUp={onUp} onMouseLeave={() => { setCursor(null); onUp(); }} onWheel={onWheel}>
               <g className="sk-grid">{grid}</g>

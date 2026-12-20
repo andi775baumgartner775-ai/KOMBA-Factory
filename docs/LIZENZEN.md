@@ -9,6 +9,7 @@ Installer als `LIZENZEN.txt` bei. Sie wird von `tools/build_package.py` erzeugt.
 |---|---|---|
 | CPython 3.12 (python-build-standalone) | PSF-2.0 | eigene Laufzeit im Paket |
 | build123d | Apache-2.0 | CAD-Modellierung |
+| ezdxf | MIT | DXF lesen (Import), über build123d mitgeliefert |
 | Open CASCADE Technology über nanocct | LGPL-2.1 mit OCCT-Ausnahme | dynamisch gebunden, als eigene Dateien austauschbar |
 | FastAPI, Starlette, Uvicorn, Pydantic, NumPy, SciPy, Typer | MIT / BSD | Dienst und Rechnen |
 | Tauri 2 (Rust) | MIT / Apache-2.0 | Desktop-Rahmen |

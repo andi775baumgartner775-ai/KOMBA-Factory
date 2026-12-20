@@ -392,11 +392,31 @@ class LoftFeature(_FeatureBase):
     ruled: StrictBool = False
 
 
-START_OPS = {"box", "cylinder", "extrude", "revolve", "sweep", "loft"}
+class ImportFeature(_FeatureBase):
+    """Startkörper aus importierter Datei im Projektordner (imports/…), Inhalt per SHA-256 festgehalten."""
+    op: Literal["import"]
+    file: str = Field(pattern=r"^imports/[^/\\:*?\"<>|]{1,120}$")
+    sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    format: Literal["step", "stl", "3mf"]
+    scale: Expr = 1.0
+    at: Vec3 = (0.0, 0.0, 0.0)
+
+
+START_OPS = {"box", "cylinder", "extrude", "revolve", "sweep", "loft", "import"}
 SKETCH_FEATURES = ("ExtrudeFeature", "RevolveFeature", "SweepFeature", "LoftFeature")
 Feature = Annotated[Union[BoxFeature, CylinderFeature, HoleFeature, EdgeFeature, ExtrudeFeature, RevolveFeature,
-                          ShellFeature, MirrorFeature, PatternFeature, SweepFeature, LoftFeature],
+                          ShellFeature, MirrorFeature, PatternFeature, SweepFeature, LoftFeature, ImportFeature],
                     Field(discriminator="op")]
+
+
+class LibraryRef(Strict):
+    """Herkunft aus der Bauteilbibliothek (Kaufteil). Werte stehen als Parameter <teil>_<wert> im Modell."""
+    item: str = Field(pattern=r"^[a-z][a-z0-9_]{0,40}$")
+    version: str = Field(max_length=40)
+    name: str = Field(max_length=160)
+    category: str = Field(max_length=40)
+    variant: str | None = Field(default=None, max_length=40)
+    measured: list[str] = Field(default_factory=list)
 
 
 class Part(Strict):
@@ -409,11 +429,12 @@ class Part(Strict):
     print_pose: Pose | None = None
     features: list[Feature] = Field(min_length=1, max_length=MAX_FEATURES)
     rollback: Id | None = Field(default=None, description="Rücksprung: Aufbau endet nach diesem Schritt (Zeitachse)")
+    library: LibraryRef | None = Field(default=None, description="Bibliotheksbezug (Kauf-/Bestandsteil)")
 
     @model_validator(mode="after")
     def _check(self) -> "Part":
         if self.features[0].op not in START_OPS:
-            raise ValueError("Erstes Feature muss ein Startkörper sein (box, cylinder, extrude, revolve, sweep oder loft)")
+            raise ValueError("Erstes Feature muss ein Startkörper sein (box, cylinder, extrude, revolve, sweep, loft oder import)")
         if self.features[0].suppressed:
             raise ValueError("Der Startkörper kann nicht unterdrückt werden")
         seen = set()

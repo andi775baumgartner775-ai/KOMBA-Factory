@@ -65,6 +65,7 @@ class UpdatePart(_Cmd):
     color: str | None = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
     material_label: str | None = None
     rollback: Id | Literal[""] | None = Field(default=None, description="Rücksprung auf diesen Schritt; \"\" hebt ihn auf")
+    library: dict[str, Any] | None = Field(default=None, description="Bibliotheksbezug ersetzen (Tausch)")
 
 
 class RemovePart(_Cmd):
@@ -317,6 +318,12 @@ def apply_commands(model: Model, commands: list[Any], origin: Literal["user", "a
                 v = getattr(c, k)
                 if v is not None:
                     p[k] = v
+            if c.library is not None:
+                from .model import LibraryRef
+                try:
+                    p["library"] = LibraryRef.model_validate(c.library).model_dump(mode="json", exclude_defaults=True)
+                except Exception as e:  # noqa: BLE001
+                    raise CadError("SCHEMA_INVALID", f"Bibliotheksbezug ungültig: {e}", path=path) from None
             if c.rollback == "":
                 p.pop("rollback", None)
             elif c.rollback is not None:

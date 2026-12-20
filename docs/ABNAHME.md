@@ -46,7 +46,7 @@ Pfade in „Nachweis“ sind relativ zum Entwicklungsordner `KOMBA Factory Entwi
 | ARCH-14 | Getrennte Revisionen Modell / Anmerkungen / Fertigung | bestanden | `fertigung.json` getrennt von model.json/Anmerkungen | Fertigungseinstellungen eigene Datei mit Fingerabdrücken; Änderung ändert Modellrevision nicht · M |  |
 | ARCH-15 | Keine offenen Netzwerkschnittstellen, projektgebundene Rechte | teil | `test_host_and_origin_checks`, `test_cli_token_cannot_accept_or_commit` | 127.0.0.1 + Token | |
 | ARCH-16 | Keine Skripte/Shell aus Modellen, Profilen, Bibliotheken, KI | teil | `test_profile_inheritance_and_script_guard`, `test_3mf_reader_rejects_entities` | Profile mit post_process abgewiesen; Geisto ohne Code-/Shell-Werkzeug; 3MF ohne DOCTYPE/ENTITY | Bibliotheken fehlen |
-| ARCH-17 | Importprüfung Größe, Pfade, Archive, Links, Junctions, reservierte Namen, Unicode | teil | v1-Pfadtests | Importe fehlen noch | |
+| ARCH-17 | Importprüfung Größe, Pfade, Archive, Links, Junctions, reservierte Namen, Unicode | bestanden | v1-Pfadtests, `test_service_import_library_and_bom`, `test_probe_known_geometry_scaling_hints_and_damaged_sources` | Importe: Größe (64 MB, Dreiecke, entpackt), nur imports/, keine Links, Zip-Pfade, Entities, reservierte Namen, kein Überschreiben |  |
 | ARCH-18 | Wiederherstellung nach Stromausfall, voller Platte, Workerabsturz, unterbrochener Migration | teil | `test_corrupt_file_restore`, `test_a10_write_failure_keeps_last_state` | Migration fehlt | |
 
 ## A · Konstruieren von Hand
@@ -107,18 +107,18 @@ Pfade in „Nachweis“ sind relativ zum Entwicklungsordner `KOMBA Factory Entwi
 
 | ID | Akzeptanzkriterium | Status | Test | Ergebnis / Nachweis | Risiko |
 |---|---|---|---|---|---|
-| C-01 | Lokale durchsuchbare Bibliothek (Normteile, Elektronik, Antriebe, Lager, Verbinder, Mechanismen, eigene) | offen | | | |
-| C-02 | Startdaten je Kategorie mit Quelle, Version, Lizenz, bestätigten/unbekannten Werten | offen | | | |
-| C-03 | Befestigungsbild, Anschlüsse, Freiräume, vereinfachte Kollisionsgeometrie | offen | | | |
-| C-04 | Bestand mit Stückzahl, Varianten, Lagerort | offen | | | |
-| C-05 | Stückliste: Druck-, Kauf-, vorhandene, fehlende Teile; keine Bestellung | teil | `test_export_3mf_and_bom_roundtrip` | Stückliste CSV: Druckteile + Referenzkörper, keine Bestellung/Preise | Kauf-/Bestandsteile fehlen (keine Bibliothek) |
-| C-06 | Importwege für Bauteil-, Drucker-, Filamentdaten; Versionswechsel nur bewusst | offen | | | |
-| C-07 | Keine erfundenen Herstellerangaben | offen | | | |
-| C-08 | Import STEP, STL, 3MF, DXF als Referenz | offen | | | |
-| C-09 | Zeichnung/Foto/Skizze/Scan: Maßstab und Perspektive kalibrieren | offen | | | |
-| C-10 | Parametrische Rekonstruktion Konturen/Bohrmuster/Grundkörper, Restnetz, Abweichung | offen | | | |
-| C-11 | Tests: bekannte Geometrie, fehlende Skalierung, beschädigte Quellen | offen | | | |
-| C-12 | Leitfall 2: Motortausch über benannte Schnittstellen, betroffene Teile, Sperren, Konflikte | offen | | | |
+| C-01 | Lokale durchsuchbare Bibliothek (Normteile, Elektronik, Antriebe, Lager, Verbinder, Mechanismen, eigene) | bestanden | `test_start_data_searchable_with_source_license_and_status`, e2e C-LIB | SQLite-Bibliothek im Zustandsordner, Volltextsuche und Kategorien (Normteile, Elektronik, Antriebe, Lager, Verbinder, Mechanismen, eigene); Dialog Bibliothek |  |
+| C-02 | Startdaten je Kategorie mit Quelle, Version, Lizenz, bestätigten/unbekannten Werten | bestanden | `test_start_data_searchable_with_source_license_and_status` | 37 Starteinträge, jeder Wert mit Status bestätigt/unbekannt und Quelle, Eintrag mit Quelle/Lizenz/Version | Startdaten bewusst klein; Werte aus Normen/Datenblättern, herstellerabhängige Werte unbekannt |
+| C-03 | Befestigungsbild, Anschlüsse, Freiräume, vereinfachte Kollisionsgeometrie | bestanden | `test_inserted_parts_build_with_exact_simplified_geometry` | Benannte Schnittstellen (Lochbild, Welle, Anschluss), Freiräume, vereinfachte Geometrie aus Parametern (Volumen exakt geprüft); dient der Kollisionsprüfung | Vereinfachte Körper, keine Herstellermodelle |
+| C-04 | Bestand mit Stückzahl, Varianten, Lagerort | bestanden | `test_inventory_and_bom_buy_existing_missing`, e2e C-LIB | Bestand je Eintrag/Variante/Lagerort mit Stückzahl, nur durch Oberfläche änderbar (Agent 403) |  |
+| C-05 | Stückliste: Druck-, Kauf-, vorhandene, fehlende Teile; keine Bestellung | bestanden | `test_inventory_and_bom_buy_existing_missing` | Stückliste: Druckteile, Kaufteile mit vorhanden/fehlt aus Bestand, Anzahl inkl. Instanzen; keine Bestellung, keine Preise |  |
+| C-06 | Importwege für Bauteil-, Drucker-, Filamentdaten; Versionswechsel nur bewusst | teil | `test_pack_import_requires_deliberate_version_change` | Bauteil-Pakete (komba-bibliothek) importierbar, neuere Version nur mit bewusster Zustimmung, Startdaten überschreiben nichts; eigene Einträge | Drucker-/Filamentdaten-Import fehlt (Profile in Etappe F) |
+| C-07 | Keine erfundenen Herstellerangaben | bestanden | `test_unknown_manufacturer_values_are_never_invented`, e2e C-LIB | Unbekannte Werte bleiben leer; Einfügen verlangt Messwert (Status gemessen), sonst VALUE_UNKNOWN |  |
+| C-08 | Import STEP, STL, 3MF, DXF als Referenz | bestanden | `test_probe_known_geometry_scaling_hints_and_damaged_sources`, `test_step_import_roundtrip_with_scale`, `test_service_import_library_and_bom`, e2e C-LIB | STEP/STL/3MF als Startkörper (Datei unter imports/, SHA-256 festgehalten, Änderung → IMPORT_CHANGED), DXF als Skizze; Rolle Referenz oder Druck; Skalierung | Netzimporte facettiert |
+| C-09 | Zeichnung/Foto/Skizze/Scan: Maßstab und Perspektive kalibrieren | bestanden | e2e C-LIB (Maßstab 2 Punkte, Perspektive 4 Punkte) | Bild im Skizzeneditor hinterlegen, Deckkraft, Maßstab über bekannten Abstand, Perspektive über bekanntes Rechteck (Homographie); nur lokal, nicht gespeichert | Kalibrierung wird nicht im Projekt gespeichert |
+| C-10 | Parametrische Rekonstruktion Konturen/Bohrmuster/Grundkörper, Restnetz, Abweichung | teil | `test_dxf_reconstruction_contour_and_hole_pattern` | DXF: Konturen (Linie, Kreis, Bogen, Polylinie mit Wölbung) als parametrische Skizze und Extrusion, Bohrbilder erkannt, Volumen exakt | Keine Rekonstruktion aus Netzen (Restnetz/Abweichung fehlt) |
+| C-11 | Tests: bekannte Geometrie, fehlende Skalierung, beschädigte Quellen | bestanden | `test_probe_known_geometry_scaling_hints_and_damaged_sources` | Bekannte Geometrie (Würfel 1000 mm³, ASCII/Binär-STL, 3MF), Hinweis bei fehlender Skalierung, offene Netze, kaputte Dateien, Zip-Pfadangriff, XML-Entity, kaputtes STEP abgewiesen |  |
+| C-12 | Leitfall 2: Motortausch über benannte Schnittstellen, betroffene Teile, Sperren, Konflikte | bestanden | `test_motor_swap_via_named_interfaces`, e2e C-LIB | NEMA17→NEMA23: Wertänderungen, betroffene Teile über Parameter, gesperrte Parameter als Konflikt ohne Befehle, andere Bauform abgewiesen, Neuaufbau geprüft |  |
 
 ## D · Baugruppen und Prüfstand
 

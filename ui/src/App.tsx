@@ -3,6 +3,7 @@ import { api, ApiFailure, type ApiError } from "./api";
 import { ViewerCore, type BuildData, type Pick, type Section } from "./viewer/core";
 import { ParamList, Properties, Report, Timeline, Tree, type Selection } from "./components/Panels";
 import { AddParamDialog, DuplicateDialog, EdgeOpDialog, ExtrudeDialog, HoleDialog, MoveDialog, PrimitiveDialog } from "./components/Tools";
+import { ImportDialog, LibraryDialog } from "./components/Library";
 import { Errors, ExportDialog, NotesDialog, Palette, PinDialog, ProjectDialog, ProposalPanel, SettingsDialog, StartScreen, TestfitDialog, VariantDialog, VersionsDialog } from "./components/Project";
 import { fmt } from "./util";
 import { SketchEditor } from "./components/Sketch";
@@ -14,7 +15,7 @@ import { CHECK_COLORS, FEATURE_COLORS, PrintPanel, type PrintViewState } from ".
 type DialogState =
   | null | { t: "project"; mode: "open" | "new"; template?: string } | { t: "primitive"; kind: "box" | "cylinder" }
   | { t: "extrude" } | { t: "hole" } | { t: "edgeop"; op: "fillet" | "chamfer"; part: string; selector: any } | { t: "move" }
-  | { t: "dup" } | { t: "param" } | { t: "export" } | { t: "testfit" } | { t: "settings" } | { t: "notes" } | { t: "variant" } | { t: "versions" }
+  | { t: "dup" } | { t: "param" } | { t: "export" } | { t: "testfit" } | { t: "settings" } | { t: "notes" } | { t: "variant" } | { t: "versions" } | { t: "library" } | { t: "import" }
   | { t: "pin"; pick: Pick } | { t: "palette" } | { t: "help" }
   | { t: "sketch"; edit?: { part: string; feature: string } | null; pick?: Pick | null }
   | { t: "shell"; pick?: Pick | null } | { t: "pattern" } | { t: "mirror" } | { t: "sweep" } | { t: "loft" };
@@ -387,6 +388,8 @@ export default function App() {
     { id: "notes", label: "Drucknotizen", run: () => setDialog({ t: "notes" }), enabled: !!model },
     { id: "variant", label: "Als Variante speichern", run: () => setDialog({ t: "variant" }), enabled: !!model },
     { id: "versions", label: "Versionen vergleichen / Teil übernehmen", run: () => setDialog({ t: "versions" }), enabled: !!model },
+    { id: "library", label: "Bibliothek: Normteil/Kaufteil einfügen, Bestand, Tausch", run: () => setDialog({ t: "library" }), enabled: !!model },
+    { id: "import", label: "Datei importieren (STEP, STL, 3MF, DXF)", run: () => setDialog({ t: "import" }), enabled: !!model },
     { id: "reload", label: "Externen Stand neu laden", run: async () => { try { const r = await api.post("/api/reload"); setInfo(r.changed ? "Externer Stand übernommen" : "Keine externe Änderung"); refresh(); } catch (e) { if (e instanceof ApiFailure) setErrors(e.errors); } } },
     { id: "screenshot", label: "Screenshot lokal speichern", run: saveScreenshot, enabled: !!model },
     { id: "fit", label: "Alles einpassen", run: () => viewer.current?.fitAll() },
@@ -465,6 +468,8 @@ export default function App() {
         <button data-testid="tool-mirror" onClick={actions.mirror} disabled={!model?.parts.length}>Spiegeln</button>
         <button data-testid="tool-sweep" onClick={actions.sweep}>Sweep</button>
         <button data-testid="tool-loft" onClick={actions.loft}>Loft</button>
+        <button data-testid="tool-library" onClick={() => setDialog({ t: "library" })} title="Normteile, Elektronik, Antriebe, Lager">Bibliothek</button>
+        <button data-testid="tool-import" onClick={() => setDialog({ t: "import" })} title="STEP, STL, 3MF oder DXF importieren">Import</button>
         <button data-testid="tool-chamfer" onClick={actions.chamfer} title="C">Fase</button>
         <button data-testid="tool-fillet" onClick={actions.fillet} title="F">Rundung</button>
         <button data-testid="tool-measure" className={tool === "measure" ? "on" : ""} onClick={actions.measure} title="I">Messen</button>
@@ -596,6 +601,8 @@ export default function App() {
       {dialog?.t === "notes" && <NotesDialog annotations={srv.annotations} revision={revision ?? ""} update={updateAnn} onClose={() => setDialog(null)} />}
       {dialog?.t === "variant" && <VariantDialog onClose={() => setDialog(null)} />}
       {dialog?.t === "versions" && <VersionsDialog commit={commit} onClose={() => setDialog(null)} />}
+      {dialog?.t === "library" && model && <LibraryDialog model={model} selectedPart={sel.part} commit={commit} onClose={() => setDialog(null)} />}
+      {dialog?.t === "import" && model && <ImportDialog model={model} commit={commit} onClose={() => setDialog(null)} />}
       {dialog?.t === "pin" && <PinDialog onClose={() => setDialog(null)} onSave={async (c) => {
         const pk = dialog.pick;
         await updateAnn({ action: "add_pin", pin: { part: pk.part, point: pk.localPoint, normal: pk.localNormal, comment: c, camera: viewer.current?.cameraState() } });

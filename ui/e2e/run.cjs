@@ -1017,6 +1017,104 @@ async function clickWorld(page, p, opts = {}) { const s = await screen(page, p);
       return { kollision_bei: fc.match(/bei ([\d.]+)/)?.[1] };
     });
 
+    await test("C-LIB", "Bibliothek suchen, Werte/Status, Einfügen mit Messwerten, Bestand, Motortausch, Import STL/DXF, Bild kalibrieren", async () => {
+      const dirC = init("Bibliothek", "empty");
+      const p = await open(browser, await start(dirC));
+      await p.click("[data-testid=tool-library]");
+      await p.waitForSelector("[data-testid=dlg-library]");
+      await p.fill("[data-testid=lib-q]", "nema");
+      await p.waitForSelector("[data-testid=lib-item-nema17]");
+      assert(!(await p.$("[data-testid=lib-item-lager_608]")), "Suche filtert");
+      await p.click("[data-testid=lib-item-nema17]");
+      await p.waitForSelector("[data-testid=lib-val-laenge]");
+      assert((await p.textContent("[data-testid=lib-val-laenge]")).includes("unbekannt"), "Status unbekannt sichtbar");
+      assert((await p.textContent("[data-testid=lib-val-lochabstand]")).includes("bestätigt"), "Status bestätigt sichtbar");
+      // ohne Messwerte: Ablehnung mit Begründung
+      await p.click("[data-testid=lib-insert]");
+      await p.waitForSelector("[data-testid=dlg-library] [data-testid=errors]");
+      const errTxt = await p.textContent("[data-testid=dlg-library]");
+      assert(errTxt.includes("laenge") && errTxt.includes("messen"), "Fehlermeldung nennt fehlenden Wert");
+      for (const [k, v] of [["laenge", "40"], ["welle_l", "24"]]) { await p.fill(`[data-testid=lib-measure-${k}]`, v); await p.press(`[data-testid=lib-measure-${k}]`, "Enter"); }
+      await p.fill("[data-testid=lib-pid]", "motor");
+      let old = await rev(p);
+      await p.click("[data-testid=lib-insert]");
+      await waitRevChange(p, old);
+      await p.waitForFunction(() => window.__cad?.viewer && [...window.__cad.viewer.parts.values()].some((x) => x.id === "motor"), null, { timeout: 30000 });
+      // Halter, der über Parameter am Motor hängt
+      const api = (cmds) => p.evaluate(async (c) => {
+        const st = await fetch("/api/state", { headers: { "X-CAD-UI": "1" } }).then((r) => r.json());
+        return fetch("/api/commands", { method: "POST", headers: { "X-CAD-UI": "1", "Content-Type": "application/json" }, body: JSON.stringify({ base_revision: st.revision, summary: "Halter", commands: c }) }).then((r) => r.json());
+      }, cmds);
+      const r = await api([{ op: "add_part", part: { id: "halter", label: "Halter", features: [{ id: "p", op: "box", size: [70, 70, 5], at: [-35, -35, -5] },
+        { id: "z", op: "hole", diameter: { add: [{ ref: "motor_bund_d" }, 0.4] }, at: [0, 0, 0], through: true }] } }]);
+      assert(r.ok, JSON.stringify(r.errors));
+      await p.reload(); await p.waitForFunction(() => document.querySelector("[data-testid=revision]")?.textContent?.startsWith("r"));
+      // Bestand setzen
+      await p.click("[data-testid=tree-motor] span, [data-testid=tree-motor]");
+      await p.click("[data-testid=tool-library]");
+      await p.fill("[data-testid=lib-q]", "nema23");
+      await p.click("[data-testid=lib-item-nema23]");
+      await p.waitForSelector("[data-testid=lib-val-loch]");
+      for (const [k, v] of [["loch", "5"], ["bund_h", "1.6"], ["laenge", "56"], ["welle_l", "21"]]) { await p.fill(`[data-testid=lib-measure-${k}]`, v); await p.press(`[data-testid=lib-measure-${k}]`, "Enter"); }
+      await p.fill("[data-testid=lib-qty]", "2"); await p.press("[data-testid=lib-qty]", "Enter");
+      await p.fill("[data-testid=lib-loc]", "Regal 3");
+      await p.click("[data-testid=lib-stock-set]");
+      await p.waitForFunction(() => document.querySelector("[data-testid=dlg-library] .lib-stock")?.textContent?.includes("Regal 3"));
+      // Tausch planen und übernehmen
+      await p.waitForSelector("[data-testid=lib-swap]");
+      await p.click("[data-testid=lib-swap]");
+      await p.waitForSelector("[data-testid=lib-swapplan], [data-testid=dlg-library] [data-testid=errors]", { timeout: 60000 });
+      if (!(await p.$("[data-testid=lib-swapplan]"))) throw new Error(await p.textContent("[data-testid=dlg-library] [data-testid=errors]"));
+      const aff = await p.textContent("[data-testid=lib-affected]");
+      assert(aff.includes("Halter") && aff.includes("motor_bund_d"), aff);
+      old = await rev(p);
+      await p.click("[data-testid=lib-swap-ok]");
+      await waitRevChange(p, old);
+      const lib = await p.evaluate(() => fetch("/api/state", { headers: { "X-CAD-UI": "1" } }).then((r) => r.json()).then((j) => j.data.model.parts.find((x) => x.id === "motor").library));
+      assert(lib.item === "nema23", JSON.stringify(lib));
+      // STL-Import über Dateiauswahl
+      const v = [[0, 0, 0], [10, 0, 0], [10, 10, 0], [0, 10, 0], [0, 0, 10], [10, 0, 10], [10, 10, 10], [0, 10, 10]];
+      const f = [[0, 2, 1], [0, 3, 2], [4, 5, 6], [4, 6, 7], [0, 1, 5], [0, 5, 4], [1, 2, 6], [1, 6, 5], [2, 3, 7], [2, 7, 6], [3, 0, 4], [3, 4, 7]];
+      const buf = Buffer.alloc(84 + 50 * f.length); buf.writeUInt32LE(f.length, 80);
+      f.forEach((t, i) => t.forEach((vi, j) => v[vi].forEach((c, k) => buf.writeFloatLE(c, 84 + 50 * i + 12 + 12 * j + 4 * k))));
+      const stlPath = path.join(TMP, "wuerfel.stl"); fs.writeFileSync(stlPath, buf);
+      await p.click("[data-testid=tool-import]");
+      await p.setInputFiles("[data-testid=import-file]", stlPath);
+      await p.waitForSelector("[data-testid=import-probe]", { timeout: 60000 });
+      assert((await p.textContent("[data-testid=import-probe]")).includes("1000.00"), "Volumen geprüft");
+      old = await rev(p);
+      await p.click("[data-testid=import-ok]");
+      await waitRevChange(p, old);
+      await p.waitForFunction(() => [...window.__cad.viewer.parts.values()].some((x) => x.id === "wuerfel"), null, { timeout: 30000 });
+      assert(fs.existsSync(path.join(dirC, "imports", "wuerfel.stl")), "Datei im Projekt abgelegt");
+      // Bild im Skizzeneditor: Maßstab kalibrieren
+      const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAMgAAABkCAIAAABM5OhcAAAAeklEQVR4nO3BMQEAAADCoPVPbQwfoAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAeAMBxAAB1TX2ewAAAABJRU5ErkJggg==", "base64");
+      const pngPath = path.join(TMP, "zeichnung.png"); fs.writeFileSync(pngPath, png);
+      await p.click("[data-testid=tool-sketch]");
+      await p.waitForSelector("[data-testid=sk-canvas]");
+      await p.setInputFiles("[data-testid=sk-bg-file]", pngPath);
+      await p.waitForSelector("[data-testid=sk-bg]");
+      await p.click("[data-testid=sk-bg-scale]");
+      const pt = (px) => p.evaluate((q) => { const mm = window.__cad.sketch.bgToMm(q); return window.__cad.sketch.screenOf(mm); }, px);
+      const cv = await (await p.$("[data-testid=sk-canvas]")).boundingBox();
+      for (const px of [[20, 80], [120, 80]]) { const s = await pt(px); assert(s.x > cv.x && s.x < cv.x + cv.width && s.y > cv.y && s.y < cv.y + cv.height, `Punkt außerhalb ${JSON.stringify(s)} ${JSON.stringify(cv)}`); await p.mouse.click(s.x, s.y); }
+      await p.fill("[data-testid=sk-cal-d]", "80"); await p.press("[data-testid=sk-cal-d]", "Enter");
+      await p.click("[data-testid=sk-cal-apply]");
+      const w = await p.evaluate(() => { const a = window.__cad.sketch.bgToMm([20, 80]), b = window.__cad.sketch.bgToMm([120, 80]); return Math.hypot(b[0] - a[0], b[1] - a[1]); });
+      assert(Math.abs(w - 80) < 0.5, `kalibrierte Breite ${w}`);
+      // Perspektive: vier Ecken (Reihenfolge links unten, rechts unten, rechts oben, links oben) -> Rechteck 100 × 40 mm
+      await p.click("[data-testid=sk-bg-persp]");
+      for (const px of [[20, 80], [180, 70], [170, 15], [30, 25]]) { const s = await pt(px); await p.mouse.click(s.x, s.y); }
+      await p.fill("[data-testid=sk-cal-w]", "100"); await p.press("[data-testid=sk-cal-w]", "Enter");
+      await p.fill("[data-testid=sk-cal-h]", "40"); await p.press("[data-testid=sk-cal-h]", "Enter");
+      await p.click("[data-testid=sk-cal-apply]");
+      const q = await p.evaluate(() => [[20, 80], [180, 70], [170, 15], [30, 25]].map((x) => window.__cad.sketch.bgToMm(x)));
+      const dx = [q[1][0] - q[0][0], q[1][1] - q[0][1], q[2][0] - q[0][0], q[2][1] - q[0][1], q[3][0] - q[0][0], q[3][1] - q[0][1]];
+      [100, 0, 100, 40, 0, 40].forEach((e, i) => assert(Math.abs(dx[i] - e) < 0.3, `Perspektive ${JSON.stringify(dx)}`));
+      await p.screenshot({ path: path.join(__dirname, "bibliothek-skizzenbild.png") });
+      await p.close();
+    });
+
     await test("B-UI", "Geisto mit echtem lokalem Modell: Bitte -> Vorschlag -> Vergleich -> Annahme durch den Menschen -> Undo", async () => {
       const dirG = init("G Geisto", "enclosure");
       const pg = await open(browser, await start(dirG));

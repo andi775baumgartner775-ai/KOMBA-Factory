@@ -43,8 +43,11 @@ def _worker_main(conn: Any) -> None:
 class InProcessEngine:
     """Für kurzlebige CLI-Aufrufe ohne laufende App."""
 
+    root: str | None = None  # Projektordner für Importdateien
+
     def call(self, kind: str, timeout: float | None = None, **kwargs: Any) -> dict[str, Any]:
         from ..geometry.ops import dispatch
+        kwargs.setdefault("_root", self.root or "")
         return dispatch(kind, kwargs)
 
     def status(self) -> dict[str, Any]:
@@ -114,6 +117,7 @@ class WorkerEngine:
 
     def call(self, kind: str, timeout: float | None = None, supersede: str | None = None, **kwargs: Any) -> dict[str, Any]:
         """Fuehrt einen Auftrag aus. Mit 'supersede' wird ein wartender älterer Auftrag derselben Gruppe verworfen."""
+        kwargs.setdefault("_root", getattr(self, "root", None) or "")
         gen = None
         if supersede:
             with self._gen_lock:
