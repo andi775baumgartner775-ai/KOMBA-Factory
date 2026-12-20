@@ -28,6 +28,7 @@ from . import insight
 from . import migrate as MIG
 from .paths import add_recent, canonical, check_within, list_recent, location_warnings, path_key, prepare_output_dir, register_instance
 from .project import Project, _remove_if_empty, create_project
+from .druckplan import PlanJobs
 from .slicing import Fertigung, SliceJobs, presets_for
 from ..ai.assistant import DEFAULT_ENDPOINT, AssistantJobs, list_models
 
@@ -56,6 +57,7 @@ class State:
         self.debug = os.environ.get("CADWB_DEBUG") == "1"
         self.debug_fail_builds = 0  # nur Testmodus: nächste Neuaufbauten scheitern wie eine Zeitüberschreitung
         self.slices = SliceJobs()
+        self.plans = PlanJobs()
         self.ui_selection: dict[str, Any] = {}
         self.assistant = AssistantJobs()
         self.llm_endpoint = os.environ.get("KOMBA_FACTORY_LLM_ENDPOINT", DEFAULT_ENDPOINT)
@@ -76,6 +78,8 @@ class State:
                 self.cli_token = secrets.token_urlsafe(32)
             self.slices.cancel()
             self.slices = SliceJobs()
+            self.plans.cancel()
+            self.plans = PlanJobs()
             self.ui_selection = {}  # Ergebnisse gehören zum Projekt, nie projektübergreifend
             if old is not None:
                 old.close()
@@ -1749,6 +1753,56 @@ def create_app(state: State) -> FastAPI:
                                     limits=limits, **args)
             return res, ([] if limits else ["Bauraum ungeprüft: kein Maschinenprofil gewählt"])
         return handle(request, fn)
+
+    # ------------------------------------------------------------ Stufe 3: Regeln, Ausrichtung, Druckplan
+    @app.get("/api/print/rules")
+    def get_print_rules(request: Request) -> JSONResponse:
+        """Konstruktionsregeln aus dem gewählten Druckauftrag (nur lesen, auch für Agenten)."""
+        from .druckplan import rules_for
+        return handle(request, lambda: rules_for(state.require_project()))
+
+    @app.get("/api/print/orient")
+    def get_print_orient(request: Request, part: str, proposal: str | None = None) -> JSONResponse:
+        """Automatische Drucklage: Kandidaten aus den Flächen des Teils, bewertet nach Stütze, Festigkeit, Stand, Höhe."""
+        def fn() -> Any:
+            p = state.require_project()
+            st = Fertigung(p).status()
+            m, _ = model_for(proposal)
+            return state.engine.call("orient", timeout=120, model_data=dump_model(m), part=part,
+                                     threshold_deg=st.get("threshold_deg"), limits=st.get("limits"))
+        return handle(request, fn)
+
+    @app.get("/api/print/plan")
+    def get_print_plan(request: Request) -> JSONResponse:
+        return handle(request, lambda: state.plans.view(state.require_project()))
+
+    @app.post("/api/print/plan")
+    async def post_print_plan(request: Request) -> JSONResponse:
+        """Druckplan berechnen (rechnet nur, ändert nichts): beste Lagen echt schneiden, Einstellungen empfehlen, 3MF."""
+        b = await _safe_body(request)
+        if isinstance(b, JSONResponse):
+            return b
+
+        def fn() -> Any:
+            parts = b.get("parts")
+            if parts is not None and not (isinstance(parts, list) and all(isinstance(x, str) for x in parts)):
+                raise CadError("SCHEMA_INVALID", "parts: Liste von Teil-IDs erwartet")
+            return state.plans.start(state.require_project(), parts, int(b.get("top_n") or 3))
+        return handle(request, fn)
+
+    @app.post("/api/print/plan/cancel")
+    def cancel_print_plan(request: Request) -> JSONResponse:
+        return handle(request, lambda: state.plans.cancel())
+
+    @app.post("/api/print/plan/apply")
+    def apply_print_plan(request: Request) -> JSONResponse:
+        """Drucklagen und Einstellungen des Plans übernehmen: Einstellungen ändert nur der Mensch."""
+        return handle(request, lambda: state.plans.apply(state.require_project()), ui_only=True)
+
+    @app.post("/api/print/plan/export")
+    def export_print_plan(request: Request) -> JSONResponse:
+        """Geprüfte Druckdatei (3MF) ausgeben: nur der Mensch."""
+        return handle(request, lambda: state.plans.export(state.require_project()), ui_only=True)
 
     @app.get("/api/orientations")
     def get_orientations(request: Request, part: str, load_axis: str | None = None) -> JSONResponse:

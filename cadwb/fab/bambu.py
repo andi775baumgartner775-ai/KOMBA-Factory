@@ -53,6 +53,8 @@ _OV: list[tuple[str, str, str, str, str, str, Any]] = [
     ("enable_support", "process", "Support", "Stützen erzeugen", "", "enum", ("0", "1")),
     ("support_type", "process", "Support", "Stützenart", "", "enum", ("normal(auto)", "tree(auto)", "normal(manual)", "tree(manual)")),
     ("support_threshold_angle", "process", "Support", "Überhangwinkel für Stützen", "°", "int", (0, 90)),
+    ("brim_type", "process", "Haftung", "Rand (Brim)", "", "enum", ("auto_brim", "outer_only", "inner_only", "outer_and_inner", "no_brim")),
+    ("brim_width", "process", "Haftung", "Randbreite", "mm", "float", (0, 20)),
 ]
 OVERRIDE_SPEC = {k: {"kind": kind, "group": g, "label": lab, "unit": u, "type": t, "range": r}
                  for k, kind, g, lab, u, t, r in _OV}

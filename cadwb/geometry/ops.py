@@ -566,7 +566,16 @@ def op_distance(model_data: dict[str, Any], a: str, b: str, mode: str = "assembl
     return distance(model, mb, a, b, mode)
 
 
+def op_orient(model_data: dict[str, Any], part: str, threshold_deg: float | None = None,
+              limits: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Automatische Druckausrichtung: Kandidaten bewerten (Stütze, Festigkeit, Stand, Höhe)."""
+    from .orient import analyze
+    model, mb = _get(model_data)
+    return analyze(model, mb, part, threshold_deg, limits, _TESS)
+
+
 OPS = {
+    "orient": op_orient,
     "render": op_render, "distance": op_distance,
     "access": op_access, "finding": op_finding, "probe": op_probe, "islands": op_islands, "split_plan": op_split_plan, "orientations": op_orientations, "ref_candidates": op_ref_candidates, "calibration": op_calibration, "import_probe": op_import_probe, "reconstruct": op_reconstruct, "motion": op_motion, "kinematics": op_kinematics, "build": op_build, "report": op_report, "metrics": op_metrics, "export": op_export, "testfit": op_testfit,
        "selector": op_selector, "sketch_refs": op_sketch_refs, "measure": op_measure, "pins": op_pins, "printcheck": op_printcheck, "print_stl": op_print_stl, "ping": op_ping, "sleep": op_sleep}
