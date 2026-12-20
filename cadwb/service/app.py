@@ -25,6 +25,7 @@ from ..core.model import Model, dump_model, json_schema, schema_for
 from . import insight
 from .paths import add_recent, canonical, check_within, list_recent, location_warnings, path_key, register_instance
 from .project import Project, create_project
+from .slicing import Fertigung, SliceJobs, presets_for
 
 STATIC_DIR = Path(__file__).parent / "static"
 MAX_BODY = 2 * 1024 * 1024
@@ -45,6 +46,7 @@ class State:
         self.event_cb: Callable[[dict[str, Any]], None] | None = None  # Desktop-Rahmen (KOMBA Factory) beobachtet
         self.control_token: str | None = None  # Desktop-Rahmen darf damit nur geordnet beenden
         self.debug = os.environ.get("CADWB_DEBUG") == "1"
+        self.slices = SliceJobs()
 
     def require_project(self) -> Project:
         if self.project is None:
@@ -56,6 +58,8 @@ class State:
             newp = Project(path, self.engine)
             old = self.project
             self.project = newp
+            self.slices.cancel()
+            self.slices = SliceJobs()  # Ergebnisse gehören zum Projekt, nie projektübergreifend
             if old is not None:
                 old.close()
             self._register()
@@ -585,6 +589,84 @@ def create_app(state: State) -> FastAPI:
                 raise CadError("FORBIDDEN_FOR_AGENT", "Nur im Testmodus (CADWB_DEBUG=1)")
             return state.engine.call("sleep", timeout=timeout, seconds=seconds)
         return handle(request, fn, ui_only=True)
+
+    # ------------------------------------------------------------ Fertigung: Profile, Schnellprüfung, Schichten
+    @app.get("/api/fertigung")
+    def get_fertigung(request: Request) -> JSONResponse:
+        def fn() -> Any:
+            p = state.require_project()
+            st = Fertigung(p).status()
+            return {**st, "presets": presets_for(st["settings"].get("machine"))}
+        return handle(request, fn)
+
+    @app.post("/api/fertigung")
+    async def post_fertigung(request: Request) -> JSONResponse:
+        b = await _safe_body(request)
+        if isinstance(b, JSONResponse):
+            return b
+
+        def fn() -> Any:
+            p = state.require_project()
+            for k in ("machine", "process", "filament"):
+                if b.get(k) is not None and not isinstance(b.get(k), str):
+                    raise CadError("SCHEMA_INVALID", f"{k}: Profilname erwartet")
+            ov = b.get("overrides") or {}
+            if not isinstance(ov, dict):
+                raise CadError("SCHEMA_INVALID", "overrides: Objekt erwartet")
+            with p._mutex:
+                return Fertigung(p).save(b.get("machine"), b.get("process"), b.get("filament"), ov)
+        return handle(request, fn, ui_only=True)  # Profile sind Einstellungen: nie durch Agenten
+
+    @app.get("/api/printcheck")
+    def get_printcheck(request: Request) -> JSONResponse:
+        def fn() -> Any:
+            p = state.require_project()
+            st = Fertigung(p).status()
+            res = state.engine.call("printcheck", timeout=120, model_data=dump_model(p.require_model()),
+                                    threshold_deg=st.get("threshold_deg"), limits=st.get("limits"))
+            res["threshold_source"] = (f"Profil „{st['settings'].get('process')}“: support_threshold_angle"
+                                       if st.get("threshold_deg") is not None else None)
+            warn = [] if st.get("threshold_deg") is not None else [
+                "Überhang ungeprüft: kein Profil mit Überhangschwelle gewählt (keine eigene Schwelle angenommen)"]
+            if st.get("limits") is None:
+                warn.append("Bauraum ungeprüft: kein Maschinenprofil gewählt")
+            return res, warn
+        return handle(request, fn)
+
+    @app.get("/api/slice")
+    def get_slice(request: Request) -> JSONResponse:
+        def fn() -> Any:
+            p = state.require_project()
+            return state.slices.view(p, Fertigung(p))
+        return handle(request, fn)
+
+    @app.post("/api/slice")
+    async def post_slice(request: Request) -> JSONResponse:
+        b = await _safe_body(request)
+        if isinstance(b, JSONResponse):
+            return b
+
+        def fn() -> Any:
+            p = state.require_project()
+            parts = b.get("parts")
+            if parts is not None and not (isinstance(parts, list) and all(isinstance(x, str) for x in parts)):
+                raise CadError("SCHEMA_INVALID", "parts: Liste von Teil-IDs erwartet")
+            cv = b.get("confirm_version")
+            if cv is not None and getattr(request.state, "role", None) != "ui":
+                raise CadError("FORBIDDEN_FOR_AGENT", "Abweichende Engineversion bestätigt nur der Benutzer")
+            return state.slices.start(p, Fertigung(p), parts, cv)
+        return handle(request, fn)
+
+    @app.post("/api/slice/cancel")
+    def cancel_slice(request: Request) -> JSONResponse:
+        return handle(request, lambda: state.slices.cancel())
+
+    @app.get("/api/slice/layer/{index}")
+    def get_slice_layer(request: Request, index: int) -> JSONResponse:
+        def fn() -> Any:
+            p = state.require_project()
+            return state.slices.layer(p, Fertigung(p), index)
+        return handle(request, fn)
 
     @app.post("/api/shutdown")
     def shutdown(request: Request) -> JSONResponse:

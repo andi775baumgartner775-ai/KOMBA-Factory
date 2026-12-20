@@ -45,7 +45,7 @@ export function ProjectDialog(props: { mode: "open" | "new"; template?: string; 
       {props.mode === "new" && (
         <Row label="Vorlage">
           <select data-testid="project-template" value={template} onChange={(e) => setTemplate(e.target.value)}>
-            <option value="empty">Leeres Projekt</option><option value="enclosure">Gehäuse mit Einsteckdeckel</option><option value="plate">Grundplatte</option>
+            <option value="empty">Leeres Projekt</option><option value="enclosure">Gehäuse mit Einsteckdeckel</option><option value="plate">Grundplatte</option><option value="pruefkoerper">Druckprüfkörper</option>
           </select>
         </Row>
       )}

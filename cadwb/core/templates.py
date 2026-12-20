@@ -119,4 +119,42 @@ def enclosure() -> dict[str, Any]:
     }
 
 
-TEMPLATES = {"empty": empty, "plate": plate, "enclosure": enclosure}
+def pruefkoerper() -> dict[str, Any]:
+    """Druckprüfkörper (Abnahme E): bekannte Stellen mit festen Koordinaten in Drucklage.
+
+    Wand x 2–3,2; Ausleger-Unterseite z = 17 über x 16–30; Insel (Nase) z = 12 bei x 27–30;
+    Brücke z = 14 über x 40–52 (abgestützt); Steg 0,4 mm bei x 36; geschlossener Hohlraum mit Decke z = 10
+    (eingeschlossene Stütze); zweites Teil 300 mm lang (größer als übliche Bauräume).
+    """
+    def box(fid: str, label: str, size: list[float], at: list[float], op: str = "add_box") -> dict[str, Any]:
+        return {"id": fid, "op": op, "size": size, "at": at, "label": label}
+    return {
+        "schema_version": 1,
+        "units": "mm",
+        "parameters": {},
+        "parts": [
+            {
+                "id": "koerper", "label": "Druckprüfkörper", "role": "print", "color": "#8796a5",
+                "features": [
+                    box("basis", "Grundplatte", [60, 40, 2], [0, 0, 0], op="box"),
+                    box("wand", "Senkrechte Wand 1,2 mm", [1.2, 30, 20], [2, 5, 0]),
+                    box("saeule", "Säule für Ausleger", [6, 6, 17.5], [10, 5, 0]),
+                    box("ausleger", "Einseitiger Ausleger", [20, 6, 3], [10, 5, 17]),
+                    box("insel", "Freie Insel (hängende Nase)", [3, 6, 5.5], [27, 5, 12]),
+                    box("pfeiler_a", "Brückenpfeiler links", [4, 6, 14.5], [36, 5, 0]),
+                    box("pfeiler_b", "Brückenpfeiler rechts", [4, 6, 14.5], [52, 5, 0]),
+                    box("bruecke", "Abgestützte Brücke", [20, 6, 2], [36, 5, 14]),
+                    box("steg", "Dünner Steg 0,4 mm", [0.4, 14, 8], [36, 20, 0]),
+                    box("kammer", "Geschlossene Kammer", [14, 14, 12], [12, 22, 0]),
+                    box("hohlraum", "Hohlraum mit Decke (eingeschlossene Stütze)", [10, 10, 6], [14, 24, 4], op="cut_box"),
+                ],
+            },
+            {
+                "id": "zu_gross", "label": "Zu großes Teil", "role": "print", "color": "#c4642a",
+                "features": [box("leiste", "Leiste 300 mm", [300, 10, 2], [0, 50, 0], op="box")],
+            },
+        ],
+    }
+
+
+TEMPLATES = {"empty": empty, "plate": plate, "enclosure": enclosure, "pruefkoerper": pruefkoerper}

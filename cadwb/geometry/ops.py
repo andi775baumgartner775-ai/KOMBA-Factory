@@ -178,6 +178,22 @@ def op_pins(model_data: dict[str, Any], pins: list[dict[str, Any]]) -> dict[str,
     return {"revision": mb.revision, "pins": out}
 
 
+def op_printcheck(model_data: dict[str, Any], threshold_deg: float | None = None,
+                  limits: dict[str, Any] | None = None) -> dict[str, Any]:
+    from .printcheck import op_printcheck as _pc
+    model, mb = _get(model_data)
+    res = _pc(model, mb, _TESS, threshold_deg, limits)
+    while len(_TESS) > 64:
+        _TESS.pop(next(iter(_TESS)))
+    return res
+
+
+def op_print_stl(model_data: dict[str, Any], out_dir: str, parts: list[str] | None = None) -> dict[str, Any]:
+    from .printcheck import write_print_stls
+    model, mb = _get(model_data)
+    return write_print_stls(model, mb, Path(out_dir), parts)
+
+
 def op_ping() -> dict[str, Any]:
     return {"ok": True, "kernel": kernel_versions()}
 
@@ -190,7 +206,7 @@ def op_sleep(seconds: float) -> dict[str, Any]:
 
 
 OPS = {"build": op_build, "report": op_report, "metrics": op_metrics, "export": op_export, "testfit": op_testfit,
-       "selector": op_selector, "measure": op_measure, "pins": op_pins, "ping": op_ping, "sleep": op_sleep}
+       "selector": op_selector, "measure": op_measure, "pins": op_pins, "printcheck": op_printcheck, "print_stl": op_print_stl, "ping": op_ping, "sleep": op_sleep}
 
 
 def dispatch(kind: str, kwargs: dict[str, Any]) -> dict[str, Any]:
