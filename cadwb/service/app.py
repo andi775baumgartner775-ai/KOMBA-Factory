@@ -495,8 +495,8 @@ def create_app(state: State) -> FastAPI:
 
         def fn() -> Any:
             fm = b.get("formats") or ["stl", "step"]
-            if not set(fm) <= {"stl", "step"}:
-                raise CadError("SCHEMA_INVALID", "Formate: stl, step")
+            if not set(fm) <= {"stl", "step", "3mf", "bom"}:
+                raise CadError("SCHEMA_INVALID", "Formate: stl, step, 3mf, bom")
             res = state.require_project().export(b.get("parts"), fm, bool(b.get("step_per_part")), bool(b.get("confirm")))
             return res, res.get("warnings", [])
         return handle(request, fn)

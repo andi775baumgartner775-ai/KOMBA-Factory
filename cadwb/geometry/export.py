@@ -21,7 +21,8 @@ from ..core.errors import CadError
 from ..core.jsonio import pretty_dumps
 from ..core.model import Model
 from ..core.outputs import part_file_stems, safe_name, staged_file, unique_dir, write_new_bytes
-from .build import ModelBuild, _bbox, apply_matrix, kernel_versions
+from .build import ModelBuild, _bbox, apply_matrix, kernel_versions, solid_metrics
+from .threemf import bom_csv, read_bom, shape_mesh, threemf_bytes, verify_3mf
 
 STL_TOL = 0.05     # mm lineare Abweichung
 STL_ANG = 0.15     # rad Winkelabweichung
@@ -172,6 +173,8 @@ def export_model(model: Model, mb: ModelBuild, out_dir: Path, parts: list[str] |
     exported, excluded, files = [], [], []
     stems = part_file_stems([p.id for p in model.parts if p.role == "print" and p in selected])
     step_solids = []
+    mf_objects: list[dict[str, Any]] = []
+    bom_rows: list[dict[str, Any]] = []
     try:
         for p in model.parts:
             if p.role != "print":
@@ -196,6 +199,17 @@ def export_model(model: Model, mb: ModelBuild, out_dir: Path, parts: list[str] |
                 v["ok"] = v["closed"] and v["oriented"] and v["normals_agree"] > 0.99 and dev <= STL_TOL + 1e-3
                 entry["stl"] = {"file": f"{name}.stl", **v}
                 files.append(f"{name}.stl")
+            if "3mf" in formats or "bom" in formats:
+                ps3 = apply_matrix(pb.solid, prn)
+                if "3mf" in formats:
+                    v3, t3 = shape_mesh(ps3, STL_TOL, STL_ANG)
+                    mf_objects.append({"name": p.label or p.id, "id": p.id, "vertices": v3, "triangles": t3,
+                                       "cad_size": (_bbox(ps3)[1] - _bbox(ps3)[0]).tolist()})
+                if "bom" in formats:
+                    met = solid_metrics(ps3)
+                    bom_rows.append({"id": p.id, "label": p.label, "role": "Druckteil", "fertigung": "3D-Druck", "anzahl": 1,
+                                     "material": p.material_label, "volume": met.get("volume"), "size": met["bbox"]["size"],
+                                     "file": f"{name}.stl" if "stl" in formats else ("teile.3mf" if "3mf" in formats else "")})
             if "step" in formats:
                 ws = apply_matrix(pb.solid, asm)
                 ws.label = p.label
@@ -208,6 +222,38 @@ def export_model(model: Model, mb: ModelBuild, out_dir: Path, parts: list[str] |
         for p in model.parts:
             if parts is not None and p.id not in parts and p.role == "print":
                 excluded.append({"id": p.id, "reason": "Nicht ausgewählt"})
+        if "bom" in formats:
+            for p in model.parts:
+                if p.role == "reference":
+                    pb = mb.parts[p.id]
+                    met = solid_metrics(pb.solid) if pb.solid is not None else {}
+                    bom_rows.append({"id": p.id, "label": p.label, "role": "Referenzkörper", "anzahl": 1,
+                                     "fertigung": "nicht gefertigt (Kauf-/Bestandsteil oder Umgebung, ungeprüft)",
+                                     "material": p.material_label, "volume": met.get("volume"),
+                                     "size": (met.get("bbox") or {}).get("size"), "file": ""})
+        threemf_info = None
+        if "3mf" in formats and mf_objects:
+            fp = out_dir / "teile.3mf"
+            res3: dict[str, Any] = {}
+            write_new_bytes(fp, threemf_bytes(mf_objects), root, "3MF", verify=lambda tmp: res3.update(verify_3mf(tmp)))
+            run.files.append(fp)
+            for o, r in zip(mf_objects, res3["objects"]):
+                dev = float(np.max(np.abs(np.array(r["size"] if "size" in r else r["bbox"]["size"]) - np.array(o["cad_size"]))))
+                r["id"] = o["id"]
+                r["max_size_deviation"] = round(dev, 5)
+                r["ok"] = r["closed"] and dev <= STL_TOL + 1e-3
+            res3["ok"] = res3["ok"] and all(r["ok"] for r in res3["objects"]) and len(res3["objects"]) == len(mf_objects)
+            threemf_info = {"file": "teile.3mf", **res3}
+            files.append("teile.3mf")
+        bom_info = None
+        if "bom" in formats:
+            fp = out_dir / "stueckliste.csv"
+            rows_back: list[dict[str, str]] = []
+            write_new_bytes(fp, bom_csv(bom_rows), root, "Stückliste", verify=lambda tmp: rows_back.extend(read_bom(tmp)))
+            run.files.append(fp)
+            bom_info = {"file": "stueckliste.csv", "rows": len(rows_back), "ok": len(rows_back) == len(bom_rows),
+                        "note": "Keine Bestellung, keine Preise. Kauf- und Bestandsteile erst mit Bibliothek (offen)."}
+            files.append("stueckliste.csv")
         asm_info = None
         if "step" in formats and step_solids:
             comp = Compound(children=step_solids)
@@ -218,7 +264,8 @@ def export_model(model: Model, mb: ModelBuild, out_dir: Path, parts: list[str] |
         manifest = {
             "revision": mb.revision, "units": "mm", "kernel": kernel_versions(),
             "tessellation": {"linear_mm": STL_TOL, "angular_rad": STL_ANG},
-            "exported": exported, "excluded": excluded, "assembly_step": asm_info, "files": files,
+            "exported": exported, "excluded": excluded, "assembly_step": asm_info, "threemf": threemf_info,
+            "bom": bom_info, "files": files,
             "checks": [{k: c[k] for k in ("id", "status", "message") if k in c} for c in (checks or [])],
             "note": "Geometrie-Export. Profil, Plattenanordnung, Support und Druckfreigabe erfolgen im Slicer.",
         }

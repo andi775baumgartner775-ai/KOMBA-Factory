@@ -112,6 +112,10 @@ def export_file_names(print_part_ids: list[str], formats: list[str] | tuple[str,
             names.append(f"{stem}.step")
     if "step" in formats and print_part_ids:
         names.append("assembly.step")
+    if "3mf" in formats and print_part_ids:
+        names.append("teile.3mf")
+    if "bom" in formats:
+        names.append("stueckliste.csv")
     return names
 
 

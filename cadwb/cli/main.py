@@ -287,7 +287,7 @@ def testfit() -> None:
 
 
 @app.command()
-def export(format: list[str] = typer.Option(["stl", "step"], "--format", help="stl und/oder step"),
+def export(format: list[str] = typer.Option(["stl", "step"], "--format", help="stl, step, 3mf, bom"),
            part: Optional[list[str]] = typer.Option(None, "--part", help="Nur diese Teile"),
            step_per_part: bool = typer.Option(False, help="Zusätzlich STEP je Teil"),
            confirm: bool = typer.Option(False, help="Trotz Montage- oder Druckraumhinweisen exportieren")) -> None:

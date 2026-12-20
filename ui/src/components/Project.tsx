@@ -104,6 +104,8 @@ export function ExportDialog(props: { model: any; report: any; onClose: () => vo
   const [stl, setStl] = useState(true);
   const [step, setStep] = useState(true);
   const [perPart, setPerPart] = useState(false);
+  const [mf, setMf] = useState(false);
+  const [bom, setBom] = useState(false);
   const [errors, setErrors] = useState<ApiError[]>([]);
   const [needConfirm, setNeedConfirm] = useState(false);
   const [result, setResult] = useState<any>(null);
@@ -111,7 +113,7 @@ export function ExportDialog(props: { model: any; report: any; onClose: () => vo
   const run = async (confirm: boolean) => {
     setBusy(true); setErrors([]);
     try {
-      const env = await api.postEnv("/api/export", { parts: sel, formats: [...(stl ? ["stl"] : []), ...(step ? ["step"] : [])], step_per_part: perPart, confirm });
+      const env = await api.postEnv("/api/export", { parts: sel, formats: [...(stl ? ["stl"] : []), ...(step ? ["step"] : []), ...(mf ? ["3mf"] : []), ...(bom ? ["bom"] : [])], step_per_part: perPart, confirm });
       setResult({ ...env.data, warnings: env.warnings });
       setNeedConfirm(false);
       props.onDone();
@@ -124,7 +126,7 @@ export function ExportDialog(props: { model: any; report: any; onClose: () => vo
   return (
     <Dialog title="Export für den Slicer" onClose={props.onClose} testid="dlg-export" wide
       footer={result ? <><button onClick={openFolder} data-testid="open-export">Exportordner öffnen</button><button className="primary" onClick={props.onClose}>Schließen</button></> :
-        <><button onClick={props.onClose}>Abbrechen</button>{needConfirm && <button className="danger" data-testid="export-confirm" onClick={() => run(true)}>Trotz Hinweisen exportieren</button>}<button className="primary" data-testid="export-run" disabled={busy || !sel.length || (!stl && !step)} onClick={() => run(false)}>{busy ? "Exportiere…" : "Exportieren"}</button></>}>
+        <><button onClick={props.onClose}>Abbrechen</button>{needConfirm && <button className="danger" data-testid="export-confirm" onClick={() => run(true)}>Trotz Hinweisen exportieren</button>}<button className="primary" data-testid="export-run" disabled={busy || !sel.length || (!stl && !step && !mf && !bom)} onClick={() => run(false)}>{busy ? "Exportiere…" : "Exportieren"}</button></>}>
       {!result && <>
         <Row label="Teile">
           <div>{props.model.parts.map((p: any) => (
@@ -138,6 +140,8 @@ export function ExportDialog(props: { model: any; report: any; onClose: () => vo
           <label className="block"><input type="checkbox" checked={stl} onChange={(e) => setStl(e.target.checked)} /> STL je Teil in Drucklage (binär, mm)</label>
           <label className="block"><input type="checkbox" checked={step} onChange={(e) => setStep(e.target.checked)} /> STEP-Baugruppe in Montagelage</label>
           <label className="block"><input type="checkbox" checked={perPart} onChange={(e) => setPerPart(e.target.checked)} /> zusätzlich STEP je Teil</label>
+          <label className="block"><input type="checkbox" data-testid="export-3mf" checked={mf} onChange={(e) => setMf(e.target.checked)} /> 3MF mit allen Druckteilen in Drucklage (für Bambu Studio)</label>
+          <label className="block"><input type="checkbox" data-testid="export-bom" checked={bom} onChange={(e) => setBom(e.target.checked)} /> Stückliste (CSV; Druckteile und Referenzkörper, keine Bestellung)</label>
         </Row>
         {unknown.length > 0 && <div className="small muted">Ungeprüft: {unknown.map((c: any) => c.label ?? c.id).join(", ")}</div>}
         <p className="muted small">Export erfolgt nach exports/&lt;revision&gt;/. Vorhandene Ausgaben werden nie ersetzt. Profil, Plattenanordnung, Support und Druckstart bleiben im Slicer.</p>
@@ -151,6 +155,8 @@ export function ExportDialog(props: { model: any; report: any; onClose: () => vo
               {result.manifest.exported.map((e: any) => (
                 <tr key={e.id}><td>{e.label}</td><td>{e.stl?.file ?? "–"}</td><td>{e.stl?.bbox.size.map((x: number) => fmt(x)).join(" × ")}</td><td>{e.stl ? (e.stl.closed ? "ja" : "NEIN") : ""}</td><td>{e.stl ? (e.stl.ok ? "ok" : "Abweichung") : ""}</td></tr>
               ))}
+              {result.manifest.threemf && <tr data-testid="export-3mf-row"><td>3MF ({result.manifest.threemf.objects.length} Objekte)</td><td>{result.manifest.threemf.file}</td><td>{result.manifest.threemf.unit}</td><td>{result.manifest.threemf.objects.every((o: any) => o.closed) ? "ja" : "NEIN"}</td><td>{result.manifest.threemf.ok ? "ok (zurückgelesen)" : "Abweichung"}</td></tr>}
+              {result.manifest.bom && <tr data-testid="export-bom-row"><td>Stückliste</td><td>{result.manifest.bom.file}</td><td>{result.manifest.bom.rows} Positionen</td><td></td><td>{result.manifest.bom.ok ? "ok (zurückgelesen)" : "Abweichung"}</td></tr>}
               {result.manifest.assembly_step && <tr><td>Baugruppe</td><td>{result.manifest.assembly_step.file}</td><td>{result.manifest.assembly_step.bbox.size.map((x: number) => fmt(x)).join(" × ")}</td><td>{result.manifest.assembly_step.solids} Solids</td><td>{result.manifest.assembly_step.ok ? "ok" : "Abweichung"}</td></tr>}
             </tbody></table>
           {result.manifest.excluded.length > 0 && <p className="small muted">Ausgeschlossen: {result.manifest.excluded.map((x: any) => `${x.id} (${x.reason})`).join(", ")}</p>}
