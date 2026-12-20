@@ -385,6 +385,54 @@ def create_app(state: State) -> FastAPI:
             return state.engine.call("selector", model_data=dump_model(m), part=str(b.get("part")), edge=int(b.get("edge", -1)))
         return handle(request, fn)
 
+    @app.post("/api/sketch/solve")
+    async def post_sketch_solve(request: Request) -> JSONResponse:
+        """Skizze lösen (ohne zu speichern): Lage, Freiheitsgrade, Redundanz, Widersprüche, Profile."""
+        b = await _safe_body(request)
+        if isinstance(b, JSONResponse):
+            return b
+
+        def fn() -> Any:
+            from pydantic import ValidationError
+            from ..core.model import Sketch, _issues_from_validation
+            from ..core.sketch import dimension_values, solve_sketch
+            from ..core.validate import validate_semantics
+            from ..geometry.sketchgeo import profile_regions
+            m = state.require_project().require_model()
+            try:
+                sk = Sketch.model_validate(b.get("sketch"))
+            except ValidationError as e:
+                raise CadError.many(_issues_from_validation(e)) from None
+            env = validate_semantics(m)
+            res = solve_sketch(sk, dimension_values(sk, env.evaluate, "sketch")).to_dict()
+            res["values"] = dimension_values(sk, env.evaluate, "sketch")
+            if res["status"] == "widersprüchlich":  # Teillösung: Profile wären nicht aussagekräftig
+                res["profiles"], res["profile_error"] = [], None
+                return res
+            try:
+                regions = profile_regions(res["entities"], "sketch")
+                res["profiles"] = [{"polygon": r["polygon"], "holes": r["hole_polygons"], "area": round(r["area"], 6)}
+                                   for r in regions]
+                res["profile_error"] = None
+            except CadError as e:
+                res["profiles"] = []
+                res["profile_error"] = e.to_list()[0]
+            return res
+        return handle(request, fn)
+
+    @app.post("/api/sketch/refs")
+    async def post_sketch_refs(request: Request) -> JSONResponse:
+        b = await _safe_body(request)
+        if isinstance(b, JSONResponse):
+            return b
+
+        def fn() -> Any:
+            m = state.require_project().require_model()
+            before = b.get("before")
+            return state.engine.call("sketch_refs", model_data=dump_model(m), part=str(b.get("part") or ""),
+                                     plane=b.get("plane") or {}, before=str(before) if before else None)
+        return handle(request, fn)
+
     @app.post("/api/measure")
     async def post_measure(request: Request) -> JSONResponse:
         b = await _safe_body(request)

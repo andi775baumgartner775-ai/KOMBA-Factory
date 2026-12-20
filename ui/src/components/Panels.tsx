@@ -180,8 +180,18 @@ export function Properties(props: {
             </Row>
           ))}
           <Row label="Trefferzahl"><NumField value={f.edges.count ?? 1} min={1} max={64} onCommit={(v) => set("edges", { ...f.edges, count: Math.round(v) })} /></Row></>}
+        {f.sketch && <>
+          {f.op.includes("extrude") && <>{scalar("distance", "Länge")}
+            <Row label="Richtung"><select data-testid="feat-direction" value={f.direction ?? "normal"} onChange={(e) => set("direction", e.target.value)}><option value="normal">Normal</option><option value="reverse">Umgekehrt</option><option value="symmetric">Symmetrisch</option></select></Row></>}
+          {f.op.includes("revolve") && <>{scalar("angle", "Winkel")}<Row label="Achse"><span>{f.axis}</span></Row></>}
+          {(() => { const sk = b?.sketches?.[f.id]; return (
+            <Row label="Skizze"><span data-testid="feat-sketch-info">{f.sketch.entities.length} Elemente · {f.sketch.constraints.length} Bedingungen
+              {sk && <> · <b className={sk.status === "widersprüchlich" ? "bad" : ""}>{sk.status}</b>{sk.status === "unterbestimmt" ? ` (${sk.dof} FG)` : ""}</>}
+              {f.sketch.plane?.face ? ` · auf Fläche ${f.sketch.plane.face.normal} ${f.sketch.plane.face.at}` : ` · Ebene ${f.sketch.plane?.base ?? "XY"}`}</span></Row>); })()}
+        </>}
         <div className="btnrow">
-          {f.op !== "fillet" && f.op !== "chamfer" && <button onClick={props.actions.move}>Verschieben (M)</button>}
+          {f.sketch && <button data-testid="feat-edit-sketch" onClick={props.actions.editSketch}>Skizze bearbeiten</button>}
+          {f.op !== "fillet" && f.op !== "chamfer" && !f.sketch && <button onClick={props.actions.move}>Verschieben (M)</button>}
           <button className="danger" data-testid="feat-delete" onClick={props.actions.deleteFeature}>Schritt löschen</button>
         </div>
       </div>

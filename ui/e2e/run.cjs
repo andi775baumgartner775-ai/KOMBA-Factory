@@ -649,6 +649,156 @@ async function clickWorld(page, p, opts = {}) { const s = await screen(page, p);
       return { layers, support_off: supp.slice(0, 80), support_on: supp2.slice(0, 80), overlay_meshes: ov };
     });
 
+    // ---------------------------------------------------------------- A-02..A-07 Skizze
+    await test("A-SK", "Skizze per Maus: Rechteck + Kreis, Bedingungen, Maße mit Parameter, Konflikt, Extrusion, Bearbeiten, Fläche, Rotation", async () => {
+      const dirS = init("Skizze äöü", "empty");
+      const p = await open(browser, await start(dirS));
+      const sk = async (x, y) => p.evaluate((pt) => window.__cad.sketch.screenOf(pt), [x, y]);
+      const clickSk = async (x, y, opts = {}) => { const s = await sk(x, y); await p.mouse.click(s.x, s.y, opts); await p.waitForTimeout(120); };
+      const status = async () => {
+        await p.waitForTimeout(250);
+        try { await p.waitForFunction(() => document.querySelector("[data-testid=sk-status]")?.getAttribute("data-busy") === "0" && !document.querySelector("[data-testid=sk-status]")?.textContent?.includes("Wird gelöst"), null, { timeout: 15000 }); }
+        catch { await p.screenshot({ path: path.join(__dirname, "skizze-debug.png") }); }
+        const e = await p.$("[data-testid=sk-errors]");
+        return (await p.textContent("[data-testid=sk-status]")).trim() + (e ? " | " + (await e.textContent()) : "");
+      };
+      // Parameter für die Breite
+      await p.evaluate(async () => {
+        const st = await fetch("/api/state", { headers: { "X-CAD-UI": "1" } }).then((r) => r.json());
+        await fetch("/api/commands", { method: "POST", headers: { "X-CAD-UI": "1", "Content-Type": "application/json" }, body: JSON.stringify({ base_revision: st.revision, summary: "Parameter", commands: [{ op: "add_parameter", id: "breite", parameter: { value: 40 } }] }) });
+      });
+      await p.reload(); await p.waitForFunction(() => document.querySelector("[data-testid=revision]")?.textContent?.startsWith("r"));
+      await p.click("[data-testid=tool-sketch]");
+      await p.waitForSelector("[data-testid=sk-canvas]");
+      // Rechteck vom Ursprung (fängt Ursprung) bis (30, 20) im Raster
+      await p.click("[data-testid=sk-tool-rect]");
+      await clickSk(0, 0); await clickSk(30, 20);
+      let st = await status();
+      assert(st.includes("Unterbestimmt") && st.includes("2 Freiheitsgrade"), st);
+      // Kreis
+      await p.click("[data-testid=sk-tool-circle]");
+      await clickSk(15, 10); await clickSk(18, 10);
+      st = await status();
+      assert(st.includes("5 Freiheitsgrade"), st);
+      // Bemaßen: untere Linie (l1) Länge, rechte Linie (l2) Länge, Kreis Durchmesser, Mittelpunkt-Abstände
+      await p.click("[data-testid=sk-tool-select]");
+      await clickSk(10, 0); await p.click("[data-testid=sk-dim-length]");
+      await clickSk(30, 6); await p.click("[data-testid=sk-dim-length]");
+      await clickSk(15, 13); await p.click("[data-testid=sk-dim-diameter]");
+      await clickSk(0, 0); await clickSk(15, 10); await p.click("[data-testid=sk-dim-distance_x]");
+      await clickSk(0, 0); await clickSk(15, 10); await p.click("[data-testid=sk-dim-distance_y]");
+      st = await status();
+      assert(st.includes("Vollständig bestimmt"), st);
+      // Länge l1 an Parameter binden, Kreis-Mitte an breite/2 wäre Ausdruck: hier 10 mm Abstand
+      const rows = await p.$$eval("[data-testid^=sk-val-]", (els) => els.map((e) => e.getAttribute("data-testid")));
+      const lenId = rows[0].replace("sk-val-", "");
+      await p.locator(`.exprfield:has([data-testid=sk-val-${lenId}]) select.bind`).selectOption("breite");
+      st = await status();
+      assert(st.includes("Vollständig bestimmt"), "nach Parameterbindung: " + st);
+      // Widerspruch: obere Linie zusätzlich 45 lang
+      await clickSk(20, 20); await p.click("[data-testid=sk-dim-length]");
+      const all = await p.$$eval("[data-testid^=sk-val-]", (els) => els.map((e) => e.getAttribute("data-testid")));
+      const last = all[all.length - 1];
+      const inp = p.locator(`[data-testid=${last}]`);
+      await inp.fill("45"); await inp.press("Enter");
+      st = await status();
+      assert(st.includes("Widersprüchlich"), st);
+      const conf = await p.textContent("[data-testid=sk-conflict]");
+      assert(conf.includes(lenId) || conf.includes(last.replace("sk-val-", "")), conf);
+      assert(await p.locator("[data-testid=sk-finish]").isDisabled(), "Übernehmen trotz Widerspruch möglich");
+      await p.screenshot({ path: path.join(__dirname, "skizze-widerspruch.png") });
+      // Widerspruch auflösen: zuletzt angelegtes Maß wieder entfernen
+      await p.click(`[data-testid=sk-conflict] button:has-text("${last.replace("sk-val-", "")}")`);
+      st = await status();
+      assert(st.includes("Vollständig bestimmt"), st);
+      const prof = await p.textContent("[data-testid=sk-profiles]");
+      await p.fill("[data-testid=sk-label]", "Platte Skizze");
+      await p.locator("[data-testid=sk-distance]").fill("5"); await p.locator("[data-testid=sk-distance]").press("Enter");
+      await p.screenshot({ path: path.join(__dirname, "skizze-bestimmt.png") });
+      let old = await rev(p);
+      await p.click("[data-testid=sk-finish]");
+      await waitRevChange(p, old);
+      let m = JSON.parse(fs.readFileSync(path.join(dirS, "model.json"), "utf8"));
+      const part = m.parts[0];
+      const f = part.features[0];
+      assert(f.op === "extrude" && f.sketch.entities.length === 5, JSON.stringify(f).slice(0, 200));
+      const volOf = () => p.evaluate(async (pid) => (await fetch("/api/build?quality=preview", { headers: { "X-CAD-UI": "1" } }).then((r) => r.json())).data.parts[pid].metrics.volume, part.id);
+      const v1 = await volOf();
+      const d = f.sketch.constraints.find((c) => c.type === "diameter").value;
+      assert(Math.abs(v1 - (40 * 20 * 5 - Math.PI * (d / 2) ** 2 * 5)) < 1e-6, `Volumen ${v1}`);
+      // Parameter ändern: Geometrie folgt
+      await setParam(p, "breite", "60");
+      const v2 = await volOf();
+      assert(Math.abs(v2 - (60 * 20 * 5 - Math.PI * (d / 2) ** 2 * 5)) < 1e-6, `Volumen nach breite=60: ${v2}`);
+      // Skizze bearbeiten: Durchmesser ändern
+      await p.click("[data-testid=tl-body]");
+      await p.waitForSelector("[data-testid=feat-edit-sketch]");
+      await p.click("[data-testid=feat-edit-sketch]");
+      await p.waitForSelector("[data-testid=sk-canvas]");
+      st = await status();
+      assert(st.includes("Vollständig bestimmt"), "Bearbeiten: " + st);
+      const dId = f.sketch.constraints.find((c) => c.type === "diameter").id;
+      await p.locator(`[data-testid=sk-val-${dId}]`).fill("6"); await p.locator(`[data-testid=sk-val-${dId}]`).press("Enter");
+      await status();
+      old = await rev(p);
+      await p.click("[data-testid=sk-finish]");
+      await waitRevChange(p, old);
+      const v3 = await volOf();
+      assert(Math.abs(v3 - (60 * 20 * 5 - Math.PI * 9 * 5)) < 1e-6, `Volumen nach Bearbeiten: ${v3}`);
+      // Skizze auf der Oberseite (Fläche +Z Maximum) über Rechtsklick, Kreis aufsetzen
+      await p.click("[data-testid=view-top]"); await p.waitForTimeout(400);
+      const s0 = await screen(p, [50, 15, 5]);
+      await p.mouse.click(s0.x, s0.y, { button: "right" });
+      await p.click("[data-testid=ctx-sketch]");
+      await p.waitForSelector("[data-testid=sk-plane-face]");
+      const face = await p.textContent("[data-testid=sk-plane-face]");
+      assert(face.includes("+Z") && face.includes("Maximum"), face);
+      await p.click("[data-testid=sk-tool-circle]");
+      await clickSk(50, 10); await clickSk(53, 10);
+      await status();
+      await p.locator("[data-testid=sk-distance]").fill("4"); await p.locator("[data-testid=sk-distance]").press("Enter");
+      old = await rev(p);
+      await p.click("[data-testid=sk-finish]");
+      await waitRevChange(p, old);
+      const bb = await p.evaluate(async (pid) => (await fetch("/api/build?quality=preview", { headers: { "X-CAD-UI": "1" } }).then((r) => r.json())).data.parts[pid].metrics.bbox, part.id);
+      assert(Math.abs(bb.max[2] - 9) < 1e-6, JSON.stringify(bb));
+      // Undo stellt den Stand vor der Flächenskizze her
+      old = await rev(p);
+      await p.click("[data-testid=undo]"); await waitRevChange(p, old);
+      m = JSON.parse(fs.readFileSync(path.join(dirS, "model.json"), "utf8"));
+      assert(m.parts[0].features.length === 1, "Undo");
+      // Rotation: Hilfslinie als Achse auf XZ, Rechteck daneben, neues Teil
+      await p.click("[data-testid=tool-sketch]");
+      await p.waitForSelector("[data-testid=sk-canvas]");
+      await p.selectOption("[data-testid=sk-mode]", "new");
+      if (await p.locator("[data-testid=sk-plane-face]").count()) {  // gewählte Fläche aus der Auswahl
+        await p.waitForSelector("[data-testid=sk-face-new]");          // neues Teil auf Fläche wird erklärt und gesperrt
+        await p.click("[data-testid=sk-plane-base]");
+      }
+      await p.selectOption("[data-testid=sk-plane]", "XZ");
+      await p.check("[data-testid=sk-construction]");
+      await p.click("[data-testid=sk-tool-line]");
+      await clickSk(0, 0); await clickSk(0, 20);
+      const s1 = await sk(0, 20); await p.mouse.click(s1.x, s1.y, { button: "right" });
+      await p.uncheck("[data-testid=sk-construction]");
+      await p.click("[data-testid=sk-tool-rect]");
+      await clickSk(4, 0); await clickSk(10, 12);
+      await status();
+      await p.fill("[data-testid=sk-label]", "Ring");
+      await p.selectOption("[data-testid=sk-op]", "revolve");
+      await p.selectOption("[data-testid=sk-axis]", "l1");
+      old = await rev(p);
+      await p.click("[data-testid=sk-finish]");
+      await waitRevChange(p, old);
+      m = JSON.parse(fs.readFileSync(path.join(dirS, "model.json"), "utf8"));
+      const ring = m.parts.find((x) => x.label === "Ring");
+      assert(ring && ring.features[0].op === "revolve" && ring.features[0].sketch.entities[0].construction === true, JSON.stringify(ring).slice(0, 300));
+      const vr = await p.evaluate(async (pid) => (await fetch("/api/build?quality=preview", { headers: { "X-CAD-UI": "1" } }).then((r) => r.json())).data.parts[pid].metrics.volume, ring.id);
+      assert(Math.abs(vr - Math.PI * (100 - 16) * 12) < 1e-6, `Ringvolumen ${vr}`);
+      await p.screenshot({ path: path.join(__dirname, "skizze-ring.png") });
+      return { status: "unter- / voll bestimmt / widersprüchlich erkannt", profile: prof.trim(), volumes: [v1, v2, v3, vr].map((v) => v.toFixed(3)), face: face.trim() };
+    });
+
     await test("B-UI", "Geisto mit echtem lokalem Modell: Bitte -> Vorschlag -> Vergleich -> Annahme durch den Menschen -> Undo", async () => {
       const dirG = init("G Geisto", "enclosure");
       const pg = await open(browser, await start(dirG));

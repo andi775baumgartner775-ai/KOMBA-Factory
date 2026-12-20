@@ -172,8 +172,138 @@ class EdgeFeature(_FeatureBase):
     edges: EdgeSelector
 
 
-START_OPS = {"box", "cylinder"}
-Feature = Annotated[Union[BoxFeature, CylinderFeature, HoleFeature, EdgeFeature], Field(discriminator="op")]
+# ---------------------------------------------------------------- Skizzen
+
+MAX_SK_ENTITIES = 500
+MAX_SK_CONSTRAINTS = 1000
+SK_RESERVED = ("origin", "x_axis", "y_axis")
+SK_REF_RE = re.compile(r"^(origin|x_axis|y_axis|[a-z][a-z0-9_]{0,47}(\.(p1|p2|center|start|end))?)$")
+P2 = tuple[Number, Number]
+
+
+class _SkEntity(Strict):
+    id: Id
+    construction: StrictBool = Field(default=False, description="Hilfsgeometrie: nicht Teil des Profils")
+    fixed: StrictBool = Field(default=False, description="Unbeweglich (z. B. projizierte Kante)")
+
+
+class SkPoint(_SkEntity):
+    type: Literal["point"]
+    at: P2
+
+
+class SkLine(_SkEntity):
+    type: Literal["line"]
+    p1: P2
+    p2: P2
+
+
+class SkCircle(_SkEntity):
+    type: Literal["circle"]
+    center: P2
+    r: Number = Field(gt=0)
+
+
+class SkArc(_SkEntity):
+    """Bogen gegen den Uhrzeigersinn von start nach end um center (Radius aus center–start)."""
+    type: Literal["arc"]
+    center: P2
+    start: P2
+    end: P2
+
+
+SketchEntity = Annotated[Union[SkPoint, SkLine, SkCircle, SkArc], Field(discriminator="type")]
+
+SK_CONSTRAINT_TYPES = (
+    "coincident", "horizontal", "vertical", "parallel", "perpendicular", "equal", "tangent", "point_on",
+    "midpoint", "concentric", "symmetric", "fix",
+    "distance", "distance_x", "distance_y", "point_line_distance", "length", "radius", "diameter", "angle")
+SK_DIMENSIONS = ("distance", "distance_x", "distance_y", "point_line_distance", "length", "radius", "diameter", "angle")
+
+
+class SkConstraint(Strict):
+    id: Id
+    type: Literal[SK_CONSTRAINT_TYPES]  # type: ignore[valid-type]
+    refs: list[Annotated[str, Field(pattern=SK_REF_RE.pattern)]] = Field(min_length=1, max_length=3)
+    value: Expr | None = Field(default=None, description="Maß in mm bzw. Grad (nur Bemaßungen)")
+    at: P2 | None = Field(default=None, description="Zielpunkt für 'fix'")
+
+    @model_validator(mode="after")
+    def _check(self) -> "SkConstraint":
+        if (self.type in SK_DIMENSIONS) != (self.value is not None):
+            raise ValueError(f"Bedingung '{self.id}': 'value' nur und genau bei Bemaßungen")
+        if (self.type == "fix") != (self.at is not None):
+            raise ValueError(f"Bedingung '{self.id}': 'at' nur und genau bei 'fix'")
+        return self
+
+
+class FaceSelector(Strict):
+    """Ebene Fläche senkrecht zu einer Achse am Körper vor dem Schritt (Bounding-Box min/max oder Koordinate)."""
+    normal: Direction
+    at: AtValue = "max"
+
+
+SK_AXIS_OF_BASE = {"XY": "Z", "XZ": "Y", "YZ": "X"}
+
+
+class SketchPlane(Strict):
+    """Skizzenebene. XY: u=X, v=Y; XZ: u=X, v=Z; YZ: u=Y, v=Z. 'offset' ist die Weltkoordinate entlang der
+    Normalenachse (Z, Y bzw. X). Mit 'face' wird die Lage aus einer Fläche des Körpers bestimmt (assoziativ)."""
+    base: Literal["XY", "XZ", "YZ"] = "XY"
+    offset: Expr = 0.0
+    face: FaceSelector | None = None
+
+    @model_validator(mode="after")
+    def _check(self) -> "SketchPlane":
+        if self.face is not None:
+            if SK_AXIS_OF_BASE[self.base] != self.face.normal[1]:
+                raise ValueError(f"Ebene {self.base} passt nicht zur Flächennormale {self.face.normal}")
+            if self.offset != 0.0:
+                raise ValueError("Bei 'face' ergibt sich die Lage aus der Fläche, 'offset' muss 0 sein")
+        return self
+
+
+class Sketch(Strict):
+    plane: SketchPlane = Field(default_factory=SketchPlane)
+    entities: list[SketchEntity] = Field(default_factory=list, max_length=MAX_SK_ENTITIES)
+    constraints: list[SkConstraint] = Field(default_factory=list, max_length=MAX_SK_CONSTRAINTS)
+
+    @model_validator(mode="after")
+    def _check(self) -> "Sketch":
+        seen: set[str] = set()
+        for e in self.entities:
+            if e.id in SK_RESERVED:
+                raise ValueError(f"Skizzen-ID '{e.id}' ist reserviert")
+            if e.id in seen:
+                raise ValueError(f"Skizzen-ID '{e.id}' doppelt")
+            seen.add(e.id)
+        for c in self.constraints:
+            if c.id in seen:
+                raise ValueError(f"Skizzen-ID '{c.id}' doppelt")
+            seen.add(c.id)
+        return self
+
+
+class ExtrudeFeature(_FeatureBase):
+    op: Literal["extrude", "add_extrude", "cut_extrude"]
+    sketch: Sketch
+    distance: Expr
+    direction: Literal["normal", "reverse", "symmetric"] = Field(
+        default="normal", description="normal: +Normalenachse der Ebene bzw. bei Flächenskizzen nach außen "
+                                      "(Flächennormale); reverse: Gegenrichtung; symmetric: "
+                                      "Gesamtlänge 'distance' je zur Hälfte beidseits")
+
+
+class RevolveFeature(_FeatureBase):
+    op: Literal["revolve", "add_revolve", "cut_revolve"]
+    sketch: Sketch
+    axis: Id = Field(description="ID einer Linie der Skizze als Drehachse")
+    angle: Expr = 360.0
+
+
+START_OPS = {"box", "cylinder", "extrude", "revolve"}
+Feature = Annotated[Union[BoxFeature, CylinderFeature, HoleFeature, EdgeFeature, ExtrudeFeature, RevolveFeature],
+                    Field(discriminator="op")]
 
 
 class Part(Strict):
@@ -189,7 +319,7 @@ class Part(Strict):
     @model_validator(mode="after")
     def _check(self) -> "Part":
         if self.features[0].op not in START_OPS:
-            raise ValueError("Erstes Feature muss ein Startkörper sein (box oder cylinder)")
+            raise ValueError("Erstes Feature muss ein Startkörper sein (box, cylinder, extrude oder revolve)")
         seen = set()
         for i, f in enumerate(self.features):
             if i > 0 and f.op in START_OPS:
@@ -271,9 +401,22 @@ def dump_model(m: Model) -> dict[str, Any]:
             dp["features"][fi]["id"] = f.id
             if isinstance(f, EdgeFeature):
                 dp["features"][fi]["edges"]["parallel"] = f.edges.parallel
+            if isinstance(f, (ExtrudeFeature, RevolveFeature)):
+                dp["features"][fi]["sketch"] = dump_sketch(f.sketch)
     # Reihenfolge der Schlüssel lesbar halten
     order = ["schema_version", "units", "parameters", "parts", "requirements", "manual_checks", "settings"]
     return {k: d[k] for k in order if k in d}
+
+
+def dump_sketch(sk: Sketch) -> dict[str, Any]:
+    d = sk.model_dump(mode="json", exclude_defaults=True)
+    d["entities"] = [e.model_dump(mode="json", exclude_defaults=True) | {"id": e.id, "type": e.type}
+                     for e in sk.entities]
+    d["constraints"] = [c.model_dump(mode="json", exclude_defaults=True) | {"id": c.id, "type": c.type, "refs": c.refs}
+                        for c in sk.constraints]
+    if sk.plane.face is not None:
+        d.setdefault("plane", {})["face"] = sk.plane.face.model_dump(mode="json")
+    return d
 
 
 def _issues_from_validation(e: Exception) -> list[Issue]:

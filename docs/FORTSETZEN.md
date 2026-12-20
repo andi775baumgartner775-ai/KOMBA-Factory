@@ -22,14 +22,15 @@ im Repository `andi775baumgartner775-ai/KOMBA-Factory`.
 .venv\Scripts\python.exe -m pytest -q
 ```
 
-Erwartet: 80 bestanden, 1 übersprungen (Symlink-Recht). Die Tests mit Modell und Slicer laufen nur, wenn
+Erwartet: 97 bestanden, 2 übersprungen (Symlink-Recht; echter Geisto-Lauf ohne LM Studio). Die Tests mit Modell und Slicer laufen nur, wenn
 LM Studio bzw. Bambu Studio erreichbar sind, sonst werden sie übersprungen.
 
 ```powershell
 cd ui; $env:PW_CHANNEL="chrome"; node e2e/run.cjs
 ```
 
-Erwartet: 14/14. Mit `$env:ONLY="E-UI"` läuft nur dieser Test. B-UI braucht das lokale Modell, sonst wird
+Erwartet: 15/15, ohne lokales Modell 14/15 mit B-UI übersprungen. Mit `$env:ONLY="A-SK"` läuft nur der
+Skizzentest. B-UI braucht das lokale Modell, sonst wird
 B-UI übersprungen.
 
 ## Architektur in einem Absatz
@@ -44,6 +45,11 @@ drei Rollen:
 - Agent: Token für CLI, MCP und Geisto.
 - Steuerung: Beenden.
 
+Skizzen: Schema `SketchPlane/Sketch/ExtrudeFeature/RevolveFeature` in `cadwb/core/model.py`, Löser in
+`cadwb/core/sketch.py` (Freiheitsgrade per SVD-Rang, Redundanz per Gram-Schmidt, Konflikte per
+Weglassen je Bedingung), Geometrie in `cadwb/geometry/sketchgeo.py`, Endpunkte `/api/sketch/solve` und
+`/api/sketch/refs`.
+
 Die Fertigung liegt in `cadwb/fab` (Bambu-CLI, G-Code-Parser) und `cadwb/service/slicing.py` (Profile,
 Aufträge, Veraltung). Agenten sind in `cadwb/mcp/server.py` (stdio) und `cadwb/ai/assistant.py`
 (Geisto, nur Loopback-Modell). 3MF und Stückliste stehen in `cadwb/geometry/threemf.py`.
@@ -52,9 +58,10 @@ Aufträge, Veraltung). Agenten sind in `cadwb/mcp/server.py` (stdio) und `cadwb/
 
 Siehe `docs/ABNAHME.md`, Status `offen`/`teil`.
 
-1. **A · Skizzen und Löser (A-02 bis A-06), Rotation/Sweep/Loft, Shell, Muster, Spiegeln.** Größte
-   Lücke. Vorschlag: eigenes Skizzenmodell in `cadwb/core/model.py` mit 2D-Löser (z. B. SolveSpace-
-   Bibliothek, Lizenz prüfen: GPL-3!) oder eigener Newton-Löser für die Grundbedingungen.
+1. **A · Rest: Shell, Muster, Spiegeln, Senkung, Sweep/Loft.** Skizzen sind gebaut (`cadwb/core/sketch.py`
+   Löser, `cadwb/geometry/sketchgeo.py` Profile/Extrusion/Rotation, `ui/src/components/Sketch.tsx` Editor).
+   Sweep/Loft können die vorhandenen Skizzen als Querschnitt/Pfad nutzen. Offen bei Skizzen: assoziative
+   Kantenprojektion (heute nur Schnappschuss), schräge Flächen.
 2. **D · Baugruppen und Bewegung (D-01 bis D-10).** Instanzen mit lokalen Bezugssystemen, Gelenke,
    Kollisionsabtastung über den Bewegungsweg (OCCT-Abstand je Schritt).
 3. **C · Bibliothek und Import (C-01 bis C-11).** SQLite-Index, STEP/STL/3MF/DXF als Referenz, Importprüfung

@@ -6,17 +6,19 @@ Gebaut, getestet und als Windows-Installer geprüft ist:
 - ein lauffähiger, lokaler Kern: Tauri-2-Desktop, CAD-Dienst, KOMBA-Design mit Geisto
 - echter Slicer-Anschluss, MCP-Server, lokaler KI-Assistent
 - 3MF und Stückliste
+- Skizzen mit eigenem 2D-Löser (Freiheitsgrade, Über-/Unterbestimmung, Widersprüche), Extrusion und
+  Rotation aus Skizzen, Skizzen auf Flächen (Fortsetzung „weiter mit A“)
 
-Die großen Funktionsblöcke Skizzen/Löser (A), Bibliothek/Import (C) und Baugruppen/Bewegung (D) sind
+Bibliothek/Import (C), Baugruppen/Bewegung (D) sowie Sweep, Loft, Shell, Muster und Spiegeln (Rest A) sind
 **noch nicht gebaut**.
 
 Die Abnahmematrix zählt 155 Prüfpunkte:
 
 | Status | Anzahl |
 |---|---|
-| bestanden | 49 |
-| teil | 44 |
-| offen | 61 |
+| bestanden | 53 |
+| teil | 45 |
+| offen | 56 |
 | real-offen | 1 (Nutzerfreigabe) |
 
 Details: `KOMBA Factory Entwicklung/docs/ABNAHME.md`.
@@ -27,7 +29,7 @@ Details: `KOMBA Factory Entwicklung/docs/ABNAHME.md`.
 |---|---|
 | Entwicklung | `KOMBA Factory Entwicklung/` (Git, Zweig `komba-factory`, GitHub `andi775baumgartner775-ai/KOMBA-Factory`) |
 | Installer | `KOMBA Factory Entwicklung/desktop/src-tauri/target/release/bundle/nsis/KOMBA Factory_0.2.0_x64-setup.exe` (194,29 MiB, SHA-256 `da4ff63e…f382`, nicht im Git, mit `npm run paket` reproduzierbar) |
-| Nachweise | `KOMBA Factory Entwicklung/Nachweise/etappe0 … etappe7` |
+| Nachweise | `KOMBA Factory Entwicklung/Nachweise/etappe0 … etappe7`, `etappeA` (Skizzen) |
 | Dokumente | `docs/HANDBUCH.md`, `AGENTEN.md`, `LIZENZEN.md`, `WIEDERHERSTELLUNG.md`, `FORTSETZEN.md`, `ABNAHME.md` |
 | Ausgangssicherung | `Sicherung KOMBA Factory Ausgang/` |
 
@@ -61,6 +63,24 @@ Ein Druck wurde nie gestartet. Es gibt keine Cloud, keine Telemetrie und keinen 
 - Geisto (Helm mit Krempe, Hammer) in 16–256 px, als ICO und Kontaktbogen; erscheint in EXE, Fenster,
   Installer, Startmenü und App.
 - Echte Umlaute in allen Texten.
+
+### Skizzen (A-02 bis A-07)
+
+- Eigener Löser (gedämpfter Gauß-Newton, Python/NumPy, keine GPL-Abhängigkeit): 12 geometrische und
+  8 Maßbedingungen, Maße an Parameter bindbar (R).
+- Freiheitsgrade über den Rang der Jacobi-Matrix; freie Elemente, redundante und widersprüchliche
+  Bedingungen werden benannt und farbig gezeigt. Ein Widerspruch sperrt die Übernahme und meldet
+  `SKETCH_CONFLICT`; der letzte gültige Stand bleibt (R).
+- Profile mit Löchern; offene, verzweigte und sich schneidende Konturen werden mit Ort abgewiesen.
+- Extrusion (normal, umgekehrt, symmetrisch) und Rotation um eine Skizzenlinie, jeweils als neues Teil,
+  vereinigt oder abgezogen. Volumina stimmen exakt mit der Formel überein (R).
+- Skizze auf ebener Fläche (min/max/Wert) folgt Höhenänderungen. Fangen an Punkten, Mitten, Ursprung,
+  Raster und Körperecken.
+- 2D-Editor in der App (SVG, Fusion-Maus: Mitte verschieben, Rad zum Zeiger), im echten Browser per Maus
+  geprüft (e2e `A-SK`, 3× grün).
+- Tests danach: pytest 97 bestanden / 2 übersprungen, Browser-Volllauf 14/15 (B-UI ohne Modell
+  übersprungen). Nebenbei behoben: Die Druckprofil-Auswahl verlor bei schneller Folgeauswahl den Prozess.
+- Der Installer (0.2.0) enthält die Skizzen noch nicht; neu bauen mit `npm run paket`.
 
 ### Drucken (E)
 
@@ -111,8 +131,8 @@ Ein Druck wurde nie gestartet. Es gibt keine Cloud, keine Telemetrie und keinen 
 
 ## Offen (nicht gebaut)
 
-- **A:** Skizzen mit Löser, Rotation/Sweep/Loft, Shell, Senkung, Muster, Spiegeln, Ziehgriffe,
-  Zeitachse mit Verzweigungen, Ansichtswürfel, SpaceMouse.
+- **A:** Sweep/Loft, Shell, Senkung, Muster, Spiegeln, Ziehgriffe, Zeitachse mit Verzweigungen,
+  Ansichtswürfel, SpaceMouse. Bei Skizzen: assoziative Kantenprojektion und Skizzen auf schrägen Flächen.
 - **C:** Bibliothek, Bestand, Importe (STEP/STL/3MF/DXF/Foto), Rekonstruktion, Leitfall Motortausch.
 - **D:** Baugruppen, Gelenke, Bewegung, Kollision über den Weg, Leitfall klemmende Führung.
 - **F:** Messreihen, Korrekturvorschläge, widersprüchliche Profile.
@@ -120,9 +140,8 @@ Ein Druck wurde nie gestartet. Es gibt keine Cloud, keine Telemetrie und keinen 
 
 ## Kleinste nächste Handlung
 
-Wiedereinstieg laut `docs/FORTSETZEN.md`: Tests ausführen, dann mit **A-02 bis A-06 (Skizzen und Löser)**
-beginnen. Der Block hat die größte Wirkung und ist Voraussetzung für Rotation/Sweep/Loft und die
-Abnahme A.
+Wiedereinstieg laut `docs/FORTSETZEN.md`: Tests ausführen, dann **Rest A** (Shell, Muster, Spiegeln,
+Senkung, Sweep/Loft auf Basis der neuen Skizzen) oder **D · Baugruppen** beginnen.
 
 Nichts davon ist blockiert. Es fehlt Arbeitszeit, keine Freigabe und keine Hardware. Ausnahmen:
 - SpaceMouse-Test am realen Gerät.

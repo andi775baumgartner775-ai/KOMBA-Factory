@@ -28,6 +28,33 @@ Die Installation ist nicht signiert, daher kann Windows SmartScreen beim ersten 
   laufende Fenster nach vorn.
 - Das Erscheinungsbild folgt der Windows-Einstellung hell/dunkel.
 
+## Skizze (oben „Skizze“, Taste K, oder Rechtsklick auf eine Fläche)
+
+Eine Skizze ist ein 2D-Profil auf einer Ebene. Aus ihr entsteht ein Körper durch Extrusion oder Rotation.
+
+- **Ebene:** XY (oben), XZ (vorne), YZ (seitlich) mit Versatz in mm. Bei Rechtsklick auf eine ebene Fläche
+  → „Skizze auf dieser Fläche“ liegt die Skizze auf dieser Fläche und **folgt ihr**, wenn sich der Körper
+  ändert (z. B. Höhe per Parameter). Ein neues Teil braucht eine Grundebene.
+- **Zeichnen:** Linie (L, als Kette; Rechtsklick oder Esc beendet), Rechteck (R), Kreis (K), Bogen (B:
+  Mittelpunkt, Start, Ende gegen den Uhrzeigersinn), Punkt. „Hilfsgeometrie“ zeichnet gestrichelt; sie
+  bildet kein Profil (z. B. Drehachse).
+- **Fangen:** End-, Mittel- und Zentrumspunkte, Ursprung, Körperecken in der Ebene und das Raster. Beim
+  Fangen an einem Skizzenpunkt entsteht automatisch „Deckungsgleich“, an einer Linienmitte „Mittelpunkt“.
+  Fast waagerechte/senkrechte Linien werden gerade gestellt. Körperkanten sind nur Anzeige und Fanghilfe,
+  sie werden nicht in die Skizze übernommen.
+- **Bedingungen:** Auswahl (A) anklicken (mehrere nacheinander), dann rechts die passende Bedingung. Nur
+  passende Schaltflächen sind aktiv. Maße übernehmen den aktuellen Wert. Rechts unter „Maße“ ändern
+  (Komma oder Punkt) oder mit ⛓ an einen Parameter binden.
+- **Status:** grün = vollständig bestimmt, violett = unterbestimmt (Anzahl Freiheitsgrade, freie Elemente
+  violett), orange = überbestimmt (redundante Bedingung, entfernbar), rot = widersprüchlich (beteiligte
+  Bedingungen, Maße zuerst; Übernehmen ist gesperrt). Die blassorange Fläche zeigt die geschlossenen Profile.
+- **Profile:** geschlossene, einfache Schleifen. Innere Schleifen werden Löcher. Offene Enden,
+  Verzweigungen und sich schneidende Konturen werden mit Ort benannt.
+- **Körper:** Extrusion (Länge; Richtung entlang der Normalen bzw. aus der Fläche heraus, umgekehrt oder
+  symmetrisch = Gesamtlänge) oder Rotation um eine Linie der Skizze (Winkel 0–360°; das Profil muss ganz auf
+  einer Seite der Achse liegen). Ergebnis: neues Teil, vereinigen oder abziehen.
+- **Bearbeiten:** Schritt in der Zeitachse wählen → „Skizze bearbeiten“. Jede Übernahme ist ein Undo-Schritt.
+
 ## Drucken (rechter Bereich → Reiter „Drucken“ oder oben „Drucken“)
 
 ### Engine

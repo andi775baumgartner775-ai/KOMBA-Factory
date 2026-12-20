@@ -100,13 +100,24 @@ export function PrintPanel(props: { revision: string | null; readOnly: boolean; 
       layerFeatures: feats ?? new Set(), bed: fert?.limits?.area ?? null, fitLayer: fit });
   }, [props.active, showOverlay, check, cats, layer, layerOn, feats, result?.key, fert?.limits, props.revision]);
 
-  const save = async (patch: any) => {
+  // Schnelle Folgeauswahlen bauen auf der zuletzt *gewählten* Einstellung auf, nicht auf dem zuletzt geladenen
+  // Stand (sonst setzt z. B. die Filamentwahl einen eben gewählten Prozess zurück). Speichern läuft nacheinander.
+  const pendingSettings = useRef<any>(null);
+  const saveChain = useRef<Promise<void>>(Promise.resolve());
+  const save = (patch: any) => {
     setErrors([]);
-    const s = fert?.settings ?? {};
+    const s = pendingSettings.current ?? fert?.settings ?? {};
     const body = { machine: s.machine, process: s.process, filament: s.filament, overrides: s.overrides ?? {}, ...patch };
     if (patch.machine !== undefined && patch.machine !== s.machine) { body.process = null; body.filament = null; }
-    try { await api.post("/api/fertigung", body); } catch (e) { if (e instanceof ApiFailure) setErrors(e.errors); }
-    await loadFert();
+    pendingSettings.current = body;
+    // Auswahl sofort zeigen; bei Maschinenwechsel nicht, denn die passenden Profile kommen erst vom Dienst
+    if (patch.machine === undefined) setFert((f: any) => f ? { ...f, settings: { ...f.settings, ...body } } : f);
+    const run = async () => {
+      try { await api.post("/api/fertigung", body); } catch (e) { if (e instanceof ApiFailure) setErrors(e.errors); }
+      if (pendingSettings.current === body) { pendingSettings.current = null; await loadFert(); }
+    };
+    saveChain.current = saveChain.current.then(run, run);
+    return saveChain.current;
   };
   const start = async () => {
     setErrors([]); setBusy(true);

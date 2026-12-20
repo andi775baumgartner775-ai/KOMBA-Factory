@@ -48,6 +48,7 @@ def op_build(model_data: dict[str, Any], quality: str = "normal", mesh: bool = T
         pb = mb.parts[p.id]
         entry: dict[str, Any] = {
             "ok": pb.solid is not None, "errors": pb.error or [], "steps": pb.steps, "key": pb.key,
+            "sketches": {fid: {k: v for k, v in sk.items() if k != "entities"} for fid, sk in pb.sketches.items()},
             "matrices": {k: v.round(12).tolist() for k, v in mb.matrices[p.id].items()},
         }
         if pb.solid is not None:
@@ -102,6 +103,43 @@ def op_selector(model_data: dict[str, Any], part: str, edge: int) -> dict[str, A
     hits = resolve_edges(pb.solid, s, mb.env, "selector", [part])  # wirft bei Mehrdeutigkeit
     e = hits[0]
     return {"selector": sel, "edge_length": round(e.length, 6)}
+
+
+def op_sketch_refs(model_data: dict[str, Any], part: str, plane: dict[str, Any], before: str | None = None) -> dict[str, Any]:
+    """Ebene auflösen und Körperkanten, die in der Ebene liegen, als 2D-Polylinien liefern (Fangen, Projektion).
+
+    'before': ID des bearbeiteten Skizzenschritts. Dann gilt der Körper vor diesem Schritt.
+    """
+    from ..core.model import SketchPlane
+    from .sketchgeo import resolve_plane
+    model, mb = _get(model_data)
+    pb = mb.parts.get(part) if part else None
+    body = None
+    if pb is not None:
+        if before is not None and before in pb.bodies_before:
+            body = pb.bodies_before[before]
+        elif before is None:
+            body = pb.solid
+    pl = SketchPlane.model_validate(plane)
+    fr = resolve_plane(pl, body, mb.env.evaluate, "plane", [part] if part else [])
+    edges, points = [], []
+    if body is not None:
+        for e in body.edges():
+            pts = [e.position_at(t) for t in np.linspace(0, 1, 2 if e.geom_type == GeomType.LINE else 25)]
+            if all(abs(float(np.dot([q.X, q.Y, q.Z], fr.n)) - fr.offset) < 1e-6 for q in pts):
+                edges.append({"kind": "line" if e.geom_type == GeomType.LINE else "curve",
+                              "points": [[round(c, 6) for c in fr.to_local([q.X, q.Y, q.Z])] for q in pts]})
+        for v in body.vertices():
+            w = [v.X, v.Y, v.Z]
+            if abs(float(np.dot(w, fr.n)) - fr.offset) < 1e-6:
+                points.append([round(c, 6) for c in fr.to_local(w)])
+        lo, hi = _bbox(body)
+        corners = [[x, y, z] for x in (lo[0], hi[0]) for y in (lo[1], hi[1]) for z in (lo[2], hi[2])]
+        loc = np.array([fr.to_local(c) for c in corners])
+        extent = {"min": loc.min(axis=0).round(6).tolist(), "max": loc.max(axis=0).round(6).tolist()}
+    else:
+        extent = None
+    return {"plane": fr.info(), "edges": edges, "points": points, "extent": extent}
 
 
 def _world(mb: ModelBuild, part: str, mode: str) -> Any:
@@ -206,7 +244,7 @@ def op_sleep(seconds: float) -> dict[str, Any]:
 
 
 OPS = {"build": op_build, "report": op_report, "metrics": op_metrics, "export": op_export, "testfit": op_testfit,
-       "selector": op_selector, "measure": op_measure, "pins": op_pins, "printcheck": op_printcheck, "print_stl": op_print_stl, "ping": op_ping, "sleep": op_sleep}
+       "selector": op_selector, "sketch_refs": op_sketch_refs, "measure": op_measure, "pins": op_pins, "printcheck": op_printcheck, "print_stl": op_print_stl, "ping": op_ping, "sleep": op_sleep}
 
 
 def dispatch(kind: str, kwargs: dict[str, Any]) -> dict[str, Any]:

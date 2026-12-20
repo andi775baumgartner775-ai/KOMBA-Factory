@@ -1,11 +1,192 @@
 [
  {
+  "id": "NAV",
+  "name": "Maus: Verschieben, Orbit, Zoom, Einpassen ohne Kernelaufruf",
+  "status": "pass",
+  "ms": 2345,
+  "detail": {
+   "fps_headless_swiftshader": 24,
+   "api_requests_during_navigation": 0
+  }
+ },
+ {
+  "id": "A02",
+  "name": "Gehäusebreite in UI von 80 auf 90",
+  "status": "pass",
+  "ms": 631,
+  "detail": {
+   "inner_w": 86,
+   "rim_out_w": 85.6,
+   "lid_size": "90 × 50 × 5 mm",
+   "ui_roundtrip_ms": 524
+  }
+ },
+ {
+  "id": "PERF",
+  "name": "20 warme Maßänderungen über die UI (Median, P95)",
+  "status": "pass",
+  "ms": 8429,
+  "detail": {
+   "median_ms": 425,
+   "p95_ms": 441,
+   "max_ms": 449,
+   "note": "inkl. Commit, Rebuild, Tessellierung, Prüfbericht-Anstoß und Neuzeichnen; Container ohne GPU"
+  }
+ },
+ {
+  "id": "A10-UI",
+  "name": "Worker beenden, zehn schnelle Änderungen, UI bleibt bedienbar",
+  "status": "pass",
+  "ms": 7152,
+  "detail": {
+   "depth_after_rapid": 51,
+   "settle_ms": 5715
+  }
+ },
+ {
+  "id": "A03",
+  "name": "Gleiche Änderung als CLI-Vorschlag, Annahme in der UI",
+  "status": "pass",
+  "ms": 32296,
+  "detail": {
+   "revision": "r1b0b704a73faf1e3"
+  }
+ },
+ {
+  "id": "A04",
+  "name": "Deckel pinnen, Spiel 0,25 vorschlagen, prüfen, verwerfen",
+  "status": "pass",
+  "ms": 7502,
+  "detail": {
+   "rim_new": [
+    75.5,
+    45.5
+   ],
+   "proposal": "p-20261220-122808-2f2c"
+  }
+ },
+ {
+  "id": "A05",
+  "name": "Während offener Vorschau anderes Maß ändern -> Konflikt",
+  "status": "pass",
+  "ms": 7641,
+  "detail": {
+   "ui": "REVISION_CONFLICT angezeigt",
+   "server": "REVISION_CONFLICT"
+  }
+ },
+ {
+  "id": "A14",
+  "name": "Ohne Agent und Vorlage: Platte, Bohrung, Fase, zweites Teil per Maus; messen, exportieren",
+  "status": "pass",
+  "ms": 18438,
+  "detail": {
+   "measured_mm": 80,
+   "files": [
+    "assembly.step",
+    "manifest.json",
+    "platte.stl",
+    "stift.stl"
+   ]
+  }
+ },
+ {
+  "id": "M4-UI",
+  "name": "Favoriten, Druckraum, Referenzkörper + ausgeblendetes Druckteil im Export (A08), Spieltest (A12), Drucknotiz, Variante",
+  "status": "pass",
+  "ms": 21899,
+  "detail": {
+   "bed": [
+    "pass",
+    "pass"
+   ],
+   "excluded": [
+    {
+     "id": "platine",
+     "reason": "Referenzkörper (role=reference) wird nicht gefertigt"
+    }
+   ],
+   "files": [
+    "assembly.step",
+    "case.stl",
+    "lid.stl",
+    "manifest.json"
+   ],
+   "testfit": "DateiSpiel pro SeiteInnenmaß X × Y (gemessen)Außenmaßtestfit_plug.stlSteckstück–10 × 6 × 5testfit_ring_015.stl0,15 mm10,3 × 6,3 mm14,3 × 10,3 × 4testfit_ring_02",
+   "variant": "M4 Variante ü"
+  }
+ },
+ {
+  "id": "LIVE",
+  "name": "Externe Vorschläge erscheinen ohne F5 (<= 5 s); Eingabe, Kamera, Auswahl, Vergleich bleiben; keine Annahme; Konflikt greift",
+  "status": "pass",
+  "ms": 29529,
+  "detail": {
+   "appear_ms": [
+    854,
+    9,
+    829
+   ],
+   "revision_follow_ms": 1229,
+   "conflict": "server: REVISION_CONFLICT",
+   "poll_ms": 1500
+  }
+ },
+ {
+  "id": "PREVIEW",
+  "name": "Ungültige Eingabe -> Korrektur -> Enter sowie Esc; verspätete Antworten erscheinen nicht wieder",
+  "status": "pass",
+  "ms": 60741,
+  "detail": {
+   "invalid_badge": "Vorschau ungültig: Größe Y muss positiv sein (ist -4.4 mm)"
+  }
+ },
+ {
+  "id": "E-UI",
+  "name": "Drucken: Profil wählen, Schnellprüfung mit Overlay, echte Schichtberechnung, Schichtansicht, Veraltung nach Drehen",
+  "status": "pass",
+  "ms": 26669,
+  "detail": {
+   "layers": 100,
+   "support_off": "Prognose: nötig laut Schnellprüfung · Tatsächlich: keine",
+   "support_on": "Prognose: nötig laut Schnellprüfung · Tatsächlich: erzeugt ab z = 0,2 mm",
+   "overlay_meshes": 3
+  }
+ },
+ {
+  "id": "A-SK",
+  "name": "Skizze per Maus: Rechteck + Kreis, Bedingungen, Maße mit Parameter, Konflikt, Extrusion, Bearbeiten, Fläche, Rotation",
+  "status": "pass",
+  "ms": 29701,
+  "detail": {
+   "status": "unter- / voll bestimmt / widersprüchlich erkannt",
+   "profile": "1 Profil · Fläche 787,454 mm²",
+   "volumes": [
+    "3937.168",
+    "5937.168",
+    "5858.628",
+    "3166.725"
+   ],
+   "face": "Fläche +Z bei Maximum×"
+  }
+ },
+ {
   "id": "B-UI",
   "name": "Geisto mit echtem lokalem Modell: Bitte -> Vorschlag -> Vergleich -> Annahme durch den Menschen -> Undo",
-  "status": "pass",
-  "ms": 17554,
+  "status": "skip",
+  "ms": 15978,
   "detail": {
-   "answer": "Ich schlage vor, die Gehäusebreite (`width`) von 80 mm auf 90 mm zu ändern.\n\n**Prüfstatus:** Validiert (alle Anforderungen erfüllt).\n**Offene Unsicherheiten:** "
+   "skipped": "kein lokales Modell (Modus Manuell angezeigt)"
+  }
+ },
+ {
+  "id": "START",
+  "name": "Startseite listet zuletzt geöffnete Projekte, Öffnen per Klick, Hinweis bei Cloud-Ordner",
+  "status": "pass",
+  "ms": 31032,
+  "detail": {
+   "recent_first": "HalterC:\\Users\\andi7\\AppData\\Local\\Temp\\cadwb-e2e-rjr4VP\\One",
+   "warning": "Projekt liegt in einem synchronisierten Cloud-Ordner. Der Sync kann Dateien kurz"
   }
  }
 ]

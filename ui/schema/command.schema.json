@@ -18,13 +18,19 @@
             "mapping": {
               "add_box": "#/$defs/BoxFeature",
               "add_cylinder": "#/$defs/CylinderFeature",
+              "add_extrude": "#/$defs/ExtrudeFeature",
+              "add_revolve": "#/$defs/RevolveFeature",
               "box": "#/$defs/BoxFeature",
               "chamfer": "#/$defs/EdgeFeature",
               "cut_box": "#/$defs/BoxFeature",
               "cut_cylinder": "#/$defs/CylinderFeature",
+              "cut_extrude": "#/$defs/ExtrudeFeature",
+              "cut_revolve": "#/$defs/RevolveFeature",
               "cylinder": "#/$defs/CylinderFeature",
+              "extrude": "#/$defs/ExtrudeFeature",
               "fillet": "#/$defs/EdgeFeature",
-              "hole": "#/$defs/HoleFeature"
+              "hole": "#/$defs/HoleFeature",
+              "revolve": "#/$defs/RevolveFeature"
             },
             "propertyName": "op"
           },
@@ -40,6 +46,12 @@
             },
             {
               "$ref": "#/$defs/EdgeFeature"
+            },
+            {
+              "$ref": "#/$defs/ExtrudeFeature"
+            },
+            {
+              "$ref": "#/$defs/RevolveFeature"
             }
           ],
           "title": "Feature"
@@ -361,7 +373,7 @@
     },
     "EdgeSelector": {
       "additionalProperties": false,
-      "description": "Selektor am Koerper unmittelbar vor der Operation.\n\nBeispiel: gerade Kante parallel Z bei X-Minimum und Y-Minimum, genau ein Treffer.\n'at' bezieht sich auf die Bounding-Box des Koerpers vor der Operation (\"min\"/\"max\")\noder auf eine Koordinate in mm.",
+      "description": "Selektor am Körper unmittelbar vor der Operation.\n\nBeispiel: gerade Kante parallel Z bei X-Minimum und Y-Minimum, genau ein Treffer.\n'at' bezieht sich auf die Bounding-Box des Körpers vor der Operation (\"min\"/\"max\")\noder auf eine Koordinate in mm.",
       "properties": {
         "type": {
           "const": "line",
@@ -417,6 +429,102 @@
       "title": "EdgeSelector",
       "type": "object"
     },
+    "ExtrudeFeature": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-z][a-z0-9_]{0,47}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Label"
+        },
+        "op": {
+          "enum": [
+            "extrude",
+            "add_extrude",
+            "cut_extrude"
+          ],
+          "title": "Op",
+          "type": "string"
+        },
+        "sketch": {
+          "$ref": "#/$defs/Sketch"
+        },
+        "distance": {
+          "$ref": "#/$defs/Expr"
+        },
+        "direction": {
+          "default": "normal",
+          "description": "normal: +Normalenachse der Ebene bzw. bei Flächenskizzen nach außen (Flächennormale); reverse: Gegenrichtung; symmetric: Gesamtlänge 'distance' je zur Hälfte beidseits",
+          "enum": [
+            "normal",
+            "reverse",
+            "symmetric"
+          ],
+          "title": "Direction",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "op",
+        "sketch",
+        "distance"
+      ],
+      "title": "ExtrudeFeature",
+      "type": "object"
+    },
+    "FaceSelector": {
+      "additionalProperties": false,
+      "description": "Ebene Fläche senkrecht zu einer Achse am Körper vor dem Schritt (Bounding-Box min/max oder Koordinate).",
+      "properties": {
+        "normal": {
+          "enum": [
+            "+X",
+            "-X",
+            "+Y",
+            "-Y",
+            "+Z",
+            "-Z"
+          ],
+          "title": "Normal",
+          "type": "string"
+        },
+        "at": {
+          "anyOf": [
+            {
+              "enum": [
+                "min",
+                "max"
+              ],
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/Expr"
+            }
+          ],
+          "default": "max",
+          "title": "At"
+        }
+      },
+      "required": [
+        "normal"
+      ],
+      "title": "FaceSelector",
+      "type": "object"
+    },
     "HoleFeature": {
       "additionalProperties": false,
       "properties": {
@@ -447,7 +555,7 @@
           "$ref": "#/$defs/Expr"
         },
         "at": {
-          "description": "Startpunkt auf der Bohrachse. Bei durchgehender Bohrung zaehlen nur die Koordinaten quer zur Achse.",
+          "description": "Startpunkt auf der Bohrachse. Bei durchgehender Bohrung zählen nur die Koordinaten quer zur Achse.",
           "maxItems": 3,
           "minItems": 3,
           "prefixItems": [
@@ -688,13 +796,19 @@
               "mapping": {
                 "add_box": "#/$defs/BoxFeature",
                 "add_cylinder": "#/$defs/CylinderFeature",
+                "add_extrude": "#/$defs/ExtrudeFeature",
+                "add_revolve": "#/$defs/RevolveFeature",
                 "box": "#/$defs/BoxFeature",
                 "chamfer": "#/$defs/EdgeFeature",
                 "cut_box": "#/$defs/BoxFeature",
                 "cut_cylinder": "#/$defs/CylinderFeature",
+                "cut_extrude": "#/$defs/ExtrudeFeature",
+                "cut_revolve": "#/$defs/RevolveFeature",
                 "cylinder": "#/$defs/CylinderFeature",
+                "extrude": "#/$defs/ExtrudeFeature",
                 "fillet": "#/$defs/EdgeFeature",
-                "hole": "#/$defs/HoleFeature"
+                "hole": "#/$defs/HoleFeature",
+                "revolve": "#/$defs/RevolveFeature"
               },
               "propertyName": "op"
             },
@@ -710,6 +824,12 @@
               },
               {
                 "$ref": "#/$defs/EdgeFeature"
+              },
+              {
+                "$ref": "#/$defs/ExtrudeFeature"
+              },
+              {
+                "$ref": "#/$defs/RevolveFeature"
               }
             ]
           },
@@ -920,6 +1040,58 @@
         "expr"
       ],
       "title": "Requirement",
+      "type": "object"
+    },
+    "RevolveFeature": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-z][a-z0-9_]{0,47}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Label"
+        },
+        "op": {
+          "enum": [
+            "revolve",
+            "add_revolve",
+            "cut_revolve"
+          ],
+          "title": "Op",
+          "type": "string"
+        },
+        "sketch": {
+          "$ref": "#/$defs/Sketch"
+        },
+        "axis": {
+          "description": "ID einer Linie der Skizze als Drehachse",
+          "pattern": "^[a-z][a-z0-9_]{0,47}$",
+          "title": "Axis",
+          "type": "string"
+        },
+        "angle": {
+          "$ref": "#/$defs/Expr"
+        }
+      },
+      "required": [
+        "id",
+        "op",
+        "sketch",
+        "axis"
+      ],
+      "title": "RevolveFeature",
       "type": "object"
     },
     "SetManualCheck": {
@@ -1161,7 +1333,7 @@
             }
           ],
           "default": null,
-          "description": "Mindestwandstaerke fuer FDM-Hinweise in mm",
+          "description": "Mindestwandstärke für FDM-Hinweise in mm",
           "title": "Min Wall"
         },
         "bed": {
@@ -1187,16 +1359,428 @@
             }
           ],
           "default": null,
-          "description": "Nutzbare Druckflaeche B x T x H in mm",
+          "description": "Nutzbare Druckfläche B x T x H in mm",
           "title": "Bed"
         }
       },
       "title": "Settings",
       "type": "object"
     },
+    "SkArc": {
+      "additionalProperties": false,
+      "description": "Bogen gegen den Uhrzeigersinn von start nach end um center (Radius aus center–start).",
+      "properties": {
+        "id": {
+          "pattern": "^[a-z][a-z0-9_]{0,47}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "construction": {
+          "default": false,
+          "description": "Hilfsgeometrie: nicht Teil des Profils",
+          "title": "Construction",
+          "type": "boolean"
+        },
+        "fixed": {
+          "default": false,
+          "description": "Unbeweglich (z. B. projizierte Kante)",
+          "title": "Fixed",
+          "type": "boolean"
+        },
+        "type": {
+          "const": "arc",
+          "title": "Type",
+          "type": "string"
+        },
+        "center": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Center",
+          "type": "array"
+        },
+        "start": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Start",
+          "type": "array"
+        },
+        "end": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "End",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "center",
+        "start",
+        "end"
+      ],
+      "title": "SkArc",
+      "type": "object"
+    },
+    "SkCircle": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-z][a-z0-9_]{0,47}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "construction": {
+          "default": false,
+          "description": "Hilfsgeometrie: nicht Teil des Profils",
+          "title": "Construction",
+          "type": "boolean"
+        },
+        "fixed": {
+          "default": false,
+          "description": "Unbeweglich (z. B. projizierte Kante)",
+          "title": "Fixed",
+          "type": "boolean"
+        },
+        "type": {
+          "const": "circle",
+          "title": "Type",
+          "type": "string"
+        },
+        "center": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Center",
+          "type": "array"
+        },
+        "r": {
+          "title": "R",
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "center",
+        "r"
+      ],
+      "title": "SkCircle",
+      "type": "object"
+    },
+    "SkConstraint": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-z][a-z0-9_]{0,47}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "type": {
+          "enum": [
+            "coincident",
+            "horizontal",
+            "vertical",
+            "parallel",
+            "perpendicular",
+            "equal",
+            "tangent",
+            "point_on",
+            "midpoint",
+            "concentric",
+            "symmetric",
+            "fix",
+            "distance",
+            "distance_x",
+            "distance_y",
+            "point_line_distance",
+            "length",
+            "radius",
+            "diameter",
+            "angle"
+          ],
+          "title": "Type",
+          "type": "string"
+        },
+        "refs": {
+          "items": {
+            "pattern": "^(origin|x_axis|y_axis|[a-z][a-z0-9_]{0,47}(\\.(p1|p2|center|start|end))?)$",
+            "type": "string"
+          },
+          "maxItems": 3,
+          "minItems": 1,
+          "title": "Refs",
+          "type": "array"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Expr"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Maß in mm bzw. Grad (nur Bemaßungen)",
+          "title": "Value"
+        },
+        "at": {
+          "anyOf": [
+            {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Zielpunkt für 'fix'",
+          "title": "At"
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "refs"
+      ],
+      "title": "SkConstraint",
+      "type": "object"
+    },
+    "SkLine": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-z][a-z0-9_]{0,47}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "construction": {
+          "default": false,
+          "description": "Hilfsgeometrie: nicht Teil des Profils",
+          "title": "Construction",
+          "type": "boolean"
+        },
+        "fixed": {
+          "default": false,
+          "description": "Unbeweglich (z. B. projizierte Kante)",
+          "title": "Fixed",
+          "type": "boolean"
+        },
+        "type": {
+          "const": "line",
+          "title": "Type",
+          "type": "string"
+        },
+        "p1": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "P1",
+          "type": "array"
+        },
+        "p2": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "P2",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "p1",
+        "p2"
+      ],
+      "title": "SkLine",
+      "type": "object"
+    },
+    "SkPoint": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-z][a-z0-9_]{0,47}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "construction": {
+          "default": false,
+          "description": "Hilfsgeometrie: nicht Teil des Profils",
+          "title": "Construction",
+          "type": "boolean"
+        },
+        "fixed": {
+          "default": false,
+          "description": "Unbeweglich (z. B. projizierte Kante)",
+          "title": "Fixed",
+          "type": "boolean"
+        },
+        "type": {
+          "const": "point",
+          "title": "Type",
+          "type": "string"
+        },
+        "at": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "At",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "at"
+      ],
+      "title": "SkPoint",
+      "type": "object"
+    },
+    "Sketch": {
+      "additionalProperties": false,
+      "properties": {
+        "plane": {
+          "$ref": "#/$defs/SketchPlane"
+        },
+        "entities": {
+          "items": {
+            "discriminator": {
+              "mapping": {
+                "arc": "#/$defs/SkArc",
+                "circle": "#/$defs/SkCircle",
+                "line": "#/$defs/SkLine",
+                "point": "#/$defs/SkPoint"
+              },
+              "propertyName": "type"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/$defs/SkPoint"
+              },
+              {
+                "$ref": "#/$defs/SkLine"
+              },
+              {
+                "$ref": "#/$defs/SkCircle"
+              },
+              {
+                "$ref": "#/$defs/SkArc"
+              }
+            ]
+          },
+          "maxItems": 500,
+          "title": "Entities",
+          "type": "array"
+        },
+        "constraints": {
+          "items": {
+            "$ref": "#/$defs/SkConstraint"
+          },
+          "maxItems": 1000,
+          "title": "Constraints",
+          "type": "array"
+        }
+      },
+      "title": "Sketch",
+      "type": "object"
+    },
+    "SketchPlane": {
+      "additionalProperties": false,
+      "description": "Skizzenebene. XY: u=X, v=Y; XZ: u=X, v=Z; YZ: u=Y, v=Z. 'offset' ist die Weltkoordinate entlang der\nNormalenachse (Z, Y bzw. X). Mit 'face' wird die Lage aus einer Fläche des Körpers bestimmt (assoziativ).",
+      "properties": {
+        "base": {
+          "default": "XY",
+          "enum": [
+            "XY",
+            "XZ",
+            "YZ"
+          ],
+          "title": "Base",
+          "type": "string"
+        },
+        "offset": {
+          "$ref": "#/$defs/Expr"
+        },
+        "face": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FaceSelector"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "title": "SketchPlane",
+      "type": "object"
+    },
     "UpdateFeature": {
       "additionalProperties": false,
-      "description": "Felder eines Features teilweise ersetzen. 'id' und 'op' sind unveraenderlich.",
+      "description": "Felder eines Features teilweise ersetzen. 'id' und 'op' sind unveränderlich.",
       "properties": {
         "op": {
           "const": "update_feature",
@@ -1303,7 +1887,7 @@
       "type": "object"
     },
     "Expr": {
-      "description": "Zahl, Parameterreferenz oder binaerer Rechenausdruck (add, sub, mul, div)",
+      "description": "Zahl, Parameterreferenz oder binärer Rechenausdruck (add, sub, mul, div)",
       "anyOf": [
         {
           "type": "number"

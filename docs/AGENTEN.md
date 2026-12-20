@@ -36,6 +36,21 @@ cad-cli propose --file change.json --project "C:\CAD\Gehäuse"
 | `proposals` | Liste mit Status und `content_hash` |
 | `init`, `testfit`, `export --format stl --format step --format 3mf --format bom` | Projekt anlegen, Spieltest, Export |
 
+Skizzenschritte sind normale Features (`extrude`/`add_extrude`/`cut_extrude`, `revolve`/`add_revolve`/
+`cut_revolve`) mit einem Feld `sketch` = `{plane, entities, constraints}`. Das vollständige Format liefert
+`cad-cli schema`. Beispiel für einen Zapfen auf der Oberseite:
+
+```json
+{"op": "add_feature", "part": "platte", "feature": {"id": "zapfen", "op": "add_extrude", "distance": 3,
+ "sketch": {"plane": {"base": "XY", "face": {"normal": "+Z", "at": "max"}},
+            "entities": [{"id": "k", "type": "circle", "center": [10, 10], "r": 4}],
+            "constraints": [{"id": "d", "type": "diameter", "refs": ["k"], "value": {"ref": "zapfen_d"}}]}}}
+```
+
+Widersprüchliche Skizzen scheitern beim Vorschlag mit `SKETCH_CONFLICT` (beteiligte Bedingungen in `ids`),
+offene oder sich schneidende Profile mit `SKETCH_PROFILE`. Lösen ohne Speichern: `POST /api/sketch/solve`
+(alle Rollen, nur lesend).
+
 Ausgabe ist immer UTF-8-JSON im Umschlag `{ok, revision, data, warnings, errors}`. Die Exitcodes
 unterscheiden Eingabefehler, Konflikt und Laufzeitfehler.
 

@@ -319,8 +319,9 @@ def apply_commands(model: Model, commands: list[Any], origin: Literal["user", "a
             if any(f["id"] == c.feature.id for f in p["features"]):
                 raise CadError("ID_EXISTS", f"Feature '{c.feature.id}' existiert bereits in '{c.part}'", path=path,
                                ids=[c.part, c.feature.id])
-            if c.feature.op in ("box", "cylinder"):
-                raise CadError("SCHEMA_INVALID", "Startkörper nur über add_part. Für Vereinigung add_box/add_cylinder",
+            if c.feature.op in ("box", "cylinder", "extrude", "revolve"):
+                raise CadError("SCHEMA_INVALID", "Startkörper nur über add_part. Für Vereinigung add_box/add_cylinder/"
+                               "add_extrude/add_revolve",
                                path=path)
             p["features"].append(c.feature.model_dump(mode="json", exclude_defaults=True) | {"op": c.feature.op, "id": c.feature.id})
         elif op == "update_feature":

@@ -23,7 +23,7 @@ Pfade in „Nachweis“ sind relativ zum Entwicklungsordner `KOMBA Factory Entwi
 | ALT-07 | Keine alte Vorschau/Fehler nach Enter/Esc, verspätete Antworten verworfen | bestanden | e2e `PREVIEW` | ebd. · M | – |
 | ALT-08 | Referenzplatte 80×50×3, Volumen 12000−12π mm³ | bestanden | `test_a01_plate` | 11962,30089 mm³ · R | – |
 | ALT-09 | Referenzgehäuse 2 Körper, Montagehöhe 27 mm | bestanden | `test_enclosure_reference_dims` | grün · R | – |
-| ALT-10 | Alle v1-Browsertests (NAV, A02–A05, A10, A14, M4, START) unter Windows | bestanden | `PW_CHANNEL=chrome node ui/e2e/run.cjs` | 14/14 inkl. neuer E-UI, B-UI (2026-12-20) · M | headless SwiftShader, keine echte GPU |
+| ALT-10 | Alle v1-Browsertests (NAV, A02–A05, A10, A14, M4, START) unter Windows | bestanden | `PW_CHANNEL=chrome node ui/e2e/run.cjs` | 15 Tests inkl. E-UI, B-UI, A-SK: 14/15, B-UI ohne Modell übersprungen; mit Modell zuvor grün (2026-12-20) · M | headless SwiftShader, keine echte GPU |
 | ALT-11 | v1-CLI-Exitcodes, Fehlertypen, Grenzen bleiben | teil | Python-Tests | unverändert gegenüber 0.1; Vertragstest gegen neue Schichten folgt (ARCH-05) | – |
 
 ## ARCH · Architektur
@@ -54,12 +54,12 @@ Pfade in „Nachweis“ sind relativ zum Entwicklungsordner `KOMBA Factory Entwi
 | ID | Akzeptanzkriterium | Status | Test | Ergebnis / Nachweis | Risiko |
 |---|---|---|---|---|---|
 | A-01 | Alle v1-Funktionen und Beispiele erhalten | teil | ALT-02, ALT-10 | grün | |
-| A-02 | Skizze auf Ebene: Linie, Bogen, Kreis, Rechteck, Konstruktionsgeometrie | offen | | | |
-| A-03 | Skizze auf Fläche, Projektion, Fangpunkte | offen | | | |
-| A-04 | Maße und geometrische Bedingungen, Löser | offen | | | |
-| A-05 | Freiheitsgrade, Über-/Unterbestimmung, konkurrierende Bedingungen sichtbar | offen | | | |
-| A-06 | Beispiele unter-, voll-, überbestimmt geprüft | offen | | | |
-| A-07 | Features Quader, Zylinder, Extrusion (Skizze), Rotation, Sweep, Loft | teil | v1 Quader/Zylinder/Extrusion Rechteck+Kreis | Rotation/Sweep/Loft fehlen | |
+| A-02 | Skizze auf Ebene: Linie, Bogen, Kreis, Rechteck, Konstruktionsgeometrie | bestanden | `tests/test_sketch.py`, e2e `A-SK` | XY/XZ/YZ mit Versatz; Linie (Kette), Rechteck, Kreis, Bogen, Punkt, Hilfsgeometrie (gestrichelt, nicht profilbildend); Langloch aus Bögen + Tangenten: Volumen exakt · R | |
+| A-03 | Skizze auf Fläche, Projektion, Fangpunkte | teil | `test_sketch_on_face_is_associative_and_cut_works`, `test_service_sketch_endpoints`, e2e `A-SK` | Skizze auf ebener Fläche (Normale ±X/Y/Z, min/max/Wert) folgt Höhenänderung; Fangen an End-/Mittel-/Zentrumspunkten, Ursprung, Raster, Körperecken mit automatischer Deckungsgleich-/Mittelpunktbedingung · R | Körperkanten werden nur als Schnappschuss angezeigt und gefangen, nicht assoziativ in die Skizze projiziert; schräge Flächen nicht unterstützt |
+| A-04 | Maße und geometrische Bedingungen, Löser | bestanden | `test_all_constraint_types_hold_after_solve`, `test_signed_dimensions_keep_side`, e2e `A-SK` | 12 geometrische + 8 Maßbedingungen; gedämpfter Gauß-Newton, Restfehler < 1e-8; Maße an Parameter bindbar (Breite 40 → 60 folgt, Volumen exakt) · R | Große Skizzen (> 500 Elemente) gesperrt |
+| A-05 | Freiheitsgrade, Über-/Unterbestimmung, konkurrierende Bedingungen sichtbar | bestanden | `test_underdetermined_reports_dof_and_free_elements`, `test_conflicting_constraints_named_dimensions_first`, e2e `A-SK` | Freiheitsgrade per Rang; freie Elemente violett, Konflikte rot, redundante orange; Liste zum Entfernen; Übernehmen bei Widerspruch gesperrt, Build meldet `SKETCH_CONFLICT` mit IDs · R | Bei Widerspruch werden alle beteiligten Bedingungen genannt (Maße zuerst), nicht nur eine minimale Teilmenge |
+| A-06 | Beispiele unter-, voll-, überbestimmt geprüft | bestanden | `tests/test_sketch.py` (4 Zustände), e2e `A-SK` | Rechteck: 4 FG frei → bestimmt (exakt 0/0–40/20) → überbestimmt (redundant `w2`) → widersprüchlich (`w`, `w2` zuerst) · R | |
+| A-07 | Features Quader, Zylinder, Extrusion (Skizze), Rotation, Sweep, Loft | teil | `test_extrude_rectangle_with_hole_follows_parameter`, `test_revolve_and_axis_side_check`, e2e `A-SK` | Extrusion aus Skizze (normal/umgekehrt/symmetrisch, neu/vereinigen/abziehen, Löcher) und Rotation um Skizzenlinie (Teilwinkel, Achsseitenprüfung) mit exakten Volumina · R | Sweep und Loft fehlen |
 | A-08 | Wandung (Shell), boolesche Operationen | teil | v1 add/cut | Shell fehlt | |
 | A-09 | Bohrung mit Senkung | teil | v1 Bohrung | Senkung fehlt | |
 | A-10 | Fase/Rundung inkl. geeigneter gekrümmter Kanten | teil | v1 gerade Kanten | gekrümmt fehlt | |

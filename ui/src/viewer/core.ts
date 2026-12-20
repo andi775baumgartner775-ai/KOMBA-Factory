@@ -23,7 +23,7 @@ export interface MeshData {
 export interface PartBuild {
   ok: boolean; errors: any[]; steps: any[]; key: string;
   matrices: { assembly: number[][]; print: number[][] };
-  metrics?: any; assembly_metrics?: any; print_metrics?: any; mesh?: MeshData;
+  metrics?: any; assembly_metrics?: any; print_metrics?: any; mesh?: MeshData; sketches?: Record<string, any>;
 }
 export interface BuildData { revision: string; parts: Record<string, PartBuild>; errors: any[]; parameters: Record<string, number> }
 

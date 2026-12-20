@@ -16,7 +16,9 @@ from nanocct.gp import gp_Trsf
 from ..core.errors import CadError, Issue
 from ..core.expr import Env
 from ..core.jsonio import content_hash
-from ..core.model import BoxFeature, CylinderFeature, EdgeFeature, EdgeSelector, HoleFeature, Model, Part, Pose
+from ..core.model import (BoxFeature, CylinderFeature, EdgeFeature, EdgeSelector, ExtrudeFeature, HoleFeature, Model,
+                          Part, Pose, RevolveFeature)
+from ..core.sketch import dimension_values, solve_sketch
 
 KERNEL_TOL = 1e-6  # Toleranz des CAD-Kernels, unabhängig von FDM-Passungen
 AXES = {"X": 0, "Y": 1, "Z": 2}
@@ -100,6 +102,7 @@ class PartBuild:
     steps: list[dict[str, Any]] = field(default_factory=list)  # je Feature: id, ok, Fehler
     error: list[dict[str, Any]] | None = None
     bodies_before: dict[str, Any] = field(default_factory=dict)  # Körper vor einer Kantenoperation
+    sketches: dict[str, dict[str, Any]] = field(default_factory=dict)  # Löserergebnis + Ebene je Skizzenschritt
 
 
 def _check_solid(shape: Any, part_id: str, fid: str) -> Any:
@@ -183,6 +186,7 @@ def build_part(part: Part, env: Env) -> PartBuild:
     resolved = resolve_part(part, env)
     key = content_hash(resolved)
     pb = PartBuild(part.id, None, key)
+    pb.sketches = {}
     body = None
     for f in part.features:
         path = f"parts/{part.id}/features/{f.id}"
@@ -213,6 +217,27 @@ def build_part(part: Part, env: Env) -> PartBuild:
                         at[ai] -= depth
                     tool = _cyl(d, depth, tuple(at), axis)
                 body = body - tool
+            elif isinstance(f, (ExtrudeFeature, RevolveFeature)):
+                from .sketchgeo import resolve_plane, sketch_solid
+                pb.bodies_before[f.id] = body
+                fr = resolve_plane(f.sketch.plane, body, env.evaluate, path + "/sketch/plane", ids)
+                vals = dimension_values(f.sketch, env.evaluate, path + "/sketch")
+                solved = solve_sketch(f.sketch, vals)
+                pb.sketches[f.id] = {"plane": fr.info(), **solved.to_dict()}
+                if solved.status == "widersprüchlich":
+                    raise CadError("SKETCH_CONFLICT",
+                                   f"Skizze in '{f.id}' ist widersprüchlich: keine Lösung für alle Bedingungen",
+                                   path=path + "/sketch", ids=ids + solved.conflicting[:6],
+                                   hint="Eine der Bedingungen entfernen oder ändern: " + ", ".join(solved.conflicting[:6]))
+                if solved.warnings:
+                    raise CadError("SKETCH_PROFILE", "; ".join(solved.warnings), path=path + "/sketch", ids=ids)
+                tool = sketch_solid(f, solved, fr, env.evaluate, path, ids)
+                if f.op in ("extrude", "revolve"):
+                    body = tool
+                elif f.op.startswith("add_"):
+                    body = body + tool
+                else:
+                    body = body - tool
             elif isinstance(f, EdgeFeature):
                 pb.bodies_before[f.id] = body
                 edges = resolve_edges(body, f.edges, env, path + "/edges", ids)

@@ -5,6 +5,7 @@ import { ParamList, Properties, Report, Timeline, Tree, type Selection } from ".
 import { AddParamDialog, DuplicateDialog, EdgeOpDialog, ExtrudeDialog, HoleDialog, MoveDialog, PrimitiveDialog } from "./components/Tools";
 import { Errors, ExportDialog, NotesDialog, Palette, PinDialog, ProjectDialog, ProposalPanel, SettingsDialog, StartScreen, TestfitDialog, VariantDialog } from "./components/Project";
 import { fmt } from "./util";
+import { SketchEditor } from "./components/Sketch";
 import { GeistoPanel } from "./components/Geisto";
 import { CHECK_COLORS, FEATURE_COLORS, PrintPanel, type PrintViewState } from "./components/Print";
 
@@ -12,7 +13,8 @@ type DialogState =
   | null | { t: "project"; mode: "open" | "new"; template?: string } | { t: "primitive"; kind: "box" | "cylinder" }
   | { t: "extrude" } | { t: "hole" } | { t: "edgeop"; op: "fillet" | "chamfer"; part: string; selector: any } | { t: "move" }
   | { t: "dup" } | { t: "param" } | { t: "export" } | { t: "testfit" } | { t: "settings" } | { t: "notes" } | { t: "variant" }
-  | { t: "pin"; pick: Pick } | { t: "palette" } | { t: "help" };
+  | { t: "pin"; pick: Pick } | { t: "palette" } | { t: "help" }
+  | { t: "sketch"; edit?: { part: string; feature: string } | null; pick?: Pick | null };
 
 declare global { interface Window { __cad?: any } }
 
@@ -338,6 +340,8 @@ export default function App() {
   const actions: Record<string, () => void> = {
     chamfer: () => selectedEdgeOp("chamfer"), fillet: () => selectedEdgeOp("fillet"),
     extrude: () => setDialog({ t: "extrude" }), hole: () => setDialog({ t: "hole" }),
+    sketch: () => setDialog({ t: "sketch", pick: pickFromSel() }),
+    editSketch: () => sel.part && sel.feature && setDialog({ t: "sketch", edit: { part: sel.part, feature: sel.feature } }),
     move: () => sel.part && setDialog({ t: "move" }), duplicate: () => sel.part && setDialog({ t: "dup" }),
     measure: () => { setTool(tool === "measure" ? null : "measure"); setMeasure({ picks: [] }); },
     pin: () => setTool(tool === "pin" ? null : "pin"),
@@ -350,6 +354,7 @@ export default function App() {
     { id: "open", label: "Projekt öffnen", run: () => setDialog({ t: "project", mode: "open" }) },
     { id: "box", label: "Quader", run: () => setDialog({ t: "primitive", kind: "box" }), enabled: !!model },
     { id: "cyl", label: "Zylinder", run: () => setDialog({ t: "primitive", kind: "cylinder" }), enabled: !!model },
+    { id: "sketch", label: "Skizze (Extrusion/Rotation)", run: actions.sketch, enabled: !!model },
     { id: "extrude", label: "Extrusion", key: "E", run: actions.extrude, enabled: !!model },
     { id: "hole", label: "Bohrung", run: actions.hole, enabled: !!model?.parts.length },
     { id: "fillet", label: "Rundung", key: "F", run: actions.fillet, enabled: !!model },
@@ -392,7 +397,7 @@ export default function App() {
       const views: Record<string, string> = { "1": "front", "2": "back", "3": "left", "4": "right", "5": "top", "6": "bottom", "0": "iso" };
       if (views[e.key]) { viewer.current?.setView(views[e.key]); return; }
       const map: Record<string, () => void> = {
-        e: actions.extrude, f: actions.fillet, c: actions.chamfer, m: actions.move, i: actions.measure, p: actions.pin,
+        e: actions.extrude, k: actions.sketch, f: actions.fillet, c: actions.chamfer, m: actions.move, i: actions.measure, p: actions.pin,
         v: () => sel.part && toggleHidden(sel.part), s: () => setDialog({ t: "palette" }),
       };
       if (map[k]) { e.preventDefault(); map[k](); }
@@ -437,6 +442,7 @@ export default function App() {
         <span className="sep" />
         <button data-testid="tool-box" onClick={() => setDialog({ t: "primitive", kind: "box" })}>Quader</button>
         <button data-testid="tool-cylinder" onClick={() => setDialog({ t: "primitive", kind: "cylinder" })}>Zylinder</button>
+        <button data-testid="tool-sketch" onClick={actions.sketch} title="K">Skizze</button>
         <button data-testid="tool-extrude" onClick={actions.extrude} title="E">Extrusion</button>
         <button data-testid="tool-hole" onClick={actions.hole} disabled={!model?.parts.length}>Bohrung</button>
         <button data-testid="tool-chamfer" onClick={actions.chamfer} title="C">Fase</button>
@@ -496,7 +502,7 @@ export default function App() {
           {ctx && (
             <div className="ctxmenu" style={{ left: ctx.x, top: ctx.y }} data-testid="ctxmenu" onMouseLeave={() => setCtx(null)}>
               {ctx.pick?.kind === "edge" && <><div onClick={() => { setCtx(null); actions.chamfer(); }}>Fase</div><div onClick={() => { setCtx(null); actions.fillet(); }}>Rundung</div></>}
-              {ctx.pick?.kind === "face" && <><div onClick={() => { setCtx(null); actions.extrude(); }}>Extrusion von dieser Fläche</div><div onClick={() => { setCtx(null); actions.hole(); }}>Bohrung hier</div><div onClick={() => { setCtx(null); setDialog({ t: "pin", pick: ctx.pick! }); }}>Pin hier setzen</div></>}
+              {ctx.pick?.kind === "face" && <><div data-testid="ctx-sketch" onClick={() => { const pk = ctx.pick; setCtx(null); setDialog({ t: "sketch", pick: pk }); }}>Skizze auf dieser Fläche</div><div onClick={() => { setCtx(null); actions.extrude(); }}>Extrusion von dieser Fläche</div><div onClick={() => { setCtx(null); actions.hole(); }}>Bohrung hier</div><div onClick={() => { setCtx(null); setDialog({ t: "pin", pick: ctx.pick! }); }}>Pin hier setzen</div></>}
               {ctx.pick && <><div onClick={() => { setCtx(null); setSel({ part: ctx.pick!.part }); setDialog({ t: "move" }); }}>Teil verschieben</div><div onClick={() => { setCtx(null); isolate(ctx.pick!.part); }}>Isolieren</div><div onClick={() => { setCtx(null); toggleHidden(ctx.pick!.part); }}>Ausblenden</div></>}
               <div onClick={() => { setCtx(null); viewer.current?.fitAll(); }}>Alles einpassen</div>
               <div onClick={() => { setCtx(null); setDialog({ t: "palette" }); }}>Befehle… (S)</div>
@@ -560,6 +566,7 @@ export default function App() {
       }} />}
       {dialog?.t === "palette" && <Palette commands={commands} onClose={() => setDialog(null)} />}
       {dialog?.t === "help" && <HelpDialog onClose={() => setDialog(null)} />}
+      {dialog?.t === "sketch" && <SketchEditor model={model} build={build} commit={commit} edit={dialog.edit} pick={dialog.pick} selectedPart={sel.part} onClose={() => setDialog(null)} />}
     </div>
   );
 }
@@ -568,7 +575,7 @@ function HelpDialog(props: { onClose: () => void }) {
   const rows = [
     ["Mittlere Maustaste ziehen", "Verschieben"], ["Umschalt + mittlere Maustaste", "Orbit um Trefferpunkt"], ["Mausrad", "Zoom zum Cursor"],
     ["Doppelklick mittlere Maustaste", "Alles einpassen"], ["Rechtsklick", "Kontextmenü"], ["S", "Befehle durchsuchen"],
-    ["E / F / C / M", "Extrusion / Rundung / Fase / Verschieben"], ["I / P / V", "Messen / Pin / Sichtbarkeit"],
+    ["E / F / C / M", "Extrusion / Rundung / Fase / Verschieben"], ["K", "Skizze (in der Skizze: L Linie, R Rechteck, K Kreis, B Bogen, A Auswahl)"], ["I / P / V", "Messen / Pin / Sichtbarkeit"],
     ["1–6, 0", "Vorne, Hinten, Links, Rechts, Oben, Unten, Iso"], ["Strg+Z / Strg+Y / Esc", "Rückgängig / Wiederholen / Abbrechen"],
   ];
   return (

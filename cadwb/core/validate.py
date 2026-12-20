@@ -5,7 +5,8 @@ from typing import Any
 
 from .errors import CadError, Issue
 from .expr import Env
-from .model import BoxFeature, CylinderFeature, EdgeFeature, HoleFeature, Model, collect_refs
+from .model import BoxFeature, CylinderFeature, EdgeFeature, ExtrudeFeature, HoleFeature, Model, RevolveFeature, collect_refs
+from .sketch import check_structure, dimension_values
 
 
 def _positive(env: Env, e: Any, path: str, ids: list[str], issues: list[Issue], what: str) -> None:
@@ -50,6 +51,25 @@ def validate_semantics(model: Model) -> Env:
                     _positive(env, f.depth, f"{base}/depth", ids, issues, "Bohrtiefe")
             elif isinstance(f, EdgeFeature):
                 _positive(env, f.size, f"{base}/size", ids, issues, "Fasen-/Rundungsmaß")
+            elif isinstance(f, (ExtrudeFeature, RevolveFeature)):
+                issues.extend(check_structure(f.sketch, f"{base}/sketch", ids))
+                try:
+                    dimension_values(f.sketch, env.evaluate, f"{base}/sketch")
+                except CadError as e:
+                    issues.extend(e.issues)
+                if isinstance(f, ExtrudeFeature):
+                    _positive(env, f.distance, f"{base}/distance", ids, issues, "Extrusionslänge")
+                else:
+                    if not any(e.id == f.axis and e.type == "line" for e in f.sketch.entities):
+                        issues.append(Issue("SKETCH_INVALID", f"Drehachse '{f.axis}' ist keine Linie der Skizze",
+                                            f"{base}/axis", ids + [f.axis]))
+                    try:
+                        a = env.evaluate(f.angle, f"{base}/angle")
+                        if not 0 < a <= 360:
+                            issues.append(Issue("OUT_OF_RANGE", f"Drehwinkel muss in (0, 360] Grad liegen (ist {a:g})",
+                                                f"{base}/angle", ids))
+                    except CadError as e:
+                        issues.extend(e.issues)
         for kind in ("assembly_pose", "print_pose"):
             pose = getattr(p, kind)
             if pose is not None:
