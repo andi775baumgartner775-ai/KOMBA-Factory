@@ -484,6 +484,241 @@
       "title": "FaceSelector",
       "type": "object"
     },
+    "GeoTest": {
+      "additionalProperties": false,
+      "description": "Ausführbare Prüfung am gebauten Modell (Geometrie, Bewegung, Druck). Grenzwerte min/max in mm, mm³ oder mm².\n\nabstand: kleinster Abstand der Teile a und b (bei = Gelenkwerte). kollisionsfrei: keine Durchdringung, optional\nüber den Weg eines Gelenks (gelenk, von, bis). ueberstand: wie weit a in Richtung achse über b hinausragt.\nmass: Abmessung (x, y, z) oder volumen eines Teils. punkt: an punkt (Montagelage) ist Material bzw. keines.\nhub: Gelenk hat Anschläge und fährt den ganzen Weg kollisionsfrei; Wert = Hub. druck: Überhang-/Auflagefläche\nin Drucklage (was = ueberhang oder auflage).",
+      "properties": {
+        "id": {
+          "pattern": "^[a-z][a-z0-9_]{0,47}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "label": {
+          "maxLength": 200,
+          "title": "Label",
+          "type": "string"
+        },
+        "type": {
+          "enum": [
+            "abstand",
+            "kollisionsfrei",
+            "ueberstand",
+            "mass",
+            "punkt",
+            "hub",
+            "druck"
+          ],
+          "title": "Type",
+          "type": "string"
+        },
+        "a": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z][a-z0-9_]{0,47}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "A"
+        },
+        "b": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z][a-z0-9_]{0,47}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "B"
+        },
+        "teil": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z][a-z0-9_]{0,47}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Teil"
+        },
+        "gelenk": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z][a-z0-9_]{0,47}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Gelenk"
+        },
+        "bei": {
+          "description": "Gelenkwerte für diese Prüfung",
+          "patternProperties": {
+            "^[a-z][a-z0-9_]{0,47}$": {
+              "type": "number"
+            }
+          },
+          "title": "Bei",
+          "type": "object"
+        },
+        "achse": {
+          "anyOf": [
+            {
+              "enum": [
+                "X",
+                "Y",
+                "Z",
+                "-X",
+                "-Y",
+                "-Z"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Achse"
+        },
+        "von": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Von"
+        },
+        "bis": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Bis"
+        },
+        "schritte": {
+          "default": 12,
+          "maximum": 60,
+          "minimum": 2,
+          "title": "Schritte",
+          "type": "integer"
+        },
+        "punkt": {
+          "anyOf": [
+            {
+              "maxItems": 3,
+              "minItems": 3,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Punkt"
+        },
+        "material": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Material"
+        },
+        "was": {
+          "anyOf": [
+            {
+              "enum": [
+                "x",
+                "y",
+                "z",
+                "volumen",
+                "ueberhang",
+                "auflage"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Was"
+        },
+        "min": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Min"
+        },
+        "max": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max"
+        },
+        "hard": {
+          "default": true,
+          "title": "Hard",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "type"
+      ],
+      "title": "GeoTest",
+      "type": "object"
+    },
     "Group": {
       "additionalProperties": false,
       "description": "Unterbaugruppe mit lokalem Bezugssystem: pose wirkt auf alle Mitglieder (Teile, Instanzen, Untergruppen).",
@@ -1026,6 +1261,44 @@
       "title": "LibraryRef",
       "type": "object"
     },
+    "Load": {
+      "additionalProperties": false,
+      "description": "Lastfall für die Druckausrichtung: Richtung der Beanspruchung im Teilkoordinatensystem (vor der Drucklage).\nFDM-Teile sind quer zu den Schichten deutlich schwächer; die Ausrichtung berücksichtigt das.",
+      "properties": {
+        "kind": {
+          "default": "biegung",
+          "enum": [
+            "zug",
+            "biegung",
+            "schub",
+            "druck"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "axis": {
+          "description": "zug/druck: Kraftrichtung; biegung: Längsachse des gebogenen Bereichs (Zugfasern laufen entlang dieser Achse); schub: Kraftrichtung",
+          "enum": [
+            "X",
+            "Y",
+            "Z"
+          ],
+          "title": "Axis",
+          "type": "string"
+        },
+        "note": {
+          "default": "",
+          "maxLength": 200,
+          "title": "Note",
+          "type": "string"
+        }
+      },
+      "required": [
+        "axis"
+      ],
+      "title": "Load",
+      "type": "object"
+    },
     "LoftFeature": {
       "additionalProperties": false,
       "description": "Übergang durch ≥ 2 Querschnitte (je eine geschlossene Kontur ohne Loch), in der angegebenen Reihenfolge.",
@@ -1453,6 +1726,7 @@
                 "add_loft": "#/$defs/LoftFeature",
                 "add_revolve": "#/$defs/RevolveFeature",
                 "add_sweep": "#/$defs/SweepFeature",
+                "add_thread": "#/$defs/ThreadFeature",
                 "box": "#/$defs/BoxFeature",
                 "chamfer": "#/$defs/EdgeFeature",
                 "cut_box": "#/$defs/BoxFeature",
@@ -1461,6 +1735,7 @@
                 "cut_loft": "#/$defs/LoftFeature",
                 "cut_revolve": "#/$defs/RevolveFeature",
                 "cut_sweep": "#/$defs/SweepFeature",
+                "cut_thread": "#/$defs/ThreadFeature",
                 "cylinder": "#/$defs/CylinderFeature",
                 "extrude": "#/$defs/ExtrudeFeature",
                 "fillet": "#/$defs/EdgeFeature",
@@ -1471,7 +1746,8 @@
                 "pattern": "#/$defs/PatternFeature",
                 "revolve": "#/$defs/RevolveFeature",
                 "shell": "#/$defs/ShellFeature",
-                "sweep": "#/$defs/SweepFeature"
+                "sweep": "#/$defs/SweepFeature",
+                "thread": "#/$defs/ThreadFeature"
               },
               "propertyName": "op"
             },
@@ -1481,6 +1757,9 @@
               },
               {
                 "$ref": "#/$defs/CylinderFeature"
+              },
+              {
+                "$ref": "#/$defs/ThreadFeature"
               },
               {
                 "$ref": "#/$defs/HoleFeature"
@@ -1576,6 +1855,15 @@
           "default": null,
           "description": "Name des aktiven Zweigs (Standard: Hauptzweig)",
           "title": "Branch Label"
+        },
+        "loads": {
+          "description": "Lastfälle für die Druckausrichtung (Festigkeit)",
+          "items": {
+            "$ref": "#/$defs/Load"
+          },
+          "maxItems": 6,
+          "title": "Loads",
+          "type": "array"
         }
       },
       "required": [
@@ -2657,6 +2945,104 @@
       "title": "SweepFeature",
       "type": "object"
     },
+    "ThreadFeature": {
+      "additionalProperties": false,
+      "description": "Gewinde (60°-Profil wie ISO-Regelgewinde) als echte Schraubenfläche. 'thread'/'add_thread': Außengewinde\n(Bolzen), 'cut_thread': Innengewinde (Mutter). 'clearance' ist das radiale Spiel für den Druck: es macht das\nAußengewinde kleiner bzw. das Innengewinde größer.",
+      "properties": {
+        "id": {
+          "pattern": "^[a-z][a-z0-9_]{0,47}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Label"
+        },
+        "suppressed": {
+          "default": false,
+          "description": "Unterdrückt: Schritt wird beim Aufbau übersprungen",
+          "title": "Suppressed",
+          "type": "boolean"
+        },
+        "print_variant": {
+          "default": false,
+          "description": "Druckvariante (z. B. Fase gegen Elefantenfuß, Tropfenbohrung): darf Passflächen des Teils nicht verändern (geprüft)",
+          "title": "Print Variant",
+          "type": "boolean"
+        },
+        "op": {
+          "enum": [
+            "thread",
+            "add_thread",
+            "cut_thread"
+          ],
+          "title": "Op",
+          "type": "string"
+        },
+        "diameter": {
+          "$ref": "#/$defs/Expr"
+        },
+        "pitch": {
+          "$ref": "#/$defs/Expr"
+        },
+        "length": {
+          "$ref": "#/$defs/Expr"
+        },
+        "at": {
+          "default": [
+            0,
+            0,
+            0
+          ],
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "$ref": "#/$defs/Expr"
+            },
+            {
+              "$ref": "#/$defs/Expr"
+            },
+            {
+              "$ref": "#/$defs/Expr"
+            }
+          ],
+          "title": "At",
+          "type": "array"
+        },
+        "axis": {
+          "default": "Z",
+          "enum": [
+            "X",
+            "Y",
+            "Z"
+          ],
+          "title": "Axis",
+          "type": "string"
+        },
+        "clearance": {
+          "$ref": "#/$defs/Expr"
+        }
+      },
+      "required": [
+        "id",
+        "op",
+        "diameter",
+        "pitch",
+        "length"
+      ],
+      "title": "ThreadFeature",
+      "type": "object"
+    },
     "TiltedFace": {
       "additionalProperties": false,
       "description": "A-03: beliebig geneigte ebene Fläche. Gewählt wird die ebene Fläche des Körpers mit dieser (äußeren) Normale,\ndie `near` am nächsten liegt; Lage und Ausrichtung folgen der Fläche bei jedem Aufbau (assoziativ).\nSkizzenachsen: u = Z × n (waagerecht), v = n × u; bei waagerechter Fläche u = X.",
@@ -2732,6 +3118,7 @@
                 "add_loft": "#/$defs/LoftFeature",
                 "add_revolve": "#/$defs/RevolveFeature",
                 "add_sweep": "#/$defs/SweepFeature",
+                "add_thread": "#/$defs/ThreadFeature",
                 "box": "#/$defs/BoxFeature",
                 "chamfer": "#/$defs/EdgeFeature",
                 "cut_box": "#/$defs/BoxFeature",
@@ -2740,6 +3127,7 @@
                 "cut_loft": "#/$defs/LoftFeature",
                 "cut_revolve": "#/$defs/RevolveFeature",
                 "cut_sweep": "#/$defs/SweepFeature",
+                "cut_thread": "#/$defs/ThreadFeature",
                 "cylinder": "#/$defs/CylinderFeature",
                 "extrude": "#/$defs/ExtrudeFeature",
                 "fillet": "#/$defs/EdgeFeature",
@@ -2750,7 +3138,8 @@
                 "pattern": "#/$defs/PatternFeature",
                 "revolve": "#/$defs/RevolveFeature",
                 "shell": "#/$defs/ShellFeature",
-                "sweep": "#/$defs/SweepFeature"
+                "sweep": "#/$defs/SweepFeature",
+                "thread": "#/$defs/ThreadFeature"
               },
               "propertyName": "op"
             },
@@ -2760,6 +3149,9 @@
               },
               {
                 "$ref": "#/$defs/CylinderFeature"
+              },
+              {
+                "$ref": "#/$defs/ThreadFeature"
               },
               {
                 "$ref": "#/$defs/HoleFeature"
@@ -2942,6 +3334,15 @@
         "$ref": "#/$defs/ManualCheck"
       },
       "title": "Manual Checks",
+      "type": "array"
+    },
+    "tests": {
+      "description": "Ausführbare Prüfungen (nur vom Benutzer festlegbar)",
+      "items": {
+        "$ref": "#/$defs/GeoTest"
+      },
+      "maxItems": 100,
+      "title": "Tests",
       "type": "array"
     },
     "settings": {

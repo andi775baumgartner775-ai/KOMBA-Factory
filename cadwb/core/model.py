@@ -176,6 +176,19 @@ class CylinderFeature(_FeatureBase):
     axis: Axis = "Z"
 
 
+class ThreadFeature(_FeatureBase):
+    """Gewinde (60°-Profil wie ISO-Regelgewinde) als echte Schraubenfläche. 'thread'/'add_thread': Außengewinde
+    (Bolzen), 'cut_thread': Innengewinde (Mutter). 'clearance' ist das radiale Spiel für den Druck: es macht das
+    Außengewinde kleiner bzw. das Innengewinde größer."""
+    op: Literal["thread", "add_thread", "cut_thread"]
+    diameter: Expr = Field(description="Nenndurchmesser (Außendurchmesser des Bolzens), z. B. 8 für M8")
+    pitch: Expr = Field(description="Steigung in mm je Umdrehung, z. B. 1.25 für M8")
+    length: Expr
+    at: Vec3 = (0.0, 0.0, 0.0)
+    axis: Axis = "Z"
+    clearance: Expr = Field(default=0.0, description="Radiales Spiel in mm (Druck: etwa halbe Düse im Paar)")
+
+
 class HoleFeature(_FeatureBase):
     op: Literal["hole"]
     diameter: Expr
@@ -476,9 +489,9 @@ class ImportFeature(_FeatureBase):
     at: Vec3 = (0.0, 0.0, 0.0)
 
 
-START_OPS = {"box", "cylinder", "extrude", "revolve", "sweep", "loft", "import"}
+START_OPS = {"box", "cylinder", "thread", "extrude", "revolve", "sweep", "loft", "import"}
 SKETCH_FEATURES = ("ExtrudeFeature", "RevolveFeature", "SweepFeature", "LoftFeature")
-Feature = Annotated[Union[BoxFeature, CylinderFeature, HoleFeature, EdgeFeature, ExtrudeFeature, RevolveFeature,
+Feature = Annotated[Union[BoxFeature, CylinderFeature, ThreadFeature, HoleFeature, EdgeFeature, ExtrudeFeature, RevolveFeature,
                           ShellFeature, MirrorFeature, PatternFeature, SweepFeature, LoftFeature, ImportFeature],
                     Field(discriminator="op")]
 

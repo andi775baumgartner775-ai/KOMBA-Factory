@@ -5,7 +5,7 @@ from typing import Any
 
 from .errors import CadError, Issue
 from .expr import Env
-from .model import (BoxFeature, CylinderFeature, EdgeFeature, ExtrudeFeature, HoleFeature, LoftFeature, MirrorFeature, Model,
+from .model import (BoxFeature, CylinderFeature, ThreadFeature, EdgeFeature, ExtrudeFeature, HoleFeature, LoftFeature, MirrorFeature, Model,
                     PatternFeature, RevolveFeature, ShellFeature, SweepFeature, collect_refs)
 from .sketch import check_structure, dimension_values
 
@@ -46,6 +46,21 @@ def validate_semantics(model: Model) -> Env:
             elif isinstance(f, CylinderFeature):
                 _positive(env, f.diameter, f"{base}/diameter", ids, issues, "Durchmesser")
                 _positive(env, f.height, f"{base}/height", ids, issues, "Höhe")
+            elif isinstance(f, ThreadFeature):
+                _positive(env, f.diameter, f"{base}/diameter", ids, issues, "Gewindedurchmesser")
+                _positive(env, f.pitch, f"{base}/pitch", ids, issues, "Steigung")
+                _positive(env, f.length, f"{base}/length", ids, issues, "Gewindelänge")
+                try:
+                    d, pt, ln, cl = (env.evaluate(x) for x in (f.diameter, f.pitch, f.length, f.clearance))
+                    if d > 0 and pt > 0 and ln > 0:
+                        if pt > d / 3:
+                            issues.append(Issue("OUT_OF_RANGE", f"Steigung {pt:g} mm ist für Durchmesser {d:g} mm zu grob (höchstens ein Drittel)", f"{base}/pitch", ids))
+                        if ln / pt > 150:
+                            issues.append(Issue("OUT_OF_RANGE", f"Mehr als 150 Gewindegänge ({ln / pt:.0f}): Steigung größer oder Länge kleiner wählen", f"{base}/length", ids))
+                        if not (0 <= cl <= 0.25 * pt):
+                            issues.append(Issue("OUT_OF_RANGE", f"Spiel {cl:g} mm: erlaubt 0 bis ein Viertel der Steigung", f"{base}/clearance", ids))
+                except CadError as e:
+                    issues.extend(e.issues)
             elif isinstance(f, HoleFeature):
                 _positive(env, f.diameter, f"{base}/diameter", ids, issues, "Bohrungsdurchmesser")
                 if f.depth is not None:

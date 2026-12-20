@@ -404,6 +404,55 @@ def abstand(a: str = typer.Argument(..., help="Teil/Instanz A"), b: str = typer.
     _run("POST", "/api/distance", body)
 
 
+@app.command()
+def bausteine() -> None:
+    """Konstruktionsbausteine (passung, federsitz, clip, schnapphaken, rastnase, gewinde) mit ihren Feldern."""
+    _run("GET", "/api/bausteine")
+
+
+@app.command()
+def druckregeln() -> None:
+    """Konstruktionsregeln aus dem gewählten Druckauftrag (Mindestwand, Spiel, Überhang, Bauraum …)."""
+    _run("GET", "/api/print/rules")
+
+
+@app.command()
+def drucklage(part: str = typer.Argument(..., help="Druckteil"), proposal: Optional[str] = typer.Option(None)) -> None:
+    """Automatische Drucklage: Kandidaten bewertet nach Stütze, Festigkeit, Standsicherheit, Höhe."""
+    import urllib.parse
+    _run("GET", "/api/print/orient?part=" + urllib.parse.quote(part) + ("&proposal=" + urllib.parse.quote(proposal) if proposal else ""))
+
+
+@app.command()
+def druckplan(warten: float = typer.Option(300.0, help="Höchstens so viele Sekunden auf das Ergebnis warten"),
+              voll: bool = typer.Option(False, "--voll", help="Ungekürztes Ergebnis")) -> None:
+    """Druckplan berechnen (ändert nichts): beste Lagen echt schneiden, Einstellungen empfehlen, 3MF berechnen."""
+    import time as _t
+
+    from ..mcp.server import short_plan
+    try:
+        b = _backend(True)
+    except CadError as e:
+        _emit({"ok": False, "revision": None, "data": None, "warnings": [], "errors": e.to_list()})
+        return
+    try:
+        res = b.request("POST", "/api/print/plan", {})
+        if res.get("ok"):
+            t0 = _t.time()
+            while True:
+                res = b.request("GET", "/api/print/plan")
+                if not res.get("ok") or res["data"]["status"].get("state") != "läuft" or _t.time() - t0 > warten:
+                    break
+                _t.sleep(1.0)
+            if res.get("ok") and not voll:
+                res["data"] = short_plan(res["data"])
+    except CadError as e:
+        res = {"ok": False, "revision": None, "data": None, "warnings": [], "errors": e.to_list()}
+    finally:
+        b.close()
+    _emit(res)
+
+
 def main() -> None:
     _utf8_streams()
     try:

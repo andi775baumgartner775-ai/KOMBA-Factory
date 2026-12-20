@@ -399,3 +399,36 @@ def test_projected_edge_is_associative():
     # Kante verschwindet: klare Meldung statt stiller Schnappschuss
     pb = build([BOX, ring])
     assert pb.error[0]["code"] == "REFERENCE_UNRESOLVED" and "Projizierte Kante" in pb.error[0]["message"]
+
+
+def test_thread_bolt_and_nut_fit_with_clearance():
+    """Echtes Gewinde: Bolzen M8×1,25 und Mutter mit radialem Spiel greifen ineinander, ohne sich zu durchdringen."""
+    from cadwb.geometry.ops import op_build, op_report
+    def model(cl):
+        return {"schema_version": 1, "units": "mm", "parameters": {"spiel": {"value": cl}}, "parts": [
+            {"id": "bolzen", "label": "Bolzen", "features": [
+                {"id": "kopf", "op": "cylinder", "diameter": 13, "height": 4, "at": [0, 0, -4]},
+                {"id": "gew", "op": "add_thread", "diameter": 8, "pitch": 1.25, "length": 12, "clearance": {"ref": "spiel"}}]},
+            {"id": "mutter", "label": "Mutter", "features": [
+                {"id": "k", "op": "box", "size": [14, 14, 6], "at": [-7, -7, 3]},
+                {"id": "gew", "op": "cut_thread", "diameter": 8, "pitch": 1.25, "length": 8, "at": [0, 0, 2.5], "clearance": {"ref": "spiel"}}]}]}
+    b = op_build(model(0.1), mesh=False)
+    assert b["parts"]["bolzen"]["ok"] and b["parts"]["mutter"]["ok"], b["errors"]
+    vol = b["parts"]["bolzen"]["metrics"]["volume"]
+    kern, aussen = 3.14159 * (3.9 - 0.6134 * 1.25) ** 2 * 12, 3.14159 * 3.9 ** 2 * 12
+    assert kern < vol - 3.14159 * 6.5 ** 2 * 4 < aussen                       # zwischen Kern- und Außenzylinder
+    tests = [{"id": "frei", "label": "Gewinde greift ohne Durchdringung", "type": "kollisionsfrei"},
+             {"id": "nah", "label": "Flankenspiel klein", "type": "abstand", "a": "bolzen", "b": "mutter", "min": 0.05, "max": 0.25}]
+    t = {c["test"]: c for c in op_report(model(0.1), tests=tests)["checks"] if c.get("test")}
+    assert t["frei"]["status"] == "pass" and t["nah"]["status"] == "pass", t
+    # um halbe Steigung versetzt: Gänge stehen ineinander -> Kollision wird gefunden
+    bad = model(0.1)
+    bad["parts"][1]["features"][1]["at"] = [0, 0, 3.125]
+    t = {c["test"]: c for c in op_report(bad, tests=tests[:1])["checks"] if c.get("test")}
+    assert t["frei"]["status"] == "fail"
+    # zu grobe Steigung wird abgelehnt
+    grob = model(0.1)
+    grob["parts"][0]["features"][1]["pitch"] = 4
+    from cadwb.core.errors import CadError
+    with pytest.raises(CadError):
+        op_build(grob, mesh=False)

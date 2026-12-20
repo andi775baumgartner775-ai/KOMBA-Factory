@@ -789,7 +789,21 @@ def create_app(state: State) -> FastAPI:
         if isinstance(b, JSONResponse):
             return b
         # Vorschläge sind immer Agentenvorschläge: Sperren und Grenzen bleiben unangetastet
-        return handle(request, lambda: state.require_project().create_proposal(b, "agent"))
+        def fn() -> Any:
+            p = state.require_project()
+            raw = b
+            if isinstance(b, dict) and isinstance(b.get("commands"), list):
+                cmds, _ = _expand(p, b["commands"])      # Bausteine werden zu gewöhnlichen, sichtbaren Befehlen
+                raw = {**b, "commands": cmds}
+            return p.create_proposal(raw, "agent")
+        return handle(request, fn)
+
+    @app.get("/api/bausteine")
+    def get_bausteine(request: Request) -> JSONResponse:
+        """Konstruktionsbausteine: Felder und Ergebnis je Typ (für Agenten und Hilfe)."""
+        from ..core.bausteine import DOC
+        return handle(request, lambda: {"bausteine": DOC, "aufruf": {"op": "baustein", "typ": "<typ>", "part": "<teil>", "id": "<neue id>"},
+                                        "hinweis": "Als Befehl in bauen/vorschlag_anlegen verwenden; wird zu gewöhnlichen Schritten aufgelöst."})
 
     @app.post("/api/proposals/{pid}/rebuild")
     def rebuild_prop(request: Request, pid: str) -> JSONResponse:
@@ -1593,6 +1607,7 @@ def create_app(state: State) -> FastAPI:
             if b.get("base_revision") and str(b["base_revision"]) != p.revision:
                 raise CadError("REVISION_CONFLICT", "Befehle beruhen auf einem älteren Stand", hint="kontext neu lesen")
             raw_cmds = b.get("commands") or []
+            notes: list[str] = []
             tests = b.get("tests") or []
             if tests:
                 tests = [t.model_dump(mode="json", exclude_defaults=True) | {"id": t.id, "label": t.label, "type": t.type}
@@ -1601,6 +1616,7 @@ def create_app(state: State) -> FastAPI:
             if b.get("proposal"):
                 new, _ = model_for(str(b["proposal"]))
             elif raw_cmds:
+                raw_cmds, notes = _expand(p, raw_cmds)
                 new = apply_commands(p.require_model(), parse_commands(raw_cmds), "user" if role == "ui" else "agent")
             else:
                 new = p.require_model()
@@ -1615,7 +1631,8 @@ def create_app(state: State) -> FastAPI:
                     e["failed_step"] = bad[0].get("id")
                     e["errors"] = v.get("errors")
                 parts[k] = e
-            res: dict[str, Any] = {"base_revision": p.revision, "result_revision": revision_of(new), "parts": parts,
+            res: dict[str, Any] = {"base_revision": p.revision, "result_revision": revision_of(new), "parts": parts, "hinweise": notes,
+                                   "commands_expanded": len(raw_cmds) if notes or len(raw_cmds) != len(b.get("commands") or []) else None,
                                    "build_ok": all(x["ok"] for x in parts.values()) and not (build.get("errors") or []),
                                    "errors": build.get("errors") or []}
             rep = _try(lambda: state.engine.call("report", model_data=md, tests=tests or None))
@@ -1889,6 +1906,19 @@ class _SelfBackend:
 
     def request(self, method: str, path: str, body: Any = None) -> dict[str, Any]:
         return self._b.request(method, path, body)
+
+
+def _expand(p: Project, raw_cmds: list[Any]) -> tuple[list[Any], list[str]]:
+    """Bausteine mit den Konstruktionsregeln des Druckauftrags auflösen (ohne Profil: nur ausdrückliche Werte)."""
+    from ..core.bausteine import expand, has_macros
+    if not has_macros(raw_cmds):
+        return raw_cmds, []
+    from .druckplan import rules_for
+    try:
+        rules = rules_for(p).get("values") or {}
+    except CadError:
+        rules = {}
+    return expand(raw_cmds, p.require_model(), rules)
 
 
 def _try(fn: Callable[[], Any]) -> Any:

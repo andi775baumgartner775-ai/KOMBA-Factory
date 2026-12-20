@@ -16,7 +16,7 @@ from nanocct.gp import gp_Trsf
 from ..core.errors import CadError, Issue
 from ..core.expr import Env
 from ..core.jsonio import content_hash
-from ..core.model import (BoxFeature, CylinderFeature, EdgeFeature, EdgeSelector, ExtrudeFeature, FaceSelector,
+from ..core.model import (BoxFeature, CylinderFeature, ThreadFeature, EdgeFeature, EdgeSelector, ExtrudeFeature, FaceSelector,
                           HoleFeature, LoftFeature, MirrorFeature, Model, Part, PatternFeature, Pose, RevolveFeature,
                           ShellFeature, SweepFeature, ImportFeature)
 from ..core.sketch import dimension_values, solve_sketch
@@ -127,6 +127,48 @@ def _check_solid(shape: Any, part_id: str, fid: str) -> Any:
 
 def _cyl(d: float, h: float, at: tuple[float, float, float], axis: str) -> Any:
     c = Cylinder(d / 2, h, align=CYL_ALIGN)
+    if axis == "X":
+        c = Rot(0, 90, 0) * c
+    elif axis == "Y":
+        c = Rot(-90, 0, 0) * c
+    return Pos(*at) * c
+
+
+def _thread(d: float, pitch: float, length: float, at: tuple[float, float, float], axis: str, clearance: float,
+            internal: bool) -> Any:
+    """Gewindekörper: Kernzylinder plus entlang einer Schraubenlinie geführtes 60°-Trapez, auf die Länge gekappt.
+
+    Außen (Bolzen): Außenradius d/2 − Spiel. Innen (Werkzeug für die Mutter): Außenradius d/2 + Spiel.
+    Gangtiefe 0,6134·P, Zahngrund 0,85·P breit, Zahnspitze 0,125·P breit.
+    """
+    from build123d import Helix, Plane, Polygon, SweepFrame, sweep
+    h = 0.6134 * pitch
+    r_major = d / 2 + (clearance if internal else -clearance)
+    r_minor = r_major - h
+    if r_minor <= 0.2:
+        raise CadError("OUT_OF_RANGE", "Gewinde: Kerndurchmesser wird zu klein (Durchmesser größer oder Steigung kleiner wählen)")
+    w, cr = 0.425 * pitch, 0.0625 * pitch
+    core = Cylinder(r_minor, length, align=CYL_ALIGN)
+    cap = Cylinder(r_major + 1, length, align=CYL_ALIGN)
+    helix = Helix(pitch, length + 2 * pitch, r_minor, center=(0, 0, -pitch))
+    # Sollvolumen aus Kern + Gangquerschnitt × Bahnlänge (Guldin): fängt stille Fehlvereinigungen des Kernels ab
+    expect = core.volume + 0.4875 * pitch * h * (length / pitch) * 2 * math.pi * (r_minor + 0.38 * h)
+    c = None
+    for ef in (0.1, 0.2, 0.02, 0.15, 0.05):       # Überlappung in den Kern; erste gültige Variante gewinnt
+        e = min(ef * pitch, r_minor / 2)
+        pts = [(r_minor - e, -w), (r_minor, -w), (r_major, -cr), (r_major, cr), (r_minor, w), (r_minor - e, w)]
+        try:
+            ridge = sweep(Plane.XZ.shift_origin((0, 0, -pitch)) * Polygon(*pts, align=None), path=helix, frame=SweepFrame.FRENET)
+            cand = core + (ridge & cap)
+            solids = cand.solids()
+        except Exception:  # noqa: BLE001 – OCCT-Ausnahme: nächste Variante
+            continue
+        if len(solids) == 1 and cand.is_valid and abs(cand.volume - expect) / expect < 0.03:
+            c = solids[0]
+            break
+    if c is None:
+        raise CadError("GEOMETRY_INVALID", "Gewinde ließ sich nicht als ein gültiger Körper erzeugen",
+                       hint="Steigung, Durchmesser oder Länge leicht ändern")
     if axis == "X":
         c = Rot(0, 90, 0) * c
     elif axis == "Y":
@@ -352,6 +394,9 @@ def _feature_tool(f: Any, body: Any, env: Env, path: str, ids: list[str], pb: "P
         return Pos(*env.vec(f.at, path + "/at")) * Box(sx, sy, sz, align=MIN_ALIGN)
     if isinstance(f, CylinderFeature):
         return _cyl(env.evaluate(f.diameter), env.evaluate(f.height), env.vec(f.at), f.axis)
+    if isinstance(f, ThreadFeature):
+        return _thread(env.evaluate(f.diameter), env.evaluate(f.pitch), env.evaluate(f.length), env.vec(f.at), f.axis,
+                       env.evaluate(f.clearance), internal=f.op == "cut_thread")
     if isinstance(f, HoleFeature):
         return _hole_tool(f, body, env, path)
     if isinstance(f, ImportFeature):

@@ -70,8 +70,8 @@ def _dist(a: Any, b: Any) -> tuple[float, float]:
     if d < 1e-7:
         try:
             vol = float(intersection_volume(a, b))
-        except Exception:  # noqa: BLE001 – OCCT-Boolean an Berührflächen
-            vol = 0.0
+        except Exception:  # noqa: BLE001 – nie stillschweigend "frei" melden
+            raise CadError("GEOMETRY_INVALID", "Überdeckung ließ sich im Kernel nicht berechnen") from None
     return d, vol
 
 
@@ -85,8 +85,8 @@ def _collisions(w: dict[str, Any], pairs: list[tuple[str, str]]) -> list[dict[st
             continue
         try:
             v = float(intersection_volume(w[a], w[b]))
-        except Exception:  # noqa: BLE001
-            continue
+        except Exception:  # noqa: BLE001 – nie stillschweigend "frei" melden
+            raise CadError("GEOMETRY_INVALID", f"Durchdringung {a}–{b} ließ sich im Kernel nicht berechnen", ids=[a, b]) from None
         if v > EPS_VOL:
             out.append({"a": a, "b": b, "volume": round(v, 4)})
     return out

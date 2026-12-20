@@ -77,6 +77,28 @@ def _short_slice(d: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
+def short_plan(d: dict[str, Any]) -> dict[str, Any]:
+    """Druckplan kompakt: Entscheidung je Teil, Einstellungen, Schätzung."""
+    res = d.get("result")
+    out: dict[str, Any] = {"status": d.get("status")}
+    if not res:
+        return out
+    out["plan"] = {
+        "stale": res.get("stale"), "applied": res.get("applied"), "profiles": res.get("profiles"), "material": res.get("material"),
+        "parts": {pid: ({"error": p.get("error")} if not p.get("best") else {
+            "rotation": p["best"]["rotation"], "pose_changed": p.get("pose_changed"), "decision": p["best"]["decision"], "why": p["best"]["why"],
+            "festigkeit": [x["text"] for x in p["best"]["festigkeit"]["rows"]],
+            "candidates": [{"label": c["label"], "rotation": c["rotation"], "chosen": c.get("chosen"), "score": c.get("score"),
+                            **({k: c["sliced"].get(k) for k in ("time_s", "weight_g", "support_share")} if c.get("sliced") else {"error": c.get("slice_error")})}
+                           for c in p["candidates"]]}) for pid, p in res["parts"].items()},
+        "settings": [{k: s.get(k) for k in ("key", "label", "current", "value", "changed", "reason", "parts")} for s in res["settings"]],
+        "final": res.get("final"), "note": res.get("note"),
+        "next": "Liegt vor. Der Mensch übernimmt unter Drucken → Druckplan und gibt dort die 3MF aus." if not res.get("applied")
+                else "Übernommen: der Mensch kann die 3MF ausgeben.",
+    }
+    return out
+
+
 def build_tools() -> list[Tool]:
     T: list[Tool] = []
 
@@ -179,6 +201,53 @@ def build_tools() -> list[Tool]:
                            "summary": {"type": "string", "description": "Kurzbeschreibung des Vorschlags"},
                            "base_revision": {"type": "string"}, "proposal": _PROP}),
                   lambda b, a: b.request("POST", "/api/agent/build", a), read_only=False))
+
+    # ---- Bausteine, Druckregeln, Drucklage, Druckplan
+    T.append(Tool("bausteine", "Konstruktionsbausteine mit Feldern: passung, federsitz, clip, schnapphaken, rastnase, gewinde. "
+                  "Verwendung als Befehl {op:'baustein', typ, part, id, …} in bauen; wird zu gewöhnlichen Schritten aufgelöst.",
+                  _schema({}), lambda b, a: b.request("GET", "/api/bausteine")))
+    T.append(Tool("druckregeln", "Konstruktionsregeln aus dem vom Menschen gewählten Druckauftrag (Drucker, Düse, Filament): Mindestwand, "
+                  "Spiel je Sitz, Bohrungszugabe, Überhangwinkel, Brücke, Bauraum, Materialhinweise. VOR dem Konstruieren lesen.",
+                  _schema({}), lambda b, a: b.request("GET", "/api/print/rules")))
+
+    def orient(b: Any, a: dict[str, Any]) -> dict[str, Any]:
+        q = "?part=" + urllib.parse.quote(str(a.get("part", ""))) + ("&proposal=" + urllib.parse.quote(a["proposal"]) if a.get("proposal") else "")
+        r = b.request("GET", "/api/print/orient" + q)
+        if r.get("ok"):
+            d = r["data"]
+            r["data"] = {"part": d["part"], "revision": d["revision"], "loads": d.get("loads"), "note": d.get("note"), "weights": d.get("weights"),
+                         "ranking": [{k: d["rows"][i].get(k) for k in ("label", "rotation", "current", "score", "ueberhang_mm2", "auflage_mm2",
+                                                                         "hoehe_mm", "why")} | {"festigkeit": [x["urteil"] for x in d["rows"][i]["festigkeit"]["rows"]]}
+                                     for i in d["ranking"]]}
+        return r
+    T.append(Tool("drucklage", "Automatische Drucklage eines Teils: Kandidaten aus seinen ebenen Flächen, bewertet nach Stütze, Festigkeit "
+                  "(Lastfälle des Teils gegen die Schichtrichtung), Standsicherheit und Höhe. Lastfälle setzt update_part loads.",
+                  _schema({"part": {"type": "string"}, "proposal": _PROP}, ["part"]), orient))
+
+    def plan(b: Any, a: dict[str, Any]) -> dict[str, Any]:
+        import time as _t
+        cur = b.request("GET", "/api/print/plan")
+        running = cur.get("ok") and cur["data"]["status"].get("state") == "läuft"
+        fresh = cur.get("ok") and cur["data"].get("result") and not cur["data"]["result"].get("stale") and not a.get("neu")
+        if not running and not fresh:
+            r = b.request("POST", "/api/print/plan", {k: a[k] for k in ("parts", "top_n") if k in a})
+            if not r.get("ok"):
+                return r
+        t0 = _t.time()
+        while _t.time() - t0 < float(a.get("wait", 150)):
+            cur = b.request("GET", "/api/print/plan")
+            if not cur.get("ok") or cur["data"]["status"].get("state") != "läuft":
+                break
+            _t.sleep(1.0)
+        if cur.get("ok"):
+            cur["data"] = short_plan(cur["data"])
+        return cur
+    T.append(Tool("druckplan", "Druckplan berechnen und lesen (ändert nichts am Projekt): je Druckteil die besten Lagen ECHT schneiden, "
+                  "beste wählen (Festigkeit, Zeit, Stütze), Einstellungen mit Begründung empfehlen, ganzen Auftrag als 3MF berechnen. "
+                  "Übernehmen und Ausgeben macht nur der Mensch unter Drucken. Läuft er noch: erneut aufrufen.",
+                  _schema({"parts": {"type": "array", "items": {"type": "string"}}, "top_n": {"type": "integer"},
+                           "neu": {"type": "boolean", "description": "auch bei gültigem Plan neu rechnen"}, "wait": {"type": "number"}}),
+                  plan, read_only=False))
 
     # ---- Sehen und Messen (für Agenten gebaut: Bild + exakte Werte)
     view_props = {
