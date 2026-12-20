@@ -4,6 +4,7 @@ Eingaben sind reine Daten (Modell-JSON), Ausgaben sind JSON-fähige Dicts.
 """
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Any
 
@@ -283,6 +284,75 @@ def op_kinematics(model_data: dict[str, Any], drive: dict[str, float]) -> dict[s
             "matrices": {k: v.round(12).tolist() for k, v in mats.items()}}
 
 
+def op_ref_candidates(model_data: dict[str, Any], part: str, feature: str) -> dict[str, Any]:
+    """Ersatzkandidaten für einen nicht auflösbaren Kanten- oder Flächenbezug (Körper vor dem Schritt).
+
+    Liefert je Kandidat einen eindeutigen Selektor; nichts wird automatisch ersetzt (A-15).
+    """
+    from ..core.model import EdgeFeature, ShellFeature
+    from .build import AXES, KERNEL_TOL, _circle_normal, _edge_center
+    model, mb = _get(model_data)
+    pm = model.part(part)
+    f = next((x for x in pm.features if x.id == feature), None)
+    if f is None:
+        raise CadError("NOT_FOUND", f"Schritt '{feature}' nicht gefunden", ids=[part, feature])
+    pb = mb.parts[part]
+    body = pb.bodies_before.get(feature)
+    if body is None:
+        raise CadError("REFERENCE_UNRESOLVED", "Körper vor diesem Schritt nicht verfügbar (früherer Schritt fehlerhaft)",
+                       ids=[part, feature], hint="Zuerst den früheren Fehler beheben")
+    lo, hi = _bbox(body)
+
+    def lab(v: Any, k: str) -> str:
+        return f"{k.upper()}={'Minimum' if v == 'min' else 'Maximum' if v == 'max' else f'{v:g}'}"
+    out: list[dict[str, Any]] = []
+    if isinstance(f, EdgeFeature):
+        kind = "edge"
+        cur = f.edges.model_dump(mode="json")
+        for i, e in enumerate(body.edges()):
+            try:
+                sel = selector_for_edge(body, i)
+            except CadError:
+                continue
+            if sel.get("type", "line") == "line":
+                c = _edge_center(e)
+                text = f"Kante parallel {sel['parallel']}, " + ", ".join(lab(v, k) for k, v in sel["at"].items()) + f", Länge {e.length:.2f} mm"
+            else:
+                c = np.array([e.arc_center.X, e.arc_center.Y, e.arc_center.Z])
+                text = f"Kreiskante R{sel['radius']:g}, Achse {sel['parallel']}, Mitte ({', '.join(f'{x:.2f}' for x in c)})"
+            out.append({"selector": sel, "label": text, "center": [round(float(x), 4) for x in c],
+                        "same_type": sel.get("type", "line") == cur.get("type", "line") and sel["parallel"] == cur["parallel"]})
+        out.sort(key=lambda x: (not x["same_type"], x["label"]))
+        return {"kind": "edge", "part": part, "feature": feature, "current": cur, "candidates": out[:200]}
+    faces: list[dict[str, Any]] = []
+    for fc in body.faces():
+        if fc.geom_type != GeomType.PLANE:
+            continue
+        n = fc.normal_at()
+        nv = np.array([n.X, n.Y, n.Z])
+        ax = int(np.argmax(np.abs(nv)))
+        if abs(abs(nv[ax]) - 1) > 1e-9:
+            continue
+        c = fc.center()
+        cv = [c.X, c.Y, c.Z][ax]
+        at: Any = "min" if abs(cv - lo[ax]) < KERNEL_TOL * 10 else "max" if abs(cv - hi[ax]) < KERNEL_TOL * 10 else float(round(cv, 6))
+        normal = ("+" if nv[ax] > 0 else "-") + "XYZ"[ax]
+        faces.append({"selector": {"normal": normal, "at": at}, "label": f"Fläche Normale {normal}, {lab(at, 'xyz'[ax])}, {fc.area:.1f} mm²",
+                      "center": [round(float(c.X), 4), round(float(c.Y), 4), round(float(c.Z), 4)]})
+    seen, uniq = set(), []
+    for x in faces:
+        k = json.dumps(x["selector"], sort_keys=True)
+        if k not in seen:
+            seen.add(k)
+            uniq.append(x)
+    if isinstance(f, ShellFeature):
+        return {"kind": "faces", "part": part, "feature": feature, "current": [s_.model_dump(mode="json") for s_ in f.open], "candidates": uniq}
+    sk = getattr(f, "sketch", None)
+    if sk is not None and sk.plane.face is not None:
+        return {"kind": "face", "part": part, "feature": feature, "current": sk.plane.face.model_dump(mode="json"), "candidates": uniq}
+    raise CadError("SCHEMA_INVALID", f"Schritt '{feature}' hat keinen Kanten- oder Flächenbezug", ids=[part, feature])
+
+
 def op_calibration(out_dir: str, revision: str, root: str | None = None) -> dict[str, Any]:
     from .calibration import export_calibration
     return export_calibration(Path(out_dir), revision, root=Path(root) if root else None)
@@ -293,7 +363,7 @@ def op_import_probe(data: bytes, fmt: str) -> dict[str, Any]:
     return probe(data, fmt)
 
 
-OPS = {"calibration": op_calibration, "import_probe": op_import_probe, "motion": op_motion, "kinematics": op_kinematics, "build": op_build, "report": op_report, "metrics": op_metrics, "export": op_export, "testfit": op_testfit,
+OPS = {"ref_candidates": op_ref_candidates, "calibration": op_calibration, "import_probe": op_import_probe, "motion": op_motion, "kinematics": op_kinematics, "build": op_build, "report": op_report, "metrics": op_metrics, "export": op_export, "testfit": op_testfit,
        "selector": op_selector, "sketch_refs": op_sketch_refs, "measure": op_measure, "pins": op_pins, "printcheck": op_printcheck, "print_stl": op_print_stl, "ping": op_ping, "sleep": op_sleep}
 
 

@@ -265,3 +265,24 @@ def test_failed_step_returns_state_before_failure():
     assert not e["ok"] and e["failed_step"] == "f" and e["errors"][0]["code"] == "GEOMETRY_ERROR"
     assert e["fallback_metrics"]["volume"] == pytest.approx(V_BOX - math.pi * 4 * 20, rel=1e-9)
     assert e["fallback_mesh"]["indices"]
+
+
+def test_reference_candidates_offer_unique_selectors_without_auto_replace():
+    """A-15: verlorener Kantenbezug -> klarer Fehler, Kandidaten mit eindeutigen Selektoren, Neuzuordnung baut."""
+    from cadwb.geometry.ops import op_build, op_ref_candidates
+    from cadwb.geometry.build import resolve_edges  # noqa: F401
+    d = {"schema_version": 1, "units": "mm", "parameters": {"w": {"value": 90}}, "parts": [{"id": "g", "label": "G", "features": [
+        {"id": "q", "op": "box", "size": [{"ref": "w"}, 50, 30]},
+        {"id": "s", "op": "shell", "thickness": 2, "open": [{"normal": "+Z", "at": "max"}]},
+        {"id": "f", "op": "chamfer", "size": 1, "edges": {"parallel": "Z", "at": {"x": 78, "y": 2}}}]}]}
+    b = op_build(d, mesh=False)["parts"]["g"]
+    assert not b["ok"] and b["errors"][0]["code"] == "REFERENCE_UNRESOLVED" and "Keine automatische Ersatzkante" in b["errors"][0]["message"]
+    r = op_ref_candidates(d, "g", "f")
+    assert r["kind"] == "edge" and r["current"]["at"] == {"x": 78, "y": 2}
+    c = [x for x in r["candidates"] if x["selector"]["parallel"] == "Z" and x["selector"]["at"] == {"x": 88, "y": 2}]
+    assert len(c) == 1 and r["candidates"][0]["same_type"]
+    d["parts"][0]["features"][2]["edges"] = c[0]["selector"]
+    assert op_build(d, mesh=False)["parts"]["g"]["ok"]
+    # Flächenbezug (Wandung) ebenfalls
+    fr = op_ref_candidates(d, "g", "s")
+    assert fr["kind"] == "faces" and {"normal": "+Z", "at": "max"} in [x["selector"] for x in fr["candidates"]]

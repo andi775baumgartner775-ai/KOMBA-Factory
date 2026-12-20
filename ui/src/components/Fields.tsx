@@ -87,7 +87,7 @@ export function ExprField(props: {
     return (
       <span className="exprfield">
         <NumField value={v} onCommit={(n) => props.onChange(n)} testid={props.testid} />
-        <select className="bind" value="" title="An Parameter binden" onChange={(e) => e.target.value && props.onChange({ ref: e.target.value })}>
+        <select className="bind" value="" title="An Parameter binden" aria-label="An Parameter binden" data-testid={props.testid ? `${props.testid}-bind` : undefined} onChange={(e) => e.target.value && props.onChange({ ref: e.target.value })}>
           <option value="">⛓</option>
           {props.params.map((p) => <option key={p} value={p}>{p}</option>)}
         </select>

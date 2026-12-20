@@ -326,6 +326,20 @@ def create_app(state: State) -> FastAPI:
                     "matrices": b["matrices"]}
         return handle(request, fn)
 
+    @app.post("/api/reference/candidates")
+    async def post_ref_candidates(request: Request) -> JSONResponse:
+        """Ersatzkandidaten für einen verlorenen Bezug; optional auf dem Stand nach 'commands' (noch nicht übernommen)."""
+        b = await _safe_body(request)
+        if isinstance(b, JSONResponse):
+            return b
+        def fn() -> Any:
+            from ..core.commands import apply_commands, parse_commands
+            m = state.require_project().require_model()
+            if b.get("commands"):
+                m = apply_commands(m, parse_commands(b["commands"]))
+            return state.engine.call("ref_candidates", model_data=dump_model(m), part=str(b.get("part", "")), feature=str(b.get("feature", "")))
+        return handle(request, fn)
+
     @app.get("/api/dependencies")
     def get_dependencies(request: Request, id: str, proposal: str | None = None) -> JSONResponse:
         def fn() -> Any:

@@ -1217,6 +1217,106 @@ async function clickWorld(page, p, opts = {}) { const s = await screen(page, p);
       await p.close();
     });
 
+    await test("A-24", "Abnahme A: leeres Projekt → Gehäuse mit Deckel ohne KI, 80→90 mit Referenzverlust (sichtbar, reparierbar), Undo/Redo, Speichern/Öffnen, Export", async () => {
+      const dirA = init("Abnahme A", "empty");
+      let p = await open(browser, await start(dirA));
+      const model = () => JSON.parse(fs.readFileSync(path.join(dirA, "model.json"), "utf8"));
+      // Parameter Breite
+      await p.click("[data-testid=left-pane] button[title='Parameter anlegen']");
+      await p.fill("[data-testid=param-id]", "breite");
+      await p.fill("[data-testid=param-value]", "80"); await p.press("[data-testid=param-value]", "Enter");
+      let old = await rev(p); await p.click("[data-testid=dlg-param] [data-testid=tool-ok]"); await waitRevChange(p, old);
+      // Gehäuse-Grundkörper
+      await p.click("[data-testid=tool-box]");
+      await p.fill("[data-testid=tool-label]", "Gehäuse"); await p.fill("[data-testid=tool-id]", "gehaeuse");
+      for (const [a, v] of [["x", "80"], ["y", "50"], ["z", "30"]]) await p.fill(`[data-testid=box-size-${a}]`, v);
+      old = await rev(p); await p.click("[data-testid=tool-ok]"); await waitRevChange(p, old);
+      const boxId = model().parts[0].features[0].id;
+      // Breite an Parameter binden (Eigenschaften des Schritts)
+      await p.click("[data-testid=tree-gehaeuse] .grow");
+      await p.click(`[data-testid=tl-${boxId}]`);
+      old = await rev(p); await p.selectOption("[data-testid=feat-size-x-bind]", "breite"); await waitRevChange(p, old);
+      assert(JSON.stringify(model().parts[0].features[0].size[0]) === '{"ref":"breite"}', "gebunden");
+      // Wandung 2 mm, oben offen
+      await p.keyboard.press("Escape");
+      await p.click("[data-testid=tree-gehaeuse] .grow");
+      await p.click("[data-testid=tool-shell]"); await p.waitForSelector("[data-testid=dlg-shell]");
+      await p.fill("[data-testid=shell-t]", "2"); await p.press("[data-testid=shell-t]", "Enter");
+      await p.check("[data-testid=\"shell-open-+Z\"]");
+      old = await rev(p); await p.click("[data-testid=dlg-shell] [data-testid=tool-ok]"); await waitRevChange(p, old);
+      // Deckel als zweites Teil, Breite ebenfalls am Parameter
+      await p.keyboard.press("Escape");
+      await p.click("[data-testid=tool-box]");
+      await p.selectOption("[data-testid=tool-mode]", "new");
+      await p.fill("[data-testid=tool-label]", "Deckel"); await p.fill("[data-testid=tool-id]", "deckel");
+      for (const [a, v] of [["x", "80"], ["y", "50"], ["z", "2"]]) await p.fill(`[data-testid=box-size-${a}]`, v);
+      await p.fill("[data-testid=box-at-z]", "32");
+      old = await rev(p); await p.click("[data-testid=tool-ok]"); await waitRevChange(p, old);
+      const lidBox = model().parts[1].features[0].id;
+      await p.click("[data-testid=tree-deckel] .grow");
+      await p.click(`[data-testid=tl-${lidBox}]`);
+      old = await rev(p); await p.selectOption("[data-testid=feat-size-x-bind]", "breite"); await waitRevChange(p, old);
+      // Innenkante (rechts vorne, X = 78) per Maus fasen: Blick von links hinten oben in den Innenraum
+      await p.keyboard.press("Escape");
+      await p.click("[data-testid=tree-deckel] .grow"); await p.keyboard.press("v"); await p.keyboard.press("Escape");
+      await p.evaluate(() => { const v = window.__cad.viewer; const V = v.camera.position.constructor; v.setViewDir(new V(-1, 1.2, 1.6).normalize()); });
+      await p.waitForTimeout(300);
+      await clickWorld(p, [78, 2, 22]);
+      if (!(await p.locator("[data-testid=act-chamfer]").count())) { await p.screenshot({ path: path.join(__dirname, "a24-debug.png") }); throw new Error("Innenkante nicht gewählt"); }
+      await p.keyboard.press("c");
+      await p.waitForSelector("[data-testid=edge-selector]");
+      const es = await p.textContent("[data-testid=edge-selector]");
+      assert(es.includes("parallel Z") && es.includes("X = 78") && es.includes("Y = 2"), es);
+      await p.fill("[data-testid=edge-size]", "1");
+      old = await rev(p); await p.click("[data-testid=tool-ok]"); await waitRevChange(p, old);
+      const chamferId = model().parts[0].features[2].id;
+      // 80 → 90: Bezug der Fase geht verloren -> sichtbar abgewiesen, nichts übernommen
+      await p.keyboard.press("Escape");
+      const revBefore = await rev(p);
+      await p.fill("[data-testid=param-input-breite]", "90"); await p.press("[data-testid=param-input-breite]", "Enter");
+      await p.waitForSelector("[data-testid=ref-repair]", { timeout: 30000 });
+      const toast = await p.textContent("[data-testid=toast]");
+      assert(toast.includes("Keine automatische Ersatzkante") && toast.includes(chamferId) || toast.includes("trifft 0 Kante"), toast);
+      assert((await rev(p)) === revBefore && model().parameters.breite.value === 80, "nichts übernommen");
+      await p.screenshot({ path: path.join(__dirname, "abnahme-a-referenzverlust.png") });
+      // reparieren: Kandidat X = 88, Y = 2 bewusst wählen
+      await p.click("[data-testid=ref-repair]");
+      await p.waitForSelector("[data-testid=ref-list] label");
+      const labels = await p.$$eval("[data-testid=ref-list] label", (ls) => ls.map((l) => l.textContent));
+      const idx = labels.findIndex((t) => t.includes("parallel Z") && t.includes("X=88") && t.includes("Y=2,") );
+      assert(idx >= 0, labels.join(" | "));
+      await p.click(`[data-testid=ref-cand-${idx}] input`);
+      await p.screenshot({ path: path.join(__dirname, "abnahme-a-reparatur.png") });
+      old = await rev(p); await p.click("[data-testid=ref-apply]"); await waitRevChange(p, old);
+      let m = model();
+      assert(m.parameters.breite.value === 90 && m.parts[0].features[2].edges.at.x === 88, JSON.stringify(m.parts[0].features[2].edges));
+      const size = () => p.evaluate(() => fetch("/api/build?quality=preview", { headers: { "X-CAD-UI": "1" } }).then((r) => r.json()).then((j) => [j.data.parts.gehaeuse.metrics.bbox.size[0], j.data.parts.deckel.metrics.bbox.size[0]]));
+      assert(JSON.stringify(await size()) === "[90,90]", JSON.stringify(await size()));
+      // Undo / Redo (ein Schritt für Änderung + Neuzuordnung)
+      old = await rev(p); await p.click("[data-testid=undo]"); await waitRevChange(p, old);
+      assert(model().parameters.breite.value === 80 && model().parts[0].features[2].edges.at.x === 78, "Undo");
+      old = await rev(p); await p.click("[data-testid=redo]"); await waitRevChange(p, old);
+      assert(model().parameters.breite.value === 90, "Redo");
+      // Export
+      await p.click("[data-testid=export]");
+      await p.click("[data-testid=export-run]");
+      await p.waitForSelector("[data-testid=export-result]", { timeout: 60000 });
+      const ex = fs.readdirSync(path.join(dirA, "exports")).find((d) => d.startsWith("r"));
+      const files = fs.readdirSync(path.join(dirA, "exports", ex));
+      assert(files.includes("gehaeuse.stl") && files.includes("deckel.stl"), files.join(","));
+      // Speichern ist jede Übernahme (atomar); Dienst beenden, neu öffnen, Stand gleich
+      const finalRev = await rev(p);
+      await p.evaluate(() => fetch("/api/shutdown", { method: "POST", headers: { "X-CAD-UI": "1" } }));
+      await p.close();
+      await new Promise((r) => setTimeout(r, 1500));
+      p = await open(browser, await start(dirA));
+      assert((await rev(p)) === finalRev, "gleicher Stand nach Neuöffnen");
+      assert(JSON.stringify(await size()) === "[90,90]", "baut nach Neuöffnen");
+      await p.screenshot({ path: path.join(__dirname, "abnahme-a.png") });
+      await p.close();
+      return { files, revision: finalRev };
+    });
+
     await test("B-UI", "Geisto mit echtem lokalem Modell: Bitte -> Vorschlag -> Vergleich -> Annahme durch den Menschen -> Undo", async () => {
       const dirG = init("G Geisto", "enclosure");
       const pg = await open(browser, await start(dirG));

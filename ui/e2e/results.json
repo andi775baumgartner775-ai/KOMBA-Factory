@@ -1,8 +1,17 @@
 [
  {
-  "id": "A-UI",
-  "name": "Einheiten bei der Eingabe, anpassbare Kürzel mit Konfliktprüfung, Layout einklappen/ziehen/merken/zurücksetzen",
+  "id": "A-24",
+  "name": "Abnahme A: leeres Projekt → Gehäuse mit Deckel ohne KI, 80→90 mit Referenzverlust (sichtbar, reparierbar), Undo/Redo, Speichern/Öffnen, Export",
   "status": "pass",
-  "ms": 21458
+  "ms": 38627,
+  "detail": {
+   "files": [
+    "assembly.step",
+    "deckel.stl",
+    "gehaeuse.stl",
+    "manifest.json"
+   ],
+   "revision": "r96249a5b5dfa0595"
+  }
  }
 ]

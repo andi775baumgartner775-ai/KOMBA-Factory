@@ -5,6 +5,7 @@ import { ParamList, Properties, Report, Timeline, Tree, type Selection } from ".
 import { AddParamDialog, DuplicateDialog, EdgeOpDialog, ExtrudeDialog, HoleDialog, MoveDialog, PrimitiveDialog } from "./components/Tools";
 import { ImportDialog, LibraryDialog } from "./components/Library";
 import { LearningDialog } from "./components/Learning";
+import { RefRepairDialog, type Pending } from "./components/RefRepair";
 import { Errors, ExportDialog, NotesDialog, Palette, PinDialog, ProjectDialog, ProposalPanel, SettingsDialog, StartScreen, TestfitDialog, VariantDialog, VersionsDialog } from "./components/Project";
 import { fmt } from "./util";
 import { SketchEditor } from "./components/Sketch";
@@ -16,7 +17,7 @@ import { CHECK_COLORS, FEATURE_COLORS, PrintPanel, type PrintViewState } from ".
 type DialogState =
   | null | { t: "project"; mode: "open" | "new"; template?: string } | { t: "primitive"; kind: "box" | "cylinder" }
   | { t: "extrude" } | { t: "hole" } | { t: "edgeop"; op: "fillet" | "chamfer"; part: string; selector: any } | { t: "move" }
-  | { t: "dup" } | { t: "param" } | { t: "export" } | { t: "testfit" } | { t: "settings" } | { t: "notes"; pick?: Pick } | { t: "learning" } | { t: "variant" } | { t: "versions" } | { t: "library" } | { t: "import" }
+  | { t: "dup" } | { t: "param" } | { t: "export" } | { t: "testfit" } | { t: "settings" } | { t: "notes"; pick?: Pick } | { t: "learning" } | { t: "refrepair" } | { t: "variant" } | { t: "versions" } | { t: "library" } | { t: "import" }
   | { t: "pin"; pick: Pick } | { t: "palette" } | { t: "help" }
   | { t: "sketch"; edit?: { part: string; feature: string } | null; pick?: Pick | null }
   | { t: "shell"; pick?: Pick | null } | { t: "pattern" } | { t: "mirror" } | { t: "sweep" } | { t: "loft" };
@@ -36,6 +37,7 @@ export default function App() {
   const [reportOpen, setReportOpen] = useState(false);
   const [pinStatus, setPinStatus] = useState<Record<string, any>>({});
   const [sel, setSel] = useState<Selection>({});
+  const [failedRef, setFailedRef] = useState<Pending | null>(null);
   const [layout, setLayoutState] = useState<Layout>(() => loadLayout());
   const setLayout = (l: Layout) => { setLayoutState(l); try { localStorage.setItem("kf.layout", JSON.stringify(l)); } catch { /* privat */ } };
   const dragSplit = (side: "left" | "right") => (e: React.MouseEvent) => {
@@ -130,10 +132,15 @@ export default function App() {
     try {
       await api.post("/api/commands", { base_revision: base, commands: cmds, summary });
       dropPreview();
+      setFailedRef(null);
       await refresh();
       return true;
     } catch (e) {
-      if (e instanceof ApiFailure) setErrors(e.errors);
+      if (e instanceof ApiFailure) {
+        setErrors(e.errors);
+        const ref = e.errors.find((x) => x.code === "REFERENCE_UNRESOLVED" && (x.ids?.length ?? 0) >= 2);
+        setFailedRef(ref ? { cmds, summary, part: ref.ids![0], feature: ref.ids![1] } : null);
+      }
       return false;
     } finally { activity.current--; setBusy(false); }
   }, [refresh, dropPreview]);
@@ -575,7 +582,9 @@ export default function App() {
           {(errors.length > 0 || info) && (
             <div className="toast" data-testid="toast">
               {info && <div className="info" onClick={() => setInfo("")}>{info}</div>}
-              {errors.length > 0 && <><Errors errors={errors} /><button className="mini" data-testid="toast-close" onClick={() => setErrors([])}>schließen</button></>}
+              {errors.length > 0 && <><Errors errors={errors} />
+                {failedRef && <button className="primary mini" data-testid="ref-repair" onClick={() => { setErrors([]); setDialog({ t: "refrepair" }); }}>Bezug neu zuordnen…</button>}
+                <button className="mini" data-testid="toast-close" onClick={() => { setErrors([]); setFailedRef(null); }}>schließen</button></>}
             </div>
           )}
         </div>
@@ -623,6 +632,8 @@ export default function App() {
       {dialog?.t === "notes" && <NotesDialog annotations={srv.annotations} revision={revision ?? ""} update={updateAnn} onClose={() => setDialog(null)} refresh={refresh}
         at={dialog.pick ? { part: dialog.pick.part, point: dialog.pick.localPoint } : undefined} />}
       {dialog?.t === "learning" && <LearningDialog onClose={() => setDialog(null)} />}
+      {dialog?.t === "refrepair" && failedRef && <RefRepairDialog pending={failedRef} commit={commit} onClose={() => setDialog(null)}
+        onMark={(pt) => viewer.current?.setMarker(pt as any, pt as any, false)} />}
       {dialog?.t === "variant" && <VariantDialog onClose={() => setDialog(null)} />}
       {dialog?.t === "versions" && <VersionsDialog commit={commit} onClose={() => setDialog(null)} />}
       {dialog?.t === "library" && model && <LibraryDialog model={model} selectedPart={sel.part} commit={commit} onClose={() => setDialog(null)} />}

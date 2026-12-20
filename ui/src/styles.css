@@ -311,3 +311,7 @@ kbd { font: 11px var(--font-mono); background: var(--panel-2); border: 1px solid
 .main > [data-testid=split-right] { order: 4; } .main > .right { order: 5; }
 .main > .left > .side-close, .main > .right > .side-close { position: sticky; top: auto; bottom: 0; align-self: flex-end; order: 99; margin-top: auto; font-size: 14px; }
 .main > .right > .side-close { float: left; }
+
+.ref-list { max-height: 300px; overflow: auto; border: 1px solid var(--line); border-radius: var(--radius-s); }
+.ref-row { display: block; padding: 4px 8px; cursor: pointer; font-size: 12px; } .ref-row:hover { background: var(--hover); }
+.ref-row.sel { background: var(--hover); outline: 1px solid var(--accent); } .ref-row.other { color: var(--muted); }
