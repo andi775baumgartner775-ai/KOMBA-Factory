@@ -381,3 +381,6 @@ kbd { font: 11px var(--font-mono); background: var(--panel-2); border: 1px solid
 .pv-row.over label { font-weight: 600; }
 .pv-row.over input, .pv-row.over select { border-color: var(--accent); }
 .pv-unit, .pv-prof { font-size: 11.5px; }
+
+.tl-branches { display: inline-flex; gap: 4px; align-items: center; margin-right: 6px; }
+.tl-branches select { max-width: 220px; }

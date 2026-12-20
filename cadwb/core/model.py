@@ -427,6 +427,14 @@ class LibraryRef(Strict):
     measured: list[str] = Field(default_factory=list)
 
 
+class TimelineBranch(Strict):
+    """A-16: alternative Fortsetzung der Zeitachse ab Schritt `base` (nicht aktiv, wird nicht aufgebaut)."""
+    id: Id
+    label: str = Field(max_length=120)
+    base: Id
+    features: list["Feature"] = Field(default_factory=list, max_length=MAX_FEATURES)
+
+
 class Part(Strict):
     id: Id
     label: str = Field(max_length=120)
@@ -440,6 +448,9 @@ class Part(Strict):
     library: LibraryRef | None = Field(default=None, description="Bibliotheksbezug (Kauf-/Bestandsteil)")
     fit_faces: list[FaceSelector] = Field(default_factory=list, max_length=20,
                                           description="Passflächen: Druckvarianten dürfen sie nicht verändern (Prüfung beim Aufbau)")
+    branches: list[TimelineBranch] = Field(default_factory=list, max_length=20,
+                                           description="Verzweigungen der Zeitachse: inaktive Alternativen ab einem Schritt")
+    branch_label: str | None = Field(default=None, max_length=120, description="Name des aktiven Zweigs (Standard: Hauptzweig)")
 
     @model_validator(mode="after")
     def _check(self) -> "Part":
@@ -459,6 +470,25 @@ class Part(Strict):
             seen.add(f.id)
         if self.rollback is not None and self.rollback not in seen:
             raise ValueError(f"Rücksprung auf unbekannten Schritt '{self.rollback}'")
+        ids = [f.id for f in self.features]
+        bseen: set[str] = set()
+        for br in self.branches:
+            if br.id in bseen:
+                raise ValueError(f"Zweig-ID '{br.id}' doppelt")
+            bseen.add(br.id)
+            if br.base not in ids:
+                raise ValueError(f"Zweig '{br.label}' zweigt an '{br.base}' ab, der nicht (mehr) in der Zeitachse ist")
+            prefix = set(ids[:ids.index(br.base) + 1])
+            own: set[str] = set()
+            for f in br.features:
+                if f.op in START_OPS:
+                    raise ValueError(f"Zweig '{br.label}': kein Startkörper in einer Fortsetzung")
+                if f.id in prefix or f.id in own:
+                    raise ValueError(f"Zweig '{br.label}': Feature-ID '{f.id}' doppelt")
+                for ref in getattr(f, "features", None) or []:
+                    if ref not in prefix and ref not in own:
+                        raise ValueError(f"Zweig '{br.label}': '{f.id}' verweist auf '{ref}', der kein früherer Schritt ist")
+                own.add(f.id)
         return self
 
 

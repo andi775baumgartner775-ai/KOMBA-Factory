@@ -2233,6 +2233,51 @@ async function clickWorld(page, p, opts = {}) { const s = await screen(page, p);
       return { ergebnis: t.trim() };
     });
 
+    await test("A-16-UI", "Zeitachse verzweigen: Zweig ab Schritt, im Zweig ändern, zwischen Zweigen umschalten", async () => {
+      const dirB = init("Zweige", "empty");
+      const p = await open(browser, await start(dirB));
+      const r = await p.evaluate(async () => {
+        const st = await fetch("/api/state", { headers: { "X-CAD-UI": "1" } }).then((x) => x.json());
+        return fetch("/api/commands", { method: "POST", headers: { "X-CAD-UI": "1", "Content-Type": "application/json" }, body: JSON.stringify({ base_revision: st.revision, summary: "Vorbereitung", commands: [
+          { op: "add_part", part: { id: "block", label: "Block", features: [{ id: "b", op: "box", size: [40, 30, 20] }, { id: "h", op: "hole", diameter: 4, at: [10, 15, 20], through: true }] } }] }) }).then((x) => x.json());
+      });
+      assert(r.ok, JSON.stringify(r.errors));
+      await p.reload(); await p.waitForFunction(() => document.querySelector("[data-testid=revision]")?.textContent?.startsWith("r"));
+      const vol = () => p.evaluate(async () => (await fetch("/api/build?quality=preview", { headers: { "X-CAD-UI": "1" } }).then((x) => x.json())).data.parts.block.metrics.volume);
+      const v0 = await vol();
+      await p.click("[data-testid=tl-b]");
+      let old = await rev(p);
+      await p.click("[data-testid=feat-branch]");
+      await p.waitForFunction((o) => document.querySelector("[data-testid=revision]")?.textContent !== o, old);
+      await p.waitForSelector("[data-testid=tl-branch-select]");
+      // in den Zweig wechseln (Kopie der Fortsetzung), dort das Loch löschen
+      const bid = await p.evaluate(() => document.querySelector("[data-testid=tl-branch-select] option:nth-child(2)").value);
+      old = await rev(p);
+      await p.selectOption("[data-testid=tl-branch-select]", bid);
+      await p.waitForFunction((o) => document.querySelector("[data-testid=revision]")?.textContent !== o, old);
+      await p.click("[data-testid=tl-h]");
+      old = await rev(p);
+      await p.click("[data-testid=feat-delete]");
+      await p.waitForFunction((o) => document.querySelector("[data-testid=revision]")?.textContent !== o, old);
+      await p.waitForFunction(() => !document.querySelector("[data-testid=tl-h]"));
+      const v1 = await vol();
+      assert(Math.abs(v1 - 24000) < 1e-6 && v0 < 24000, `Zweig ohne Loch ${v0} ${v1}`);
+      const lab = await p.textContent("[data-testid=tl-branch-select] option:first-child");
+      assert(/Zweig ab/.test(lab), lab);
+      await p.screenshot({ path: path.join(__dirname, "zeitachse-zweige.png") });
+      // zurück zum Hauptzweig
+      old = await rev(p);
+      await p.selectOption("[data-testid=tl-branch-select]", bid);
+      await p.waitForFunction((o) => document.querySelector("[data-testid=revision]")?.textContent !== o, old);
+      await p.waitForSelector("[data-testid=tl-h]");
+      const v2 = await vol();
+      assert(Math.abs(v2 - v0) < 1e-6, `Hauptzweig ${v2}`);
+      // rückgängig: wieder im Zweig
+      await p.keyboard.press("Control+z");
+      await p.waitForFunction(() => !document.querySelector("[data-testid=tl-h]"));
+      return { v0, v1, v2 };
+    });
+
     await test("B-UI", "Geisto mit echtem lokalem Modell: Bitte -> Vorschlag -> Vergleich -> Annahme durch den Menschen -> Undo", async () => {
       const dirG = init("G Geisto", "enclosure");
       const pg = await open(browser, await start(dirG));

@@ -286,3 +286,54 @@ def test_reference_candidates_offer_unique_selectors_without_auto_replace():
     # Flächenbezug (Wandung) ebenfalls
     fr = op_ref_candidates(d, "g", "s")
     assert fr["kind"] == "faces" and {"normal": "+Z", "at": "max"} in [x["selector"] for x in fr["candidates"]]
+
+
+def test_timeline_branches_create_switch_back_and_validate():
+    """A-16: Verzweigung der Zeitachse – Alternative ab Schritt anlegen, umschalten, zurückschalten, Prüfungen."""
+    from cadwb.core.commands import apply_commands as _ac, parse_commands
+
+    def apply_commands(mm, cmds):
+        return _ac(mm, parse_commands(cmds))
+    h1 = {"id": "h1", "op": "hole", "diameter": 4, "at": [10, 15, 20], "through": True}
+    h2 = {"id": "h2", "op": "hole", "diameter": 4, "at": [30, 15, 20], "through": True}
+    one = math.pi * 4 * 20
+    m = parse_model({"schema_version": 1, "units": "mm", "parameters": {},
+                     "parts": [{"id": "t", "label": "T", "features": [BOX, h1, h2]}]})
+
+    def v(mm):
+        return build_model(mm, "r", validate_semantics(mm)).parts["t"].solid.volume
+    # Zweig ab h1 (Kopie der Fortsetzung h2), dann im Zweig h2 durch Tasche ersetzen
+    m1 = apply_commands(m, [{"op": "timeline_branch", "part": "t", "action": "create", "base": "h1", "label": "Tasche statt Loch"}])
+    br = m1.parts[0].branches[0]
+    assert br.base == "h1" and [f.id for f in br.features] == ["h2"] and v(m1) == pytest.approx(V_BOX - 2 * one, rel=1e-9)
+    m2 = apply_commands(m1, [{"op": "timeline_branch", "part": "t", "action": "switch", "branch": br.id}])
+    p2 = m2.parts[0]
+    assert p2.branch_label == "Tasche statt Loch" and p2.branches[0].label == "Hauptzweig"
+    m3 = apply_commands(m2, [{"op": "remove_feature", "part": "t", "id": "h2"},
+                             {"op": "add_feature", "part": "t", "feature": {"id": "h3", "op": "hole", "diameter": 8, "at": [30, 15, 20], "depth": 5}}])
+    assert v(m3) == pytest.approx(V_BOX - one - math.pi * 16 * 5, rel=1e-9)
+    # zurück auf den Hauptzweig: h2 wieder aktiv, die Tasche liegt im Zweig
+    m4 = apply_commands(m3, [{"op": "timeline_branch", "part": "t", "action": "switch", "branch": br.id}])
+    p4 = m4.parts[0]
+    assert [f.id for f in p4.features] == ["b", "h1", "h2"] and p4.branch_label == "Hauptzweig"
+    assert [f.id for f in p4.branches[0].features] == ["h3"] and p4.branches[0].label == "Tasche statt Loch"
+    assert v(m4) == pytest.approx(V_BOX - 2 * one, rel=1e-9)
+    # leerer Zweig ab Startkörper, umbenennen, entfernen
+    m5 = apply_commands(m4, [{"op": "timeline_branch", "part": "t", "action": "create", "base": "b", "copy_tail": False, "branch": "nackt"},
+                             {"op": "timeline_branch", "part": "t", "action": "rename", "branch": "nackt", "label": "Nur Block"}])
+    # Umschalten, das einen anderen Zweig vom Abzweigpunkt trennen würde, wird klar abgelehnt
+    with pytest.raises(CadError, match="zweigt an 'h1' ab"):
+        apply_commands(m5, [{"op": "timeline_branch", "part": "t", "action": "switch", "branch": "nackt"}])
+    m6 = apply_commands(m5, [{"op": "timeline_branch", "part": "t", "action": "remove", "branch": br.id},
+                             {"op": "timeline_branch", "part": "t", "action": "switch", "branch": "nackt"}])
+    assert v(m6) == pytest.approx(V_BOX, rel=1e-9) and m6.parts[0].branch_label == "Nur Block"
+    assert [b.id for b in m6.parts[0].branches] == ["nackt"] and [f.id for f in m6.parts[0].branches[0].features] == ["h1", "h2"]
+    # Abzweigschritt löschen, solange ein Zweig daran hängt → klare Meldung
+    with pytest.raises(CadError, match="zweigt an 'h1' ab"):
+        apply_commands(m4, [{"op": "remove_feature", "part": "t", "id": "h1"}])
+    with pytest.raises(CadError):
+        apply_commands(m4, [{"op": "timeline_branch", "part": "t", "action": "create", "base": "gibtsnicht"}])
+    # Zweige verändern den Geometrie-Cache-Schlüssel nicht
+    from cadwb.geometry.build import resolve_part
+    env = validate_semantics(m4)
+    assert resolve_part(m4.parts[0], env) == resolve_part(apply_commands(m4, [{"op": "timeline_branch", "part": "t", "action": "rename", "label": "Haupt"}]).parts[0], env)

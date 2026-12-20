@@ -203,6 +203,11 @@ export function Properties(props: {
         {(f.op.includes("sweep") || f.op.includes("loft")) && <Row label="Skizzen"><span>{f.op.includes("sweep") ? "Profil + Pfad" : `${f.sections.length} Querschnitte${f.ruled ? ", regelflächig" : ""}`}</span></Row>}
         <div className="btnrow">
           {part.features[0].id !== f.id && <button data-testid="feat-suppress" onClick={() => props.commit([{ op: "update_feature", part: part.id, id: f.id, set: { suppressed: f.suppressed ? null : true } }], f.suppressed ? `${f.id} aktiviert` : `${f.id} unterdrückt`)}>{f.suppressed ? "Aktivieren" : "Unterdrücken"}</button>}
+          <button data-testid="feat-branch" title="Alternative Fortsetzung ab diesem Schritt anlegen (Kopie der folgenden Schritte); umschalten in der Zeitachse"
+            onClick={() => props.commit([{ op: "timeline_branch", part: part.id, action: "create", base: f.id, label: `Zweig ab ${f.label ?? f.id}` }], `Zweig ab ${f.id} angelegt`)}>Zweig ab hier</button>
+          {(part.branches ?? []).filter((b: any) => b.base === f.id).map((b: any) => <span key={b.id} className="small" data-testid={`feat-branch-${b.id}`}>
+            ⑂ {b.label} <button className="mini" data-testid={`feat-branch-switch-${b.id}`} onClick={() => props.commit([{ op: "timeline_branch", part: part.id, action: "switch", branch: b.id }], `Zweig „${b.label}“ aktiviert`)}>aktivieren</button>
+            <button className="mini" onClick={() => props.commit([{ op: "timeline_branch", part: part.id, action: "remove", branch: b.id }], `Zweig „${b.label}“ entfernt`)}>entfernen</button></span>)}
           <button data-testid="feat-rollback" onClick={() => props.commit([{ op: "update_part", id: part.id, rollback: part.rollback === f.id ? "" : f.id }], part.rollback === f.id ? "Rücksprung aufgehoben" : `Rücksprung auf ${f.id}`)}>{part.rollback === f.id ? "Rücksprung aufheben" : "Rücksprung hierher"}</button>
           {f.sketch && <button data-testid="feat-edit-sketch" onClick={props.actions.editSketch}>Skizze bearbeiten</button>}
           {f.op !== "fillet" && f.op !== "chamfer" && !f.sketch && <button onClick={props.actions.move}>Verschieben (M)</button>}
@@ -276,13 +281,21 @@ export function resolve(e: any, vals: Record<string, number>): number | undefine
 }
 
 // ------------------------------------------------------------ Feature-Leiste (Timeline)
-export function Timeline(props: { model: any; build: BuildData | null; sel: Selection; setSel: (s: Selection) => void }) {
+export function Timeline(props: { model: any; build: BuildData | null; sel: Selection; setSel: (s: Selection) => void; commit?: (c: any[], label: string) => void }) {
   const part = props.model.parts.find((p: any) => p.id === props.sel.part) ?? props.model.parts[0];
   if (!part) return <div className="timeline muted small">Keine Teile</div>;
   const b = props.build?.parts[part.id];
   return (
     <div className="timeline" data-testid="timeline">
       <span className="tl-part">{part.label}:</span>
+      {(part.branches?.length > 0) && <span className="tl-branches" data-testid="tl-branches">
+        <select data-testid="tl-branch-select" value="" title="Zweige der Zeitachse: Alternative aktivieren"
+          onChange={(e) => { const b = part.branches.find((x: any) => x.id === e.target.value); if (b && props.commit) props.commit([{ op: "timeline_branch", part: part.id, action: "switch", branch: b.id }], `Zweig „${b.label}“ aktiviert`); }}>
+          <option value="">⑂ {part.branch_label ?? "Hauptzweig"}</option>
+          {part.branches.map((b: any) => <option key={b.id} value={b.id}>→ {b.label} (ab {b.base}, {b.features?.length ?? 0} Schritte)</option>)}
+        </select>
+        <button className="mini" data-testid="tl-branch-rename" title="Aktiven Zweig umbenennen" onClick={() => { const l = window.prompt("Name des aktiven Zweigs", part.branch_label ?? "Hauptzweig"); if (l && props.commit) props.commit([{ op: "timeline_branch", part: part.id, action: "rename", label: l }], "Zweig umbenannt"); }}>✎</button>
+      </span>}
       {part.features.map((f: any, i: number) => {
         const st = b?.steps.find((s: any) => s.id === f.id);
         const bad = st && !st.ok;

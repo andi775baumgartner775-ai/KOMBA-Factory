@@ -1,11 +1,13 @@
 [
  {
-  "id": "B-UI",
-  "name": "Geisto mit echtem lokalem Modell: Bitte -> Vorschlag -> Vergleich -> Annahme durch den Menschen -> Undo",
+  "id": "A-16-UI",
+  "name": "Zeitachse verzweigen: Zweig ab Schritt, im Zweig ändern, zwischen Zweigen umschalten",
   "status": "pass",
-  "ms": 126244,
+  "ms": 14246,
   "detail": {
-   "answer": "Ich schlage vor, die Gehäusebreite (width) auf 90 mm zu ändern.\n\nPrüfstatus: Validiert (alle Anforderungen erfüllt).\nUnsicherheiten: Keine.\nVorschlags-ID: p-202"
+   "v0": 23748.672588,
+   "v1": 24000,
+   "v2": 23748.672588
   }
  }
 ]

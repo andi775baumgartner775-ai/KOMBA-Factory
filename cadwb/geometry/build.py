@@ -92,7 +92,7 @@ def resolve_part(part: Part, env: Env) -> dict[str, Any]:
         if isinstance(v, list):
             return [r(x) for x in v]
         return v
-    return r(part.model_dump(mode="json", exclude={"label", "color", "material_label"}))
+    return r(part.model_dump(mode="json", exclude={"label", "color", "material_label", "branches", "branch_label"}))
 
 
 @dataclass

@@ -759,7 +759,7 @@ export default function App() {
             : <div className="warnbox">Schreibgeschützt: {srv.project.read_only_reason}</div>)}
         </div>
       </div>
-      {model && <Timeline model={model} build={shown} sel={sel} setSel={setSel} />}
+      {model && <Timeline model={model} build={shown} sel={sel} setSel={setSel} commit={commit} />}
       <Report report={report} stale={reportStale} open={reportOpen} toggle={() => setReportOpen(!reportOpen)} onRun={loadReport} />
       <div className="statusbar" data-testid="statusbar">
         <span>Revision <b data-testid="revision">{revision}</b></span>

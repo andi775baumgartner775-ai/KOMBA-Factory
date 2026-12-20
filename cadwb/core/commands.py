@@ -69,6 +69,18 @@ class UpdatePart(_Cmd):
     fit_faces: list[dict[str, Any]] | None = Field(default=None, max_length=20, description="Passflächen ersetzen ([] = keine)")
 
 
+class TimelineBranchCmd(_Cmd):
+    """A-16: Zeitachse verzweigen. create: Alternative ab Schritt `base` anlegen (Kopie der aktuellen Fortsetzung oder leer);
+    switch: Zweig aktivieren (die bisherige Fortsetzung wird selbst zum Zweig); rename; remove (nur inaktive)."""
+    op: Literal["timeline_branch"]
+    part: Id
+    action: Literal["create", "switch", "rename", "remove"]
+    branch: Id | None = None
+    base: Id | None = None
+    label: str | None = Field(default=None, max_length=120)
+    copy_tail: bool = True
+
+
 class RemovePart(_Cmd):
     op: Literal["remove_part"]
     id: Id
@@ -152,7 +164,7 @@ class SetManualCheck(_Cmd):
 
 
 Command = Annotated[Union[AddParameter, SetParameter, SetParameterMeta, RemoveParameter, AddPart, UpdatePart,
-                          RemovePart, DuplicatePart, AddFeature, UpdateFeature, RemoveFeature, SetPose, SetAssemblyItem, RemoveAssemblyItem, SetJointValue,
+                          RemovePart, DuplicatePart, TimelineBranchCmd, AddFeature, UpdateFeature, RemoveFeature, SetPose, SetAssemblyItem, RemoveAssemblyItem, SetJointValue,
                           SetSettings, SetRequirement, RemoveRequirement, SetManualCheck],
                     Field(discriminator="op")]
 
@@ -249,6 +261,51 @@ def _new_feature_id(existing: set[str], base: str) -> str:
     return f"{base}_{i}"
 
 
+def _timeline_branch(data: dict[str, Any], c: Any, path: str) -> None:
+    p = _find_part(data, c.part, path)
+    brs = p.setdefault("branches", [])
+    ids = [f["id"] for f in p["features"]]
+
+    def find(bid: Any) -> dict[str, Any]:
+        for b in brs:
+            if b["id"] == bid:
+                return b
+        raise CadError("NOT_FOUND", f"Zweig '{bid}' nicht gefunden", path=path, ids=[c.part, str(bid)])
+    if c.action == "create":
+        if c.base not in ids:
+            raise CadError("NOT_FOUND", f"Schritt '{c.base}' nicht in der Zeitachse", path=path, ids=[c.part, str(c.base)])
+        bid = c.branch or f"zweig{len(brs) + 1}"
+        n = len(brs) + 1
+        while any(b["id"] == bid for b in brs):
+            n += 1
+            bid = f"zweig{n}"
+        tail = p["features"][ids.index(c.base) + 1:] if c.copy_tail else []
+        brs.append({"id": bid, "label": c.label or f"Zweig {n}", "base": c.base, "features": [dict(f) for f in tail]})
+    elif c.action == "rename":
+        if c.label is None:
+            raise CadError("SCHEMA_INVALID", "label fehlt", path=path)
+        if c.branch is None:
+            p["branch_label"] = c.label
+        else:
+            find(c.branch)["label"] = c.label
+    elif c.action == "remove":
+        b = find(c.branch)
+        brs.remove(b)
+    else:  # switch
+        b = find(c.branch)
+        k = ids.index(b["base"]) + 1 if b["base"] in ids else None
+        if k is None:
+            raise CadError("NOT_FOUND", f"Abzweigschritt '{b['base']}' fehlt", path=path, ids=[c.part, b["base"]])
+        current = p["features"][k:]
+        brs[brs.index(b)] = {"id": b["id"], "label": p.get("branch_label") or "Hauptzweig", "base": b["base"], "features": current}
+        p["features"] = p["features"][:k] + b.get("features", [])
+        p["branch_label"] = b["label"]
+        if p.get("rollback") and p["rollback"] not in [f["id"] for f in p["features"]]:
+            p.pop("rollback")
+    if not brs:
+        p.pop("branches", None)
+
+
 def apply_commands(model: Model, commands: list[Any], origin: Literal["user", "agent"] = "user") -> Model:
     """Wendet einen Stapel an. Liefert ein neues, semantisch gültiges Modell oder wirft CadError."""
     data = copy.deepcopy(dump_model(model))
@@ -339,6 +396,8 @@ def apply_commands(model: Model, commands: list[Any], origin: Literal["user", "a
                 p.pop("rollback", None)
             elif c.rollback is not None:
                 p["rollback"] = c.rollback
+        elif op == "timeline_branch":
+            _timeline_branch(data, c, path)
         elif op == "remove_part":
             p = _find_part(data, c.id, path)
             users = _assembly_users(data, c.id)
