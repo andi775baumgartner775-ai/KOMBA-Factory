@@ -246,7 +246,18 @@ def op_printcheck(model: Any, mb: ModelBuild, tess_cache: dict[Any, Any], thresh
         if mesh is None:
             mesh = tessellate_solid(pb.solid, quality)
             tess_cache[tk] = mesh
-        prn = mb.matrices[p.id]["print"]
+        # ARCH-11/E-02: das Teil in seiner Drucklage und jede Instanz mit eigener Drucklage
+        targets = [(p.id, None, mb.matrices[p.id]["print"])]
+        targets += [(iid, iid, inf["print"]) for iid, inf in mb.instances.items() if inf["part"] == p.id and "print" in inf]
+        for key, inst, prn in targets:
+            parts[key] = _check_target(p, pb, mesh, prn, inst, threshold_deg, limits, lw)
+    unchecked = [] if lw else [UNCHECKED_WALLS]
+    return {"revision": mb.revision, "parts": parts, "categories": CATEGORIES, "unchecked": unchecked,
+            "threshold_deg": threshold_deg, "limits": limits, "walls": walls, "kind": "prognose"}
+
+
+def _check_target(p: Any, pb: Any, mesh: dict[str, Any], prn: np.ndarray, inst: str | None, threshold_deg: float | None,
+                  limits: dict[str, Any] | None, lw: float | None) -> dict[str, Any]:
         res = part_printcheck(mesh, prn, threshold_deg, limits)
         # Brücken (B-Rep in Drucklage): ihre Dreiecke zählen nicht mehr als Überhang
         moved = apply_matrix(pb.solid, prn)
@@ -273,10 +284,8 @@ def op_printcheck(model: Any, mb: ModelBuild, tess_cache: dict[Any, Any], thresh
             _set("zu_duenn", tw["tri"]["zu_duenn"])
             _set("duenn", tw["tri"]["duenn"])
             res["thin_walls"] = {"spots": tw["spots"], "min_mm": tw["min"], "line_width": lw}
-        parts[p.id] = {"ok": True, "label": p.label, **res}
-    unchecked = [] if lw else [UNCHECKED_WALLS]
-    return {"revision": mb.revision, "parts": parts, "categories": CATEGORIES, "unchecked": unchecked,
-            "threshold_deg": threshold_deg, "limits": limits, "walls": walls, "kind": "prognose"}
+        return {"ok": True, "label": p.label if inst is None else f"{p.label or p.id} ({inst})", "part": p.id, "instance": inst,
+                "print_matrix": np.asarray(prn).round(9).tolist(), **res}
 
 
 def write_print_stls(model: Any, mb: ModelBuild, out_dir: Path, parts: list[str] | None) -> dict[str, Any]:
@@ -286,9 +295,21 @@ def write_print_stls(model: Any, mb: ModelBuild, out_dir: Path, parts: list[str]
     out_dir.mkdir(parents=True, exist_ok=True)
     files = []
     for i, p in enumerate(model.parts):
-        if p.role != "print" or (parts is not None and p.id not in parts):
+        if p.role != "print":
             continue
         pb = mb.parts[p.id]
+        for iid, inf in mb.instances.items():  # Instanzen mit eigener Drucklage als eigene Objekte (eigene Auswahl)
+            if inf["part"] != p.id or "print" not in inf or (parts is not None and iid not in parts):
+                continue
+            ips = apply_matrix(pb.solid, inf["print"])
+            fi = out_dir / f"teil_{i:02d}_{iid}.stl"
+            fi.write_bytes(stl_bytes(ips))
+            lo, hi = _bbox(ips)
+            files.append({"id": iid, "part": p.id, "label": f"{p.label or p.id} ({iid})", "file": fi.name, "instance": iid,
+                          "bbox_min": [round(float(x), 6) for x in lo], "bbox_max": [round(float(x), 6) for x in hi],
+                          "print_matrix": inf["print"].round(9).tolist()})
+        if parts is not None and p.id not in parts:
+            continue
         ps = apply_matrix(pb.solid, mb.matrices[p.id]["print"])
         f = out_dir / f"teil_{i:02d}.stl"
         f.write_bytes(stl_bytes(ps))
@@ -297,7 +318,8 @@ def write_print_stls(model: Any, mb: ModelBuild, out_dir: Path, parts: list[str]
             raise CadError("GEOMETRY_INVALID", f"Druck-STL von '{p.id}' ist nicht geschlossen", ids=[p.id])
         lo, hi = _bbox(ps)
         files.append({"id": p.id, "label": p.label, "file": f.name, "bbox_min": [round(float(x), 6) for x in lo],
-                      "bbox_max": [round(float(x), 6) for x in hi]})
+                      "bbox_max": [round(float(x), 6) for x in hi], "instance": None,
+                      "print_matrix": mb.matrices[p.id]["print"].round(9).tolist()})
     if not files:
         raise CadError("NOT_FOUND", "Keine Druckteile ausgewählt")
     return {"revision": mb.revision, "files": files}

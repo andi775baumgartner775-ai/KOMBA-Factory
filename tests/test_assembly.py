@@ -275,3 +275,23 @@ def test_instance_has_own_print_pose_independent_of_assembly(tmp_path):
     bom = next(f for f in r["files"] if "stueckliste" in f.lower() or f.endswith(".csv"))
     txt = (tmp_path / "out" / bom).read_text(encoding="utf-8-sig")
     assert any(";3;" in ln or ",3," in ln for ln in txt.splitlines() if "lasche" in ln.lower()), txt  # Anzahl 3 (Teil + 2 Instanzen)
+
+
+def test_print_analyses_carry_instance_and_print_transform():
+    """ARCH-11: Schnellprüfung und Engine-Eingabe führen Instanzen mit eigener Drucklage samt Drucktransformation."""
+    from cadwb.geometry.ops import op_printcheck, op_print_stl
+    d = M([box("lasche", (30, 10, 2))], {"instances": [
+        {"id": "i1", "part": "lasche", "pose": {"translation": [0, 40, 0]}, "print_pose": {"rotation": [90, 0, 0]}},
+        {"id": "i2", "part": "lasche", "pose": {"translation": [0, 80, 0]}}]})
+    pc = op_printcheck(d, threshold_deg=45)
+    assert set(pc["parts"]) == {"lasche", "i1"} and pc["revision"]
+    a, b = pc["parts"]["lasche"], pc["parts"]["i1"]
+    assert a["instance"] is None and b["instance"] == "i1" and b["part"] == "lasche"
+    assert a["print_matrix"] != b["print_matrix"]
+    assert b["print_size"] == pytest.approx([30, 2, 10], abs=1e-3) and a["print_size"] == pytest.approx([30, 10, 2], abs=1e-3)
+    import tempfile
+    with tempfile.TemporaryDirectory() as t:
+        r = op_print_stl(d, out_dir=t, parts=["lasche"])
+        assert [f["id"] for f in r["files"]] == ["lasche"]
+        r = op_print_stl(d, out_dir=t, parts=None)
+        assert {f["id"]: f["instance"] for f in r["files"]} == {"lasche": None, "i1": "i1"} and r["revision"]

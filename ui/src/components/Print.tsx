@@ -279,7 +279,7 @@ export function PrintPanel(props: { revision: string | null; readOnly: boolean; 
         </>}
       </div>
 
-      {check && fert?.threshold_deg != null && <OrientationCompare parts={Object.entries(check.parts).filter(([, v]: any) => v.ok).map(([id, v]: any) => ({ id, label: v.label ?? id }))}
+      {check && fert?.threshold_deg != null && <OrientationCompare parts={Object.entries(check.parts).filter(([, v]: any) => v.ok && !v.instance).map(([id, v]: any) => ({ id, label: v.label ?? id }))}
         readOnly={props.readOnly} commit={props.commit} revision={props.revision} focus={orientFocus} />}
       {check && <Findings revision={props.revision} profile={fert?.settings?.process ?? null} profileKey={`${fert?.profile_state}:${fert?.fingerprint ?? ""}`} actions={props.findingActions} sliceKey={slice?.result?.key ?? null}
         onOrient={(part) => setOrientFocus({ part, n: (orientFocus?.n ?? 0) + 1 })} />}
