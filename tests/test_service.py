@@ -425,3 +425,78 @@ def test_leitfall3_finding_probe_measure_compare_confirm(tmp_path, worker, monke
     assert cmp_["before"]["clearance_mm"] == pytest.approx(0.1, abs=1e-6) and cmp_["after"]["clearance_mm"] == pytest.approx(0.4, abs=1e-6)
     assert cmp_["after"]["cause_kind"] == "vermutet" and cmp_["same_conditions"] is True
     st.project.close()
+
+
+def test_one_writer_while_desktop_and_two_cli_agents_work_in_parallel(tmp_path):
+    """ARCH-06: App läuft, zwei CLI-Agenten schlagen gleichzeitig vor, der Mensch ändert gleichzeitig in der UI.
+    Alles geht durch den einen Dienst: keine zweite Schreibinstanz, model.json entspricht immer dem Dienststand."""
+    import http.cookiejar
+    import urllib.request
+    from concurrent.futures import ThreadPoolExecutor
+    root = create_project(tmp_path / "Parallel", "plate")
+    proc = subprocess.Popen([sys.executable, "-m", "cadwb.service.launcher", str(root), "--no-browser", "--print-url"],
+                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8")
+    try:
+        url = proc.stdout.readline().strip()
+        base = url.split("/launch")[0]
+        jar = http.cookiejar.CookieJar()
+        op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
+        op.open(url).read()
+
+        def ui(method, path, body=None):
+            req = urllib.request.Request(base + path, data=None if body is None else json.dumps(body).encode(), method=method,
+                                         headers={"X-CAD-UI": "1", "Content-Type": "application/json"})
+            return json.loads(op.open(req).read())
+        rev0 = ui("GET", "/api/state")["revision"]
+        files = []
+        for i in range(2):
+            f = tmp_path / f"v{i}.json"
+            f.write_text(json.dumps({"base_revision": rev0, "summary": f"Agent {i}",
+                                     "commands": [{"op": "set_parameter", "id": "hole_d", "value": 6 + i}]}), encoding="utf-8")
+            files.append(f)
+
+        def cli(f):
+            return subprocess.run([sys.executable, "-m", "cadwb.cli.main", "--json", "-C", str(root), "propose", "-f", str(f)],
+                                  capture_output=True, text=True, encoding="utf-8", timeout=180)
+
+        def human():
+            return ui("POST", "/api/commands", {"base_revision": rev0, "commands": [{"op": "set_parameter", "id": "width", "value": 77}]})
+        with ThreadPoolExecutor(3) as ex:
+            futs = [ex.submit(cli, f) for f in files] + [ex.submit(human)]
+            res = [f.result() for f in futs]
+        assert res[2]["ok"]
+        stale = []
+        for i, r in enumerate(res[:2]):
+            assert "Verbunden mit laufender App" in r.stderr, r.stderr
+            env = json.loads(r.stdout)
+            # entweder vor der Änderung des Menschen angenommen, oder sauber als veraltet abgelehnt (v1-Exitcode 3)
+            assert (r.returncode == 0 and env["ok"]) or (r.returncode == 3 and env["errors"][0]["code"] == "REVISION_CONFLICT"), r.stdout
+            if r.returncode == 3:
+                stale.append(i)
+        # abgelehnte Agenten lesen den neuen Stand und schlagen erneut vor
+        rev1 = ui("GET", "/api/state")["revision"]
+        for i in stale:
+            d = json.loads(files[i].read_text(encoding="utf-8")); d["base_revision"] = rev1
+            files[i].write_text(json.dumps(d), encoding="utf-8")
+            r = cli(files[i])
+            assert r.returncode == 0, r.stdout
+        st = ui("GET", "/api/state")
+        props = ui("GET", "/api/proposals")["data"]
+        items = props if isinstance(props, list) else props.get("proposals", props.get("items", []))
+        assert sorted(p["summary"] for p in items) == ["Agent 0", "Agent 1"]
+        on_disk = json.loads((root / "model.json").read_text(encoding="utf-8"))
+        assert on_disk["parameters"]["width"]["value"] == 77
+        assert on_disk["parameters"]["hole_d"]["value"] == 4, "Vorschlag ändert nichts"
+        assert st["revision"] != rev0
+        # Die CLI kann das Projekt nicht an der App vorbei öffnen
+        from cadwb.core.errors import CadError
+        from cadwb.service.project import Project
+        from cadwb.service.worker import InProcessEngine
+        with pytest.raises(CadError) as e:
+            Project(root, InProcessEngine())
+        assert e.value.code == "LOCK_BUSY"
+        ui("POST", "/api/shutdown", {})
+        proc.wait(timeout=20)
+    finally:
+        if proc.poll() is None:
+            proc.kill()

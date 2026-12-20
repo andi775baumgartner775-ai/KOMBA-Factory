@@ -334,3 +334,49 @@ def test_diff_shows_requirements_checks_and_size_deltas(tmp_path, worker, fake_l
         assert d["check_summary_old"]["pass"] > d["check_summary_new"]["pass"]
     finally:
         st.project.close()
+
+
+def test_geisto_and_external_agent_work_overlapping_on_same_state(tmp_path, worker, fake_llm):
+    """B-04: Geisto läuft, während ein externer Agent (CLI/MCP-Rolle) vorschlägt und der Mensch einen Pin setzt.
+    Beide arbeiten zeitlich überlappend am selben Dienst und Projektstand, sehen denselben Pin, keiner übernimmt etwas."""
+    gate = threading.Event()
+    go = threading.Event()
+
+    def slow_second_look(b):
+        gate.set()          # Geisto „denkt“: jetzt arbeiten Mensch und externer Agent
+        assert go.wait(30)
+        return _call("kontext", {})
+    _Fake.script = [
+        lambda b: _call("kontext", {}),
+        slow_second_look,
+        lambda b: _call("vorschlag_anlegen", {"base_revision": _last_tool(b)["revision"], "summary": "Geisto: Breite 95",
+                                              "commands": [{"op": "set_parameter", "id": "width", "value": 95}]}),
+        lambda b: {"role": "assistant", "content": "Pin gesehen, Vorschlag angelegt."},
+    ]
+    st, c, agent = _svc(tmp_path, worker, fake_llm)
+    try:
+        before = (st.project.root / "model.json").read_bytes()
+        assert c.post("/api/assistant", json={"prompt": "Schau dir den Pin an"}).json()["ok"]
+        assert gate.wait(30)
+        assert c.get("/api/assistant").json()["data"]["job"]["state"] == "läuft"
+        pin = c.post("/api/annotations", json={"action": "add_pin", "pin": {"part": "case", "point": [80, 25, 12], "normal": [1, 0, 0],
+                                                                            "comment": "hier zu eng"}}).json()
+        assert pin["ok"], pin
+        ctx = agent.get("/api/context").json()
+        pid = ctx["data"]["open_pins"][0]["id"]
+        ext = agent.post("/api/proposals", json={"base_revision": ctx["revision"], "summary": "Extern: Höhe 30",
+                                                 "commands": [{"op": "set_parameter", "id": "height", "value": 30}]}).json()
+        assert ext["ok"], ext
+        assert c.get("/api/assistant").json()["data"]["job"]["state"] == "läuft", "überlappend"
+        go.set()
+        j = _wait(c)
+        assert j["state"] == "fertig", j
+        # Geisto hat im zweiten Blick denselben Pin gesehen wie der externe Agent
+        second = json.loads([m for m in _Fake.seen[2]["messages"] if m["role"] == "tool"][-1]["content"])
+        assert pid in [x["id"] for x in second["data"]["open_pins"]] and second["revision"] == ctx["revision"]
+        props = c.get("/api/proposals").json()["data"]
+        assert sorted(p["summary"] for p in props) == ["Extern: Höhe 30", "Geisto: Breite 95"]
+        assert (st.project.root / "model.json").read_bytes() == before  # nur Vorschläge, keine Übernahme
+    finally:
+        go.set()
+        st.project.close()
