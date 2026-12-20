@@ -1,7 +1,7 @@
 {
  "state": "fertig",
  "prompt": "Mach das Gehäuse 90 mm breit (Parameter width).",
- "model": "gemma-4-12b-it-qat",
+ "model": "inkling-2-mini",
  "endpoint": "http://127.0.0.1:1234/v1",
  "log": [
   {
@@ -15,25 +15,38 @@
    "ok": true,
    "errors": [],
    "proposal": null,
-   "t": 43.5
+   "t": 14.2
   },
   {
    "type": "denkt",
    "step": 2,
-   "t": 43.5
+   "t": 14.2
+  },
+  {
+   "type": "werkzeug",
+   "name": "befehle",
+   "ok": true,
+   "errors": [],
+   "proposal": null,
+   "t": 50.6
+  },
+  {
+   "type": "denkt",
+   "step": 3,
+   "t": 50.6
   },
   {
    "type": "werkzeug",
    "name": "vorschlag_anlegen",
    "ok": true,
    "errors": [],
-   "proposal": "p-20261220-175346-68cb",
-   "t": 68.1
+   "proposal": "p-20261220-213528-1306",
+   "t": 101.6
   },
   {
    "type": "denkt",
-   "step": 3,
-   "t": 68.1
+   "step": 4,
+   "t": 101.6
   },
   {
    "type": "werkzeug",
@@ -41,21 +54,21 @@
    "ok": true,
    "errors": [],
    "proposal": null,
-   "t": 80.2
+   "t": 115.4
   },
   {
    "type": "denkt",
-   "step": 4,
-   "t": 80.2
+   "step": 5,
+   "t": 115.4
   }
  ],
- "started": 1797785558.2453287,
+ "started": 1797798827.0065892,
  "mode": "assistiert",
- "session": "s17523800",
- "answer": "Ich schlage vor, die Gehäusebreite (`width`) von 80 mm auf 90 mm zu ändern.\n\n**Prüfstatus:** Validiert (alle Anforderungen erfüllt).\n**Unsicherheiten:** Keine.\n**Vorschlags-ID:** p-20261220-175346-68cb",
+ "session": "s21334700",
+ "answer": "Vorschlag erstellt und geprüft – nichts wurde direkt geändert.\n\n**Was vorgeschlagen wird:**\n- Parameter `width` (Gehäuse Breite X): 80,0 mm → **90,0 mm** (+10 mm)\n- Abgeleitete Werte: Innenraum Breite 76,0 → 86,0 mm; Zentrierrand außen 75,6 → 85,6 mm, innen 72,4 → 82,4 mm\n- Gehäuse: 80×50×25 mm → 90×50×25 mm (Volumen +1.920 mm³); Deckel entsprechend auf 90 mm Breite\n\n**Prüfstatus:** Vorschlag gültig, alle harten Anforderungen bestehen weiterhin (12 pass / 0 fail, 3 unknown unverändert – u. a. Passung des Deckels nach Testdruck bleibt manuell zu prüfen). Keine Warnungen, keine gesperrten Parameter berührt.\n\n**Offene Unsicherheit:** Das Spiel pro Seite ist ein Testwert (0,2 mm); die tatsächliche Passung des Deckels sollte nach dem Druck verifiziert werden.\n\nVorschlag-ID: `p-20261220-213528-1306` – Entscheidung liegt bei dir in der App.",
  "proposals": [
-  "p-20261220-175346-68cb"
+  "p-20261220-213528-1306"
  ],
- "steps": 4,
- "seconds": 105.4
+ "steps": 5,
+ "seconds": 212.8
 }

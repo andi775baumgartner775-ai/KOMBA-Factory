@@ -1368,6 +1368,29 @@
           "maxItems": 20,
           "title": "Fit Faces",
           "type": "array"
+        },
+        "branches": {
+          "description": "Verzweigungen der Zeitachse: inaktive Alternativen ab einem Schritt",
+          "items": {
+            "$ref": "#/$defs/TimelineBranch"
+          },
+          "maxItems": 20,
+          "title": "Branches",
+          "type": "array"
+        },
+        "branch_label": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Name des aktiven Zweigs (Standard: Hauptzweig)",
+          "title": "Branch Label"
         }
       },
       "required": [
@@ -2281,6 +2304,18 @@
           "title": "Fixed",
           "type": "boolean"
         },
+        "source": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SkSource"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Assoziativ projizierte Körperkante (nur Linie/Kreis)"
+        },
         "type": {
           "const": "arc",
           "title": "Type",
@@ -2358,6 +2393,18 @@
           "description": "Unbeweglich (z. B. projizierte Kante)",
           "title": "Fixed",
           "type": "boolean"
+        },
+        "source": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SkSource"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Assoziativ projizierte Körperkante (nur Linie/Kreis)"
         },
         "type": {
           "const": "circle",
@@ -2501,6 +2548,18 @@
           "title": "Fixed",
           "type": "boolean"
         },
+        "source": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SkSource"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Assoziativ projizierte Körperkante (nur Linie/Kreis)"
+        },
         "type": {
           "const": "line",
           "title": "Type",
@@ -2564,6 +2623,18 @@
           "title": "Fixed",
           "type": "boolean"
         },
+        "source": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SkSource"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Assoziativ projizierte Körperkante (nur Linie/Kreis)"
+        },
         "type": {
           "const": "point",
           "title": "Type",
@@ -2590,6 +2661,34 @@
         "at"
       ],
       "title": "SkPoint",
+      "type": "object"
+    },
+    "SkSource": {
+      "additionalProperties": false,
+      "description": "A-03: assoziative Projektion. Die Körperkante (Gerade oder Kreis) des Körpers vor dem Schritt, die `near`\n(Weltpunkt bei der Auswahl) am nächsten liegt, wird bei jedem Aufbau neu in die Skizzenebene projiziert.",
+      "properties": {
+        "near": {
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Near",
+          "type": "array"
+        }
+      },
+      "required": [
+        "near"
+      ],
+      "title": "SkSource",
       "type": "object"
     },
     "Sketch": {
@@ -2642,7 +2741,7 @@
     },
     "SketchPlane": {
       "additionalProperties": false,
-      "description": "Skizzenebene. XY: u=X, v=Y; XZ: u=X, v=Z; YZ: u=Y, v=Z. 'offset' ist die Weltkoordinate entlang der\nNormalenachse (Z, Y bzw. X). Mit 'face' wird die Lage aus einer Fläche des Körpers bestimmt (assoziativ).",
+      "description": "Skizzenebene. XY: u=X, v=Y; XZ: u=X, v=Z; YZ: u=Y, v=Z. 'offset' ist die Weltkoordinate entlang der\nNormalenachse (Z, Y bzw. X). Mit 'face' wird die Lage aus einer Fläche des Körpers bestimmt (assoziativ),\nmit 'tilted' aus einer beliebig geneigten ebenen Fläche.",
       "properties": {
         "base": {
           "default": "XY",
@@ -2661,6 +2760,17 @@
           "anyOf": [
             {
               "$ref": "#/$defs/FaceSelector"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "tilted": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TiltedFace"
             },
             {
               "type": "null"
@@ -2738,6 +2848,232 @@
         "path"
       ],
       "title": "SweepFeature",
+      "type": "object"
+    },
+    "TiltedFace": {
+      "additionalProperties": false,
+      "description": "A-03: beliebig geneigte ebene Fläche. Gewählt wird die ebene Fläche des Körpers mit dieser (äußeren) Normale,\ndie `near` am nächsten liegt; Lage und Ausrichtung folgen der Fläche bei jedem Aufbau (assoziativ).\nSkizzenachsen: u = Z × n (waagerecht), v = n × u; bei waagerechter Fläche u = X.",
+      "properties": {
+        "normal": {
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Normal",
+          "type": "array"
+        },
+        "near": {
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Near",
+          "type": "array"
+        }
+      },
+      "required": [
+        "normal",
+        "near"
+      ],
+      "title": "TiltedFace",
+      "type": "object"
+    },
+    "TimelineBranch": {
+      "additionalProperties": false,
+      "description": "A-16: alternative Fortsetzung der Zeitachse ab Schritt `base` (nicht aktiv, wird nicht aufgebaut).",
+      "properties": {
+        "id": {
+          "pattern": "^[a-z][a-z0-9_]{0,47}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "label": {
+          "maxLength": 120,
+          "title": "Label",
+          "type": "string"
+        },
+        "base": {
+          "pattern": "^[a-z][a-z0-9_]{0,47}$",
+          "title": "Base",
+          "type": "string"
+        },
+        "features": {
+          "items": {
+            "discriminator": {
+              "mapping": {
+                "add_box": "#/$defs/BoxFeature",
+                "add_cylinder": "#/$defs/CylinderFeature",
+                "add_extrude": "#/$defs/ExtrudeFeature",
+                "add_loft": "#/$defs/LoftFeature",
+                "add_revolve": "#/$defs/RevolveFeature",
+                "add_sweep": "#/$defs/SweepFeature",
+                "box": "#/$defs/BoxFeature",
+                "chamfer": "#/$defs/EdgeFeature",
+                "cut_box": "#/$defs/BoxFeature",
+                "cut_cylinder": "#/$defs/CylinderFeature",
+                "cut_extrude": "#/$defs/ExtrudeFeature",
+                "cut_loft": "#/$defs/LoftFeature",
+                "cut_revolve": "#/$defs/RevolveFeature",
+                "cut_sweep": "#/$defs/SweepFeature",
+                "cylinder": "#/$defs/CylinderFeature",
+                "extrude": "#/$defs/ExtrudeFeature",
+                "fillet": "#/$defs/EdgeFeature",
+                "hole": "#/$defs/HoleFeature",
+                "import": "#/$defs/ImportFeature",
+                "loft": "#/$defs/LoftFeature",
+                "mirror": "#/$defs/MirrorFeature",
+                "pattern": "#/$defs/PatternFeature",
+                "revolve": "#/$defs/RevolveFeature",
+                "shell": "#/$defs/ShellFeature",
+                "sweep": "#/$defs/SweepFeature"
+              },
+              "propertyName": "op"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/$defs/BoxFeature"
+              },
+              {
+                "$ref": "#/$defs/CylinderFeature"
+              },
+              {
+                "$ref": "#/$defs/HoleFeature"
+              },
+              {
+                "$ref": "#/$defs/EdgeFeature"
+              },
+              {
+                "$ref": "#/$defs/ExtrudeFeature"
+              },
+              {
+                "$ref": "#/$defs/RevolveFeature"
+              },
+              {
+                "$ref": "#/$defs/ShellFeature"
+              },
+              {
+                "$ref": "#/$defs/MirrorFeature"
+              },
+              {
+                "$ref": "#/$defs/PatternFeature"
+              },
+              {
+                "$ref": "#/$defs/SweepFeature"
+              },
+              {
+                "$ref": "#/$defs/LoftFeature"
+              },
+              {
+                "$ref": "#/$defs/ImportFeature"
+              }
+            ]
+          },
+          "maxItems": 200,
+          "title": "Features",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "base"
+      ],
+      "title": "TimelineBranch",
+      "type": "object"
+    },
+    "TimelineBranchCmd": {
+      "additionalProperties": false,
+      "description": "A-16: Zeitachse verzweigen. create: Alternative ab Schritt `base` anlegen (Kopie der aktuellen Fortsetzung oder leer);\nswitch: Zweig aktivieren (die bisherige Fortsetzung wird selbst zum Zweig); rename; remove (nur inaktive).",
+      "properties": {
+        "op": {
+          "const": "timeline_branch",
+          "title": "Op",
+          "type": "string"
+        },
+        "part": {
+          "pattern": "^[a-z][a-z0-9_]{0,47}$",
+          "title": "Part",
+          "type": "string"
+        },
+        "action": {
+          "enum": [
+            "create",
+            "switch",
+            "rename",
+            "remove"
+          ],
+          "title": "Action",
+          "type": "string"
+        },
+        "branch": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z][a-z0-9_]{0,47}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Branch"
+        },
+        "base": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z][a-z0-9_]{0,47}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Base"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Label"
+        },
+        "copy_tail": {
+          "default": true,
+          "title": "Copy Tail",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "op",
+        "part",
+        "action"
+      ],
+      "title": "TimelineBranchCmd",
       "type": "object"
     },
     "UpdateFeature": {
@@ -3007,6 +3343,7 @@
       "set_pose": "#/$defs/SetPose",
       "set_requirement": "#/$defs/SetRequirement",
       "set_settings": "#/$defs/SetSettings",
+      "timeline_branch": "#/$defs/TimelineBranchCmd",
       "update_feature": "#/$defs/UpdateFeature",
       "update_part": "#/$defs/UpdatePart"
     },
@@ -3036,6 +3373,9 @@
     },
     {
       "$ref": "#/$defs/DuplicatePart"
+    },
+    {
+      "$ref": "#/$defs/TimelineBranchCmd"
     },
     {
       "$ref": "#/$defs/AddFeature"

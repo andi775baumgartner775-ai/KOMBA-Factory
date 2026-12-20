@@ -1,4 +1,4 @@
-# KOMBA Factory 0.2 · Handbuch
+# KOMBA Factory 0.3 · Handbuch
 
 KOMBA Factory ist eine lokale CAD-Werkstatt für parametrische Einzelteile und FDM-Fertigung unter Windows.
 Sie braucht kein Konto, keine Cloud, keine Telemetrie und keinen API-Schlüssel. Nach der Installation läuft
@@ -9,13 +9,15 @@ Die Grundbedienung (Arbeitsfläche, Maus, Kürzel, Konstruieren, Prüfen, Vorsch
 
 ## Installation
 
-1. `KOMBA Factory_0.2.0_x64-setup.exe` ausführen. Die Installation läuft im Benutzerkonto, ohne
+1. `KOMBA Factory_0.3.0_x64-setup.exe` ausführen. Die Installation läuft im Benutzerkonto, ohne
    Administratorrechte. Standardziel ist `%LOCALAPPDATA%\KOMBA Factory`.
 2. Das Paket enthält eine eigene Python-Laufzeit und den CAD-Kern (build123d/OCCT). Es wird nichts
    nachgeladen.
 3. Voraussetzung ist WebView2. Es ist unter Windows 11 Teil des Systems.
 4. Die Deinstallation erfolgt über Windows-Einstellungen → Apps oder über `uninstall.exe`. Projekte werden
    dabei nicht gelöscht.
+5. **Update:** die neue Version einfach über die alte installieren (gleicher Ordner). Projekte, eigene
+   Druckprofile und Einstellungen bleiben erhalten (geprüft 0.2.0 → 0.3.0).
 
 Die Installation ist nicht signiert, daher kann Windows SmartScreen beim ersten Start warnen.
 
@@ -34,14 +36,19 @@ Eine Skizze ist ein 2D-Profil auf einer Ebene. Aus ihr entsteht ein Körper durc
 
 - **Ebene:** XY (oben), XZ (vorne), YZ (seitlich) mit Versatz in mm. Bei Rechtsklick auf eine ebene Fläche
   → „Skizze auf dieser Fläche“ liegt die Skizze auf dieser Fläche und **folgt ihr**, wenn sich der Körper
-  ändert (z. B. Höhe per Parameter). Ein neues Teil braucht eine Grundebene.
+  ändert (z. B. Höhe per Parameter). Das gilt auch für **schräge** ebene Flächen (z. B. eine Fase): die
+  Skizzenebene folgt Lage und Neigung der Fläche, der Körper steht senkrecht auf ihr. Ein neues Teil braucht
+  eine Grundebene.
 - **Zeichnen:** Linie (L, als Kette; Rechtsklick oder Esc beendet), Rechteck (R), Kreis (K), Bogen (B:
   Mittelpunkt, Start, Ende gegen den Uhrzeigersinn), Punkt. „Hilfsgeometrie“ zeichnet gestrichelt; sie
   bildet kein Profil (z. B. Drehachse).
 - **Fangen:** End-, Mittel- und Zentrumspunkte, Ursprung, Körperecken in der Ebene und das Raster. Beim
   Fangen an einem Skizzenpunkt entsteht automatisch „Deckungsgleich“, an einer Linienmitte „Mittelpunkt“.
-  Fast waagerechte/senkrechte Linien werden gerade gestellt. Körperkanten sind nur Anzeige und Fanghilfe,
-  sie werden nicht in die Skizze übernommen.
+  Fast waagerechte/senkrechte Linien werden gerade gestellt. Körperkanten sind Anzeige und Fanghilfe.
+- **Kante projizieren:** Werkzeug oben wählen, eine violett markierte Körperkante anklicken (Geraden; Kreise
+  parallel zur Ebene). Sie wird **assoziativ** übernommen: unbeweglich und bei jedem Aufbau neu aus dem
+  Körper bestimmt. Wandert z. B. eine Bohrung per Parameter, folgt der projizierte Kreis. Verschwindet die
+  Kante, meldet der Aufbau das klar.
 - **Bedingungen:** Auswahl (A) anklicken (mehrere nacheinander), dann rechts die passende Bedingung. Nur
   passende Schaltflächen sind aktiv. Maße übernehmen den aktuellen Wert. Rechts unter „Maße“ ändern
   (Komma oder Punkt) oder mit ⛓ an einen Parameter binden.
@@ -54,6 +61,37 @@ Eine Skizze ist ein 2D-Profil auf einer Ebene. Aus ihr entsteht ein Körper durc
   symmetrisch = Gesamtlänge) oder Rotation um eine Linie der Skizze (Winkel 0–360°; das Profil muss ganz auf
   einer Seite der Achse liegen). Ergebnis: neues Teil, vereinigen oder abziehen.
 - **Bearbeiten:** Schritt in der Zeitachse wählen → „Skizze bearbeiten“. Jede Übernahme ist ein Undo-Schritt.
+
+## Zeitachse, Rücksprung und Zweige
+
+- Schritt in der Zeitachse (unten) wählen → rechts Unterdrücken/Aktivieren, „Rücksprung hierher“ (spätere
+  Schritte werden nicht aufgebaut) oder „Zweig ab hier“.
+- **Zweig ab hier** legt eine Alternative ab diesem Schritt an (Kopie der folgenden Schritte). Links in der
+  Zeitachse wählt die Zweigliste (⑂) den aktiven Zweig; die bisherige Fortsetzung bleibt als Zweig erhalten.
+  ✎ benennt den aktiven Zweig um. Inaktive Zweige werden nicht aufgebaut. Ein Umschalten, das einen anderen
+  Zweig von seinem Abzweigpunkt trennen würde, wird mit Meldung abgelehnt.
+
+## Baugruppe (Reiter „Bewegung“)
+
+- **Instanzen** können eine **eigene Drucklage** haben (Häkchen „eigene Drucklage“); Export und
+  Druckprüfung behandeln sie dann als eigenes Druckobjekt.
+- **Federn** gibt es an Linear- (N/mm) und Drehgelenken (N·mm/°) mit Herkunftsangabe. Die Bewegungsprüfung
+  zeigt je Stellung die **Kraft bzw. das Moment am Antrieb** (virtuelle Arbeit über Übersetzungen) mit
+  Eingaben und Modellgrenzen (Reibung, Dynamik, Festigkeit offen).
+- **Zugang prüfen (Hüllkörper):** Schraubendreher (Schaft + Griff), Stecker (Körper + Kabelabgang),
+  Kabelweg (Wegpunkte, Ø, Knicke) oder Wartungsgriff. Startpunkt und Richtung per Hand oder „Aus
+  angeklickter Fläche übernehmen“. Ergebnis je Teil frei / knapp / blockiert mit Abstand bzw. Überdeckung;
+  der Hüllkörper erscheint halbtransparent im Modell, die engste Stelle ist markiert. Prüfungen lassen sich
+  im Projekt speichern und jederzeit neu rechnen.
+
+## Import und Rekonstruktion (oben „Import“)
+
+- STEP, STL, 3MF werden vor dem Import geprüft (lesbar, geschlossen, Größe, Einheitenhinweis); DXF wird
+  Kontur → Extrusion.
+- Bei STL/3MF rekonstruiert **„Parametrisch rekonstruieren“** 2,5D-Körper als Skizzen-Extrusionen
+  (Stufen, Durchbrüche, Bohrbilder). Angezeigt werden Urteil (exakt / angenähert / teilweise), Abweichung
+  (max./mittel), Restnetz (fehlend / zu viel) und Modellgrenzen. „Rekonstruktion übernehmen“ legt das Teil
+  an; wahlweise bleibt das Netz als Referenz daneben.
 
 ## Drucken (rechter Bereich → Reiter „Drucken“ oder oben „Drucken“)
 
@@ -110,6 +148,15 @@ erscheinen nicht wieder. Solche Änderungen sind:
 
 Eine Notiz hält das Ergebnis aktuell. Ein Druck wird **nie** gestartet.
 
+### Profilwerte und eigene Profile
+
+- Unter dem Profil stehen die wichtigsten Werte (Schichthöhe, Wände, Füllung, Temperaturen, Lüfter, Brücken,
+  Stütze) mit Profilwert und eigener Änderung; ↺ setzt einen Wert zurück. Werte werden geprüft (Bereich,
+  Schichthöhe ≤ 80 % der Düse) und gehen 1:1 an die Engine.
+- „Eigenes Profil importieren“ übernimmt Drucker-, Prozess- oder Filamentprofile (Bambu-JSON) bewusst in
+  `%LOCALAPPDATA%\cad-workbench\druckprofile`; Ersetzen nur mit Bestätigung. Eigene Profile sind mit
+  „(eigen)“ gekennzeichnet.
+
 ### Druckprüfkörper
 
 Die Vorlage „Druckprüfkörper“ (Neu → Vorlage) enthält:
@@ -144,6 +191,21 @@ Danach im Geisto-Reiter „neu prüfen“ wählen.
 - **Ablauf:** Bitte eingeben → „Vorschlag erarbeiten“ → Geisto meldet die Vorschlags-ID → „vergleichen“
   → selbst mit „Übernehmen“ annehmen. Rückgängig ist ein einziger Schritt.
 - Ein Lauf ist auf 10 Schritte und 5 Minuten begrenzt und jederzeit abbrechbar.
+- **Werkzeugfähigkeit prüfen:** prüft das gewählte Modell mit einem festen Werkzeugaufruf (Name, Felder,
+  Werte). Urteil „werkzeugfähig“ / „fehlerhaft“ / „ruft keine Werkzeuge“ steht danach in der Modellliste.
+  Geprüft: `inkling-2-mini` und `gemma-4-12b-it-qat` sind werkzeugfähig.
+- **Spracheingabe (optional):** „🎤 Sprechen“ erscheint nur, wenn ein Windows-Offline-Erkenner installiert
+  ist (Deutsch: Windows Desktop Speech). Die Aufnahme läuft sichtbar (roter Punkt, Sekunden, Pegel) bis
+  „Stopp“; erkannt wird offline auf diesem Rechner. Der Text erscheint zur **Korrektur** und wird erst mit
+  „Übernehmen“ in die Bitte eingefügt. Die Audiodatei wird danach gelöscht.
+
+## 3D-Maus
+
+Eine angeschlossene 3Dconnexion-SpaceMouse wird automatisch erkannt (unten rechts „3D-Maus“) und nach dem
+Abziehen wieder verbunden. Sie verschiebt, zoomt, kippt und dreht die Ansicht – nur solange das Fenster den
+Fokus hat. Klick auf „3D-Maus“: Empfindlichkeit, Totzone, Umkehrung je Achse, Verschieben/Drehen an/aus und
+eine Live-Anzeige der sechs Achsen. Gelesen wird nur lesend über die Windows-HID-Schnittstelle; der
+3Dconnexion-Treiber bleibt unverändert.
 
 ## Export (oben „Export“)
 
@@ -165,6 +227,8 @@ unabhängig zurückgelesen und geprüft.
 | Projektordner | `model.json`, `fertigung.json`, Historie, Anmerkungen, `exports/`, `.cad/slices/` (zwei letzte Slice-Ergebnisse, löschbar) |
 | `%LOCALAPPDATA%\cad-workbench` | Laufzeitdatei mit Port, Startlink und CLI-Schlüssel der laufenden Instanz. Nicht weitergeben |
 | `%LOCALAPPDATA%\de.komba.factory\logs\dienst.log` | Protokoll des CAD-Dienstes |
+| `%LOCALAPPDATA%\cad-workbench\druckprofile` | eigene importierte Druckprofile |
+| Projekt `annotations.json` | Pins, Befunde, gespeicherte Zugangsprüfungen |
 
 Fehler und Abhilfen stehen in [TROUBLESHOOTING.md](TROUBLESHOOTING.md), die Wiederherstellung in
 [WIEDERHERSTELLUNG.md](WIEDERHERSTELLUNG.md).

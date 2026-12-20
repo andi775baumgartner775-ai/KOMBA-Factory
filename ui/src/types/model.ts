@@ -209,6 +209,16 @@ export type Op4 = "extrude" | "add_extrude" | "cut_extrude";
 export type Base = "XY" | "XZ" | "YZ";
 export type Normal = "+X" | "-X" | "+Y" | "-Y" | "+Z" | "-Z";
 export type At4 = ("min" | "max") | Expr1;
+/**
+ * @minItems 3
+ * @maxItems 3
+ */
+export type Normal1 = [unknown, unknown, unknown];
+/**
+ * @minItems 3
+ * @maxItems 3
+ */
+export type Near = [unknown, unknown, unknown];
 export type Id6 = string;
 /**
  * Hilfsgeometrie: nicht Teil des Profils
@@ -218,6 +228,11 @@ export type Construction = boolean;
  * Unbeweglich (z. B. projizierte Kante)
  */
 export type Fixed = boolean;
+/**
+ * @minItems 3
+ * @maxItems 3
+ */
+export type Near1 = [unknown, unknown, unknown];
 export type Type1 = "point";
 /**
  * @minItems 2
@@ -745,16 +760,262 @@ export type FitFaces =
       FaceSelector
     ];
 /**
+ * Verzweigungen der Zeitachse: inaktive Alternativen ab einem Schritt
+ *
+ * @maxItems 20
+ */
+export type Branches =
+  | []
+  | [TimelineBranch]
+  | [TimelineBranch, TimelineBranch]
+  | [TimelineBranch, TimelineBranch, TimelineBranch]
+  | [TimelineBranch, TimelineBranch, TimelineBranch, TimelineBranch]
+  | [TimelineBranch, TimelineBranch, TimelineBranch, TimelineBranch, TimelineBranch]
+  | [TimelineBranch, TimelineBranch, TimelineBranch, TimelineBranch, TimelineBranch, TimelineBranch]
+  | [TimelineBranch, TimelineBranch, TimelineBranch, TimelineBranch, TimelineBranch, TimelineBranch, TimelineBranch]
+  | [
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch
+    ]
+  | [
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch
+    ]
+  | [
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch
+    ]
+  | [
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch
+    ]
+  | [
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch
+    ]
+  | [
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch
+    ]
+  | [
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch
+    ]
+  | [
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch
+    ]
+  | [
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch
+    ]
+  | [
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch
+    ]
+  | [
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch
+    ]
+  | [
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch
+    ]
+  | [
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch
+    ];
+export type Id18 = string;
+export type Label14 = string;
+export type Base2 = string;
+/**
+ * @maxItems 200
+ */
+export type Features3 = (
+  | BoxFeature
+  | CylinderFeature
+  | HoleFeature
+  | EdgeFeature
+  | ExtrudeFeature
+  | RevolveFeature
+  | ShellFeature
+  | MirrorFeature
+  | PatternFeature
+  | SweepFeature
+  | LoftFeature
+  | ImportFeature
+)[];
+/**
+ * Name des aktiven Zweigs (Standard: Hauptzweig)
+ */
+export type BranchLabel = string | null;
+/**
  * @maxItems 100
  */
 export type Parts = Part[];
-export type Id18 = string;
-export type Label14 = string;
+export type Id19 = string;
+export type Label15 = string;
 export type Min1 = number | null;
 export type Max1 = number | null;
 export type Hard = boolean;
 export type Requirements = Requirement[];
-export type Id19 = string;
+export type Id20 = string;
 export type Text = string;
 export type ManualChecks = ManualCheck[];
 /**
@@ -765,8 +1026,8 @@ export type MinWall = number | null;
  * Nutzbare Druckfläche B x T x H in mm
  */
 export type Bed = [unknown, unknown, unknown] | null;
-export type Id20 = string;
-export type Label15 = string;
+export type Id21 = string;
+export type Label16 = string;
 /**
  * @maxItems 500
  */
@@ -775,15 +1036,15 @@ export type Members = string[];
  * @maxItems 200
  */
 export type Groups = Group[];
-export type Id21 = string;
+export type Id22 = string;
 export type Part1 = string;
-export type Label16 = string | null;
+export type Label17 = string | null;
 /**
  * @maxItems 500
  */
 export type Instances = Instance[];
-export type Id22 = string;
-export type Label17 = string | null;
+export type Id23 = string;
+export type Label18 = string | null;
 export type Type6 = "fixed" | "revolute" | "prismatic";
 /**
  * Teil/Instanz, an dem das Gelenk hängt; leer = fest in der Welt
@@ -805,19 +1066,23 @@ export type Joint1 = string;
 export type Ratio = number;
 export type Offset = number;
 /**
- * Federrate N/mm
+ * Federrate: N/mm (Lineargelenk) bzw. N·mm/° (Drehgelenk)
  */
 export type K = number;
 /**
- * Gelenkwert bei entspannter Feder (mm)
+ * Gelenkwert bei entspannter Feder (mm bzw. °)
  */
 export type Free = number;
+/**
+ * Herkunft der Federrate (Datenblatt, Messung)
+ */
+export type Source = string;
 /**
  * @maxItems 200
  */
 export type Joints = Joint[];
-export type Id23 = string;
-export type Label18 = string | null;
+export type Id24 = string;
+export type Label19 = string | null;
 export type Joint2 = string;
 export type Start1 = number;
 export type End1 = number;
@@ -884,6 +1149,8 @@ export interface Part {
    */
   library?: LibraryRef | null;
   fit_faces?: FitFaces;
+  branches?: Branches;
+  branch_label?: BranchLabel;
 }
 /**
  * This interface was referenced by `CADWorkbenchModelJsonSchemaVersion1`'s JSON-Schema
@@ -1001,7 +1268,8 @@ export interface Sketch {
 }
 /**
  * Skizzenebene. XY: u=X, v=Y; XZ: u=X, v=Z; YZ: u=Y, v=Z. 'offset' ist die Weltkoordinate entlang der
- * Normalenachse (Z, Y bzw. X). Mit 'face' wird die Lage aus einer Fläche des Körpers bestimmt (assoziativ).
+ * Normalenachse (Z, Y bzw. X). Mit 'face' wird die Lage aus einer Fläche des Körpers bestimmt (assoziativ),
+ * mit 'tilted' aus einer beliebig geneigten ebenen Fläche.
  *
  * This interface was referenced by `CADWorkbenchModelJsonSchemaVersion1`'s JSON-Schema
  * via the `definition` "SketchPlane".
@@ -1010,6 +1278,7 @@ export interface SketchPlane {
   base?: Base;
   offset?: Expr1;
   face?: FaceSelector | null;
+  tilted?: TiltedFace | null;
 }
 /**
  * Ebene Fläche senkrecht zu einer Achse am Körper vor dem Schritt (Bounding-Box min/max oder Koordinate).
@@ -1022,6 +1291,18 @@ export interface FaceSelector {
   at?: At4;
 }
 /**
+ * A-03: beliebig geneigte ebene Fläche. Gewählt wird die ebene Fläche des Körpers mit dieser (äußeren) Normale,
+ * die `near` am nächsten liegt; Lage und Ausrichtung folgen der Fläche bei jedem Aufbau (assoziativ).
+ * Skizzenachsen: u = Z × n (waagerecht), v = n × u; bei waagerechter Fläche u = X.
+ *
+ * This interface was referenced by `CADWorkbenchModelJsonSchemaVersion1`'s JSON-Schema
+ * via the `definition` "TiltedFace".
+ */
+export interface TiltedFace {
+  normal: Normal1;
+  near: Near;
+}
+/**
  * This interface was referenced by `CADWorkbenchModelJsonSchemaVersion1`'s JSON-Schema
  * via the `definition` "SkPoint".
  */
@@ -1029,8 +1310,22 @@ export interface SkPoint {
   id: Id6;
   construction?: Construction;
   fixed?: Fixed;
+  /**
+   * Assoziativ projizierte Körperkante (nur Linie/Kreis)
+   */
+  source?: SkSource | null;
   type: Type1;
   at: At5;
+}
+/**
+ * A-03: assoziative Projektion. Die Körperkante (Gerade oder Kreis) des Körpers vor dem Schritt, die `near`
+ * (Weltpunkt bei der Auswahl) am nächsten liegt, wird bei jedem Aufbau neu in die Skizzenebene projiziert.
+ *
+ * This interface was referenced by `CADWorkbenchModelJsonSchemaVersion1`'s JSON-Schema
+ * via the `definition` "SkSource".
+ */
+export interface SkSource {
+  near: Near1;
 }
 /**
  * This interface was referenced by `CADWorkbenchModelJsonSchemaVersion1`'s JSON-Schema
@@ -1040,6 +1335,10 @@ export interface SkLine {
   id: Id7;
   construction?: Construction1;
   fixed?: Fixed1;
+  /**
+   * Assoziativ projizierte Körperkante (nur Linie/Kreis)
+   */
+  source?: SkSource | null;
   type: Type2;
   p1: P1;
   p2: P2;
@@ -1052,6 +1351,10 @@ export interface SkCircle {
   id: Id8;
   construction?: Construction2;
   fixed?: Fixed2;
+  /**
+   * Assoziativ projizierte Körperkante (nur Linie/Kreis)
+   */
+  source?: SkSource | null;
   type: Type3;
   center: Center;
   r: R;
@@ -1066,6 +1369,10 @@ export interface SkArc {
   id: Id9;
   construction?: Construction3;
   fixed?: Fixed3;
+  /**
+   * Assoziativ projizierte Körperkante (nur Linie/Kreis)
+   */
+  source?: SkSource | null;
   type: Type4;
   center: Center1;
   start: Start;
@@ -1225,12 +1532,24 @@ export interface LibraryRef {
   measured?: Measured;
 }
 /**
+ * A-16: alternative Fortsetzung der Zeitachse ab Schritt `base` (nicht aktiv, wird nicht aufgebaut).
+ *
+ * This interface was referenced by `CADWorkbenchModelJsonSchemaVersion1`'s JSON-Schema
+ * via the `definition` "TimelineBranch".
+ */
+export interface TimelineBranch {
+  id: Id18;
+  label: Label14;
+  base: Base2;
+  features?: Features3;
+}
+/**
  * This interface was referenced by `CADWorkbenchModelJsonSchemaVersion1`'s JSON-Schema
  * via the `definition` "Requirement".
  */
 export interface Requirement {
-  id: Id18;
-  label: Label14;
+  id: Id19;
+  label: Label15;
   expr: Expr1;
   min?: Min1;
   max?: Max1;
@@ -1241,7 +1560,7 @@ export interface Requirement {
  * via the `definition` "ManualCheck".
  */
 export interface ManualCheck {
-  id: Id19;
+  id: Id20;
   text: Text;
 }
 /**
@@ -1269,8 +1588,8 @@ export interface Assembly {
  * via the `definition` "Group".
  */
 export interface Group {
-  id: Id20;
-  label: Label15;
+  id: Id21;
+  label: Label16;
   members?: Members;
   pose?: Pose;
 }
@@ -1281,18 +1600,22 @@ export interface Group {
  * via the `definition` "Instance".
  */
 export interface Instance {
-  id: Id21;
+  id: Id22;
   part: Part1;
-  label?: Label16;
+  label?: Label17;
   pose?: Pose;
+  /**
+   * Eigene Drucklage dieser Instanz; leer = wie das Teil
+   */
+  print_pose?: Pose | null;
 }
 /**
  * This interface was referenced by `CADWorkbenchModelJsonSchemaVersion1`'s JSON-Schema
  * via the `definition` "Joint".
  */
 export interface Joint {
-  id: Id22;
-  label?: Label17;
+  id: Id23;
+  label?: Label18;
   type: Type6;
   parent?: Parent;
   child: Child;
@@ -1317,7 +1640,8 @@ export interface Coupling {
   offset?: Offset;
 }
 /**
- * Lineare Feder an einem Lineargelenk: F = k * (Wert - frei). Nur für prismatic.
+ * Lineare Feder: Lineargelenk F = k · (Wert − frei) [k in N/mm]; Drehgelenk (Drehfeder) M = k · (Winkel − frei)
+ * [k in N·mm/°]. Ideal-linear, ohne Reibung und Dämpfung.
  *
  * This interface was referenced by `CADWorkbenchModelJsonSchemaVersion1`'s JSON-Schema
  * via the `definition` "Spring".
@@ -1325,6 +1649,7 @@ export interface Coupling {
 export interface Spring {
   k: K;
   free?: Free;
+  source?: Source;
 }
 /**
  * Antrieb: ein Gelenk fährt von start nach end (optional zurück), in steps Schritten.
@@ -1333,8 +1658,8 @@ export interface Spring {
  * via the `definition` "Motion".
  */
 export interface Motion {
-  id: Id23;
-  label?: Label18;
+  id: Id24;
+  label?: Label19;
   joint: Joint2;
   start: Start1;
   end: End1;

@@ -7,6 +7,7 @@ export type Command =
   | UpdatePart
   | RemovePart
   | DuplicatePart
+  | TimelineBranchCmd
   | AddFeature
   | UpdateFeature
   | RemoveFeature
@@ -239,6 +240,16 @@ export type Op9 = "extrude" | "add_extrude" | "cut_extrude";
 export type Base = "XY" | "XZ" | "YZ";
 export type Normal = "+X" | "-X" | "+Y" | "-Y" | "+Z" | "-Z";
 export type At4 = ("min" | "max") | Expr1;
+/**
+ * @minItems 3
+ * @maxItems 3
+ */
+export type Normal1 = [unknown, unknown, unknown];
+/**
+ * @minItems 3
+ * @maxItems 3
+ */
+export type Near = [unknown, unknown, unknown];
 export type Id10 = string;
 /**
  * Hilfsgeometrie: nicht Teil des Profils
@@ -248,6 +259,11 @@ export type Construction = boolean;
  * Unbeweglich (z. B. projizierte Kante)
  */
 export type Fixed = boolean;
+/**
+ * @minItems 3
+ * @maxItems 3
+ */
+export type Near1 = [unknown, unknown, unknown];
 export type Type1 = "point";
 /**
  * @minItems 2
@@ -774,9 +790,255 @@ export type FitFaces =
       FaceSelector,
       FaceSelector
     ];
-export type Op17 = "update_part";
+/**
+ * Verzweigungen der Zeitachse: inaktive Alternativen ab einem Schritt
+ *
+ * @maxItems 20
+ */
+export type Branches =
+  | []
+  | [TimelineBranch]
+  | [TimelineBranch, TimelineBranch]
+  | [TimelineBranch, TimelineBranch, TimelineBranch]
+  | [TimelineBranch, TimelineBranch, TimelineBranch, TimelineBranch]
+  | [TimelineBranch, TimelineBranch, TimelineBranch, TimelineBranch, TimelineBranch]
+  | [TimelineBranch, TimelineBranch, TimelineBranch, TimelineBranch, TimelineBranch, TimelineBranch]
+  | [TimelineBranch, TimelineBranch, TimelineBranch, TimelineBranch, TimelineBranch, TimelineBranch, TimelineBranch]
+  | [
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch
+    ]
+  | [
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch
+    ]
+  | [
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch
+    ]
+  | [
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch
+    ]
+  | [
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch
+    ]
+  | [
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch
+    ]
+  | [
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch
+    ]
+  | [
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch
+    ]
+  | [
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch
+    ]
+  | [
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch
+    ]
+  | [
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch
+    ]
+  | [
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch
+    ]
+  | [
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch,
+      TimelineBranch
+    ];
 export type Id22 = string;
-export type Label15 = string | null;
+export type Label15 = string;
+export type Base2 = string;
+/**
+ * @maxItems 200
+ */
+export type Features3 = (
+  | BoxFeature
+  | CylinderFeature
+  | HoleFeature
+  | EdgeFeature
+  | ExtrudeFeature
+  | RevolveFeature
+  | ShellFeature
+  | MirrorFeature
+  | PatternFeature
+  | SweepFeature
+  | LoftFeature
+  | ImportFeature
+)[];
+/**
+ * Name des aktiven Zweigs (Standard: Hauptzweig)
+ */
+export type BranchLabel = string | null;
+export type Op17 = "update_part";
+export type Id23 = string;
+export type Label16 = string | null;
 export type Role1 = ("print" | "reference") | null;
 export type Color1 = string | null;
 export type MaterialLabel1 = string | null;
@@ -1467,18 +1729,25 @@ export type FitFaces1 =
     ]
   | null;
 export type Op18 = "remove_part";
-export type Id23 = string;
-export type Op19 = "duplicate_part";
 export type Id24 = string;
+export type Op19 = "duplicate_part";
+export type Id25 = string;
 export type NewId = string;
-export type Label16 = string | null;
+export type Label17 = string | null;
 /**
  * @minItems 3
  * @maxItems 3
  */
 export type Offset = [unknown, unknown, unknown];
-export type Op20 = "add_feature";
+export type Op20 = "timeline_branch";
 export type Part1 = string;
+export type Action = "create" | "switch" | "rename" | "remove";
+export type Branch = string | null;
+export type Base3 = string | null;
+export type Label18 = string | null;
+export type CopyTail = boolean;
+export type Op21 = "add_feature";
+export type Part2 = string;
 export type Feature =
   | BoxFeature
   | CylinderFeature
@@ -1492,23 +1761,23 @@ export type Feature =
   | SweepFeature
   | LoftFeature
   | ImportFeature;
-export type Op21 = "update_feature";
-export type Part2 = string;
-export type Id25 = string;
-export type Op22 = "remove_feature";
+export type Op22 = "update_feature";
 export type Part3 = string;
 export type Id26 = string;
-export type Op23 = "set_pose";
+export type Op23 = "remove_feature";
 export type Part4 = string;
-export type Kind3 = "assembly" | "print";
-export type Op24 = "set_assembly_item";
-export type Kind4 = "group" | "instance" | "joint" | "motion";
-export type Op25 = "remove_assembly_item";
-export type Kind5 = "group" | "instance" | "joint" | "motion";
 export type Id27 = string;
-export type Op26 = "set_joint_value";
+export type Op24 = "set_pose";
+export type Part5 = string;
+export type Kind3 = "assembly" | "print";
+export type Op25 = "set_assembly_item";
+export type Kind4 = "group" | "instance" | "joint" | "motion";
+export type Op26 = "remove_assembly_item";
+export type Kind5 = "group" | "instance" | "joint" | "motion";
 export type Id28 = string;
-export type Op27 = "set_settings";
+export type Op27 = "set_joint_value";
+export type Id29 = string;
+export type Op28 = "set_settings";
 /**
  * Mindestwandstärke für FDM-Hinweise in mm
  */
@@ -1517,16 +1786,16 @@ export type MinWall = number | null;
  * Nutzbare Druckfläche B x T x H in mm
  */
 export type Bed = [unknown, unknown, unknown] | null;
-export type Op28 = "set_requirement";
-export type Id29 = string;
-export type Label17 = string;
+export type Op29 = "set_requirement";
+export type Id30 = string;
+export type Label19 = string;
 export type Min2 = number | null;
 export type Max2 = number | null;
 export type Hard = boolean;
-export type Op29 = "remove_requirement";
-export type Id30 = string;
-export type Op30 = "set_manual_check";
+export type Op30 = "remove_requirement";
 export type Id31 = string;
+export type Op31 = "set_manual_check";
+export type Id32 = string;
 export type Text = string;
 
 export interface AddParameter {
@@ -1585,6 +1854,8 @@ export interface Part {
    */
   library?: LibraryRef | null;
   fit_faces?: FitFaces;
+  branches?: Branches;
+  branch_label?: BranchLabel;
 }
 export interface Pose {
   rotation?: Rotation;
@@ -1671,12 +1942,14 @@ export interface Sketch {
 }
 /**
  * Skizzenebene. XY: u=X, v=Y; XZ: u=X, v=Z; YZ: u=Y, v=Z. 'offset' ist die Weltkoordinate entlang der
- * Normalenachse (Z, Y bzw. X). Mit 'face' wird die Lage aus einer Fläche des Körpers bestimmt (assoziativ).
+ * Normalenachse (Z, Y bzw. X). Mit 'face' wird die Lage aus einer Fläche des Körpers bestimmt (assoziativ),
+ * mit 'tilted' aus einer beliebig geneigten ebenen Fläche.
  */
 export interface SketchPlane {
   base?: Base;
   offset?: Expr1;
   face?: FaceSelector | null;
+  tilted?: TiltedFace | null;
 }
 /**
  * Ebene Fläche senkrecht zu einer Achse am Körper vor dem Schritt (Bounding-Box min/max oder Koordinate).
@@ -1685,17 +1958,41 @@ export interface FaceSelector {
   normal: Normal;
   at?: At4;
 }
+/**
+ * A-03: beliebig geneigte ebene Fläche. Gewählt wird die ebene Fläche des Körpers mit dieser (äußeren) Normale,
+ * die `near` am nächsten liegt; Lage und Ausrichtung folgen der Fläche bei jedem Aufbau (assoziativ).
+ * Skizzenachsen: u = Z × n (waagerecht), v = n × u; bei waagerechter Fläche u = X.
+ */
+export interface TiltedFace {
+  normal: Normal1;
+  near: Near;
+}
 export interface SkPoint {
   id: Id10;
   construction?: Construction;
   fixed?: Fixed;
+  /**
+   * Assoziativ projizierte Körperkante (nur Linie/Kreis)
+   */
+  source?: SkSource | null;
   type: Type1;
   at: At5;
+}
+/**
+ * A-03: assoziative Projektion. Die Körperkante (Gerade oder Kreis) des Körpers vor dem Schritt, die `near`
+ * (Weltpunkt bei der Auswahl) am nächsten liegt, wird bei jedem Aufbau neu in die Skizzenebene projiziert.
+ */
+export interface SkSource {
+  near: Near1;
 }
 export interface SkLine {
   id: Id11;
   construction?: Construction1;
   fixed?: Fixed1;
+  /**
+   * Assoziativ projizierte Körperkante (nur Linie/Kreis)
+   */
+  source?: SkSource | null;
   type: Type2;
   p1: P1;
   p2: P2;
@@ -1704,6 +2001,10 @@ export interface SkCircle {
   id: Id12;
   construction?: Construction2;
   fixed?: Fixed2;
+  /**
+   * Assoziativ projizierte Körperkante (nur Linie/Kreis)
+   */
+  source?: SkSource | null;
   type: Type3;
   center: Center;
   r: R;
@@ -1715,6 +2016,10 @@ export interface SkArc {
   id: Id13;
   construction?: Construction3;
   fixed?: Fixed3;
+  /**
+   * Assoziativ projizierte Körperkante (nur Linie/Kreis)
+   */
+  source?: SkSource | null;
   type: Type4;
   center: Center1;
   start: Start;
@@ -1840,10 +2145,19 @@ export interface LibraryRef {
   variant?: Variant;
   measured?: Measured;
 }
+/**
+ * A-16: alternative Fortsetzung der Zeitachse ab Schritt `base` (nicht aktiv, wird nicht aufgebaut).
+ */
+export interface TimelineBranch {
+  id: Id22;
+  label: Label15;
+  base: Base2;
+  features?: Features3;
+}
 export interface UpdatePart {
   op: Op17;
-  id: Id22;
-  label?: Label15;
+  id: Id23;
+  label?: Label16;
   role?: Role1;
   color?: Color1;
   material_label?: MaterialLabel1;
@@ -1853,40 +2167,53 @@ export interface UpdatePart {
 }
 export interface RemovePart {
   op: Op18;
-  id: Id23;
+  id: Id24;
 }
 export interface DuplicatePart {
   op: Op19;
-  id: Id24;
+  id: Id25;
   new_id: NewId;
-  label?: Label16;
+  label?: Label17;
   offset?: Offset;
 }
-export interface AddFeature {
+/**
+ * A-16: Zeitachse verzweigen. create: Alternative ab Schritt `base` anlegen (Kopie der aktuellen Fortsetzung oder leer);
+ * switch: Zweig aktivieren (die bisherige Fortsetzung wird selbst zum Zweig); rename; remove (nur inaktive).
+ */
+export interface TimelineBranchCmd {
   op: Op20;
   part: Part1;
+  action: Action;
+  branch?: Branch;
+  base?: Base3;
+  label?: Label18;
+  copy_tail?: CopyTail;
+}
+export interface AddFeature {
+  op: Op21;
+  part: Part2;
   feature: Feature;
 }
 /**
  * Felder eines Features teilweise ersetzen. 'id' und 'op' sind unveränderlich.
  */
 export interface UpdateFeature {
-  op: Op21;
-  part: Part2;
-  id: Id25;
+  op: Op22;
+  part: Part3;
+  id: Id26;
   set: Set;
 }
 export interface Set {
   [k: string]: unknown;
 }
 export interface RemoveFeature {
-  op: Op22;
-  part: Part3;
-  id: Id26;
-}
-export interface SetPose {
   op: Op23;
   part: Part4;
+  id: Id27;
+}
+export interface SetPose {
+  op: Op24;
+  part: Part5;
   kind: Kind3;
   pose?: Pose | null;
 }
@@ -1894,7 +2221,7 @@ export interface SetPose {
  * Baugruppe, Instanz, Gelenk oder Bewegung anlegen oder ersetzen (gleiche ID).
  */
 export interface SetAssemblyItem {
-  op: Op24;
+  op: Op25;
   kind: Kind4;
   item: Item1;
 }
@@ -1902,23 +2229,23 @@ export interface Item1 {
   [k: string]: unknown;
 }
 export interface RemoveAssemblyItem {
-  op: Op25;
+  op: Op26;
   kind: Kind5;
-  id: Id27;
+  id: Id28;
 }
 /**
  * Gelenkstellung speichern (Montagelage der Kette).
  */
 export interface SetJointValue {
-  op: Op26;
-  id: Id28;
+  op: Op27;
+  id: Id29;
   value: Expr1;
 }
 /**
  * Nur UI.
  */
 export interface SetSettings {
-  op: Op27;
+  op: Op28;
   settings: Settings;
 }
 export interface Settings {
@@ -1929,26 +2256,26 @@ export interface Settings {
  * Nur UI: Anforderung anlegen oder ersetzen.
  */
 export interface SetRequirement {
-  op: Op28;
+  op: Op29;
   requirement: Requirement;
 }
 export interface Requirement {
-  id: Id29;
-  label: Label17;
+  id: Id30;
+  label: Label19;
   expr: Expr1;
   min?: Min2;
   max?: Max2;
   hard?: Hard;
 }
 export interface RemoveRequirement {
-  op: Op29;
-  id: Id30;
+  op: Op30;
+  id: Id31;
 }
 export interface SetManualCheck {
-  op: Op30;
+  op: Op31;
   check: ManualCheck;
 }
 export interface ManualCheck {
-  id: Id31;
+  id: Id32;
   text: Text;
 }

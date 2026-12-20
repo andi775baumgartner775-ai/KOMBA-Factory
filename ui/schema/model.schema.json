@@ -807,6 +807,18 @@
         },
         "pose": {
           "$ref": "#/$defs/Pose"
+        },
+        "print_pose": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Pose"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Eigene Drucklage dieser Instanz; leer = wie das Teil"
         }
       },
       "required": [
@@ -1541,6 +1553,29 @@
           "maxItems": 20,
           "title": "Fit Faces",
           "type": "array"
+        },
+        "branches": {
+          "description": "Verzweigungen der Zeitachse: inaktive Alternativen ab einem Schritt",
+          "items": {
+            "$ref": "#/$defs/TimelineBranch"
+          },
+          "maxItems": 20,
+          "title": "Branches",
+          "type": "array"
+        },
+        "branch_label": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Name des aktiven Zweigs (Standard: Hauptzweig)",
+          "title": "Branch Label"
         }
       },
       "required": [
@@ -2047,6 +2082,18 @@
           "title": "Fixed",
           "type": "boolean"
         },
+        "source": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SkSource"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Assoziativ projizierte Körperkante (nur Linie/Kreis)"
+        },
         "type": {
           "const": "arc",
           "title": "Type",
@@ -2124,6 +2171,18 @@
           "description": "Unbeweglich (z. B. projizierte Kante)",
           "title": "Fixed",
           "type": "boolean"
+        },
+        "source": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SkSource"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Assoziativ projizierte Körperkante (nur Linie/Kreis)"
         },
         "type": {
           "const": "circle",
@@ -2267,6 +2326,18 @@
           "title": "Fixed",
           "type": "boolean"
         },
+        "source": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SkSource"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Assoziativ projizierte Körperkante (nur Linie/Kreis)"
+        },
         "type": {
           "const": "line",
           "title": "Type",
@@ -2330,6 +2401,18 @@
           "title": "Fixed",
           "type": "boolean"
         },
+        "source": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SkSource"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Assoziativ projizierte Körperkante (nur Linie/Kreis)"
+        },
         "type": {
           "const": "point",
           "title": "Type",
@@ -2356,6 +2439,34 @@
         "at"
       ],
       "title": "SkPoint",
+      "type": "object"
+    },
+    "SkSource": {
+      "additionalProperties": false,
+      "description": "A-03: assoziative Projektion. Die Körperkante (Gerade oder Kreis) des Körpers vor dem Schritt, die `near`\n(Weltpunkt bei der Auswahl) am nächsten liegt, wird bei jedem Aufbau neu in die Skizzenebene projiziert.",
+      "properties": {
+        "near": {
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Near",
+          "type": "array"
+        }
+      },
+      "required": [
+        "near"
+      ],
+      "title": "SkSource",
       "type": "object"
     },
     "Sketch": {
@@ -2408,7 +2519,7 @@
     },
     "SketchPlane": {
       "additionalProperties": false,
-      "description": "Skizzenebene. XY: u=X, v=Y; XZ: u=X, v=Z; YZ: u=Y, v=Z. 'offset' ist die Weltkoordinate entlang der\nNormalenachse (Z, Y bzw. X). Mit 'face' wird die Lage aus einer Fläche des Körpers bestimmt (assoziativ).",
+      "description": "Skizzenebene. XY: u=X, v=Y; XZ: u=X, v=Z; YZ: u=Y, v=Z. 'offset' ist die Weltkoordinate entlang der\nNormalenachse (Z, Y bzw. X). Mit 'face' wird die Lage aus einer Fläche des Körpers bestimmt (assoziativ),\nmit 'tilted' aus einer beliebig geneigten ebenen Fläche.",
       "properties": {
         "base": {
           "default": "XY",
@@ -2433,6 +2544,17 @@
             }
           ],
           "default": null
+        },
+        "tilted": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TiltedFace"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "title": "SketchPlane",
@@ -2440,18 +2562,25 @@
     },
     "Spring": {
       "additionalProperties": false,
-      "description": "Lineare Feder an einem Lineargelenk: F = k * (Wert - frei). Nur für prismatic.",
+      "description": "Lineare Feder: Lineargelenk F = k · (Wert − frei) [k in N/mm]; Drehgelenk (Drehfeder) M = k · (Winkel − frei)\n[k in N·mm/°]. Ideal-linear, ohne Reibung und Dämpfung.",
       "properties": {
         "k": {
-          "description": "Federrate N/mm",
+          "description": "Federrate: N/mm (Lineargelenk) bzw. N·mm/° (Drehgelenk)",
           "title": "K",
           "type": "number"
         },
         "free": {
           "default": 0,
-          "description": "Gelenkwert bei entspannter Feder (mm)",
+          "description": "Gelenkwert bei entspannter Feder (mm bzw. °)",
           "title": "Free",
           "type": "number"
+        },
+        "source": {
+          "default": "",
+          "description": "Herkunft der Federrate (Datenblatt, Messung)",
+          "maxLength": 200,
+          "title": "Source",
+          "type": "string"
         }
       },
       "required": [
@@ -2526,6 +2655,155 @@
         "path"
       ],
       "title": "SweepFeature",
+      "type": "object"
+    },
+    "TiltedFace": {
+      "additionalProperties": false,
+      "description": "A-03: beliebig geneigte ebene Fläche. Gewählt wird die ebene Fläche des Körpers mit dieser (äußeren) Normale,\ndie `near` am nächsten liegt; Lage und Ausrichtung folgen der Fläche bei jedem Aufbau (assoziativ).\nSkizzenachsen: u = Z × n (waagerecht), v = n × u; bei waagerechter Fläche u = X.",
+      "properties": {
+        "normal": {
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Normal",
+          "type": "array"
+        },
+        "near": {
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Near",
+          "type": "array"
+        }
+      },
+      "required": [
+        "normal",
+        "near"
+      ],
+      "title": "TiltedFace",
+      "type": "object"
+    },
+    "TimelineBranch": {
+      "additionalProperties": false,
+      "description": "A-16: alternative Fortsetzung der Zeitachse ab Schritt `base` (nicht aktiv, wird nicht aufgebaut).",
+      "properties": {
+        "id": {
+          "pattern": "^[a-z][a-z0-9_]{0,47}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "label": {
+          "maxLength": 120,
+          "title": "Label",
+          "type": "string"
+        },
+        "base": {
+          "pattern": "^[a-z][a-z0-9_]{0,47}$",
+          "title": "Base",
+          "type": "string"
+        },
+        "features": {
+          "items": {
+            "discriminator": {
+              "mapping": {
+                "add_box": "#/$defs/BoxFeature",
+                "add_cylinder": "#/$defs/CylinderFeature",
+                "add_extrude": "#/$defs/ExtrudeFeature",
+                "add_loft": "#/$defs/LoftFeature",
+                "add_revolve": "#/$defs/RevolveFeature",
+                "add_sweep": "#/$defs/SweepFeature",
+                "box": "#/$defs/BoxFeature",
+                "chamfer": "#/$defs/EdgeFeature",
+                "cut_box": "#/$defs/BoxFeature",
+                "cut_cylinder": "#/$defs/CylinderFeature",
+                "cut_extrude": "#/$defs/ExtrudeFeature",
+                "cut_loft": "#/$defs/LoftFeature",
+                "cut_revolve": "#/$defs/RevolveFeature",
+                "cut_sweep": "#/$defs/SweepFeature",
+                "cylinder": "#/$defs/CylinderFeature",
+                "extrude": "#/$defs/ExtrudeFeature",
+                "fillet": "#/$defs/EdgeFeature",
+                "hole": "#/$defs/HoleFeature",
+                "import": "#/$defs/ImportFeature",
+                "loft": "#/$defs/LoftFeature",
+                "mirror": "#/$defs/MirrorFeature",
+                "pattern": "#/$defs/PatternFeature",
+                "revolve": "#/$defs/RevolveFeature",
+                "shell": "#/$defs/ShellFeature",
+                "sweep": "#/$defs/SweepFeature"
+              },
+              "propertyName": "op"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/$defs/BoxFeature"
+              },
+              {
+                "$ref": "#/$defs/CylinderFeature"
+              },
+              {
+                "$ref": "#/$defs/HoleFeature"
+              },
+              {
+                "$ref": "#/$defs/EdgeFeature"
+              },
+              {
+                "$ref": "#/$defs/ExtrudeFeature"
+              },
+              {
+                "$ref": "#/$defs/RevolveFeature"
+              },
+              {
+                "$ref": "#/$defs/ShellFeature"
+              },
+              {
+                "$ref": "#/$defs/MirrorFeature"
+              },
+              {
+                "$ref": "#/$defs/PatternFeature"
+              },
+              {
+                "$ref": "#/$defs/SweepFeature"
+              },
+              {
+                "$ref": "#/$defs/LoftFeature"
+              },
+              {
+                "$ref": "#/$defs/ImportFeature"
+              }
+            ]
+          },
+          "maxItems": 200,
+          "title": "Features",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "base"
+      ],
+      "title": "TimelineBranch",
       "type": "object"
     },
     "Expr": {

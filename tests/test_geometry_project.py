@@ -466,7 +466,7 @@ def test_only_affected_parts_are_rebuilt_and_retessellated():
         assert mb1.parts["case"].key == mb0.parts["case"].key  # gleicher Schlüssel → Tessellierung wird wiederverwendet
         calls.clear()
         d2 = copy.deepcopy(d0)
-        d2["parameters"]["width"]["value"] = 90  # wirkt auf beide Teile
+        d2["parameters"]["width"]["value"] = 91.37  # wirkt auf beide Teile (eindeutiger Wert: kein Treffer im prozessweiten Cache)
         _get(d2)
         assert sorted(calls) == ["case", "lid"]
     finally:

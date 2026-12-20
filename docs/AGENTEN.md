@@ -102,6 +102,26 @@ reagiert der Agent mit `kontext` und einem neuen Vorschlag.
 Neue Befehle im Modell: `set_assembly_item`, `remove_assembly_item`, `set_joint_value`, `update_part.library`,
 Feature `import`. Unbekannte Herstellerwerte werden nie geschätzt: ohne Messwert antwortet der Dienst mit `VALUE_UNKNOWN`.
 
+## Version 0.3: Zugang, Befunde, Varianten, Eingabe (Agentenrecht über `X-CAD-Token`)
+
+| Endpunkt | Agent | Zweck |
+|---|---|---|
+| `GET /api/access`, `POST /api/access/check` `{spec}` oder `{id}` | lesen/prüfen | Zugangsprüfung mit Hüllkörper (Schraubendreher, Stecker, Kabel, Wartung): je Teil frei/knapp/blockiert, Abstand bzw. Überdeckung, Hüllnetz; ändert nichts |
+| `POST /api/access` `{action: save/remove}` | **nur App** | Zugangsprüfung im Projekt speichern/entfernen |
+| `GET /api/findings` | lesen | Befunde (Druck, Prüfung) mit Ort und Status |
+| `POST /api/findings`, `/api/findings/{id}` | **nur App** | Befund anlegen, erledigen, verwerfen |
+| `POST /api/workcopy/check`, `GET /api/variants/compare`, `POST /api/print/compare` | lesen | Arbeitskopie prüfen, Varianten bzw. Druckwerte vergleichen |
+| `POST /api/variant`, `/api/project/migrate/check`, `/api/project/migrate` | **nur App** | Variante sichern, Projekt einer älteren Version prüfen/übernehmen |
+| `POST /api/fertigung/import` | **nur App** | eigenes Druckprofil (Bambu-JSON) übernehmen – Einstellungen bleiben beim Menschen |
+| `POST /api/import/reconstruct` | **nur App** | STL/3MF parametrisch rekonstruieren (Urteil, Abweichung, Restnetz, Grenzen); Übernahme ist ein normaler Befehl |
+| `GET /api/assistant?probe=1&tools=1&model=` | **nur App** | Werkzeugfähigkeit eines lokalen Modells prüfen |
+| `GET /api/speech`, `POST /api/speech/transcribe` | **nur App** | Offline-Spracherkennung (Windows); Text wird erst nach Korrektur bewusst übernommen |
+| `GET /api/spacemouse` | **nur App** | Zustand und Achswerte der 3D-Maus |
+
+Neue Modellbausteine: `timeline_branch` (Zweige anlegen/umschalten/umbenennen/entfernen), Skizzenebene
+`tilted {normal, near}` (geneigte ebene Fläche), Skizzenelement `source {near}` (assoziativ projizierte
+Körperkante, unbeweglich), Federn an Gelenken, `instance.print_pose`. Agenten nutzen sie nur in Vorschlägen.
+
 ## Kalibrieren und Lernen (Etappe F)
 
 | Endpunkt | Agent | Zweck |
