@@ -77,14 +77,14 @@ def test_cli_token_cannot_accept_or_commit(svc):
 
 
 def test_changes_token_for_live_ui(svc):
-    """0.1.1: /api/changes meldet neue Agentenvorschlaege und Pins ohne Geometrie; Revision nur bei Modellaenderung."""
+    """0.1.1: /api/changes meldet neue Agentenvorschläge und Pins ohne Geometrie; Revision nur bei Modelländerung."""
     st, c = svc
     cli = TestClient(c.app, base_url=BASE, headers={"X-CAD-Token": st.cli_token})
     s0 = c.get("/api/state").json()
     t0 = c.get("/api/changes").json()["data"]
     assert t0 == s0["data"]["changes"] and t0["revision"] == s0["revision"]
-    assert c.get("/api/changes").json()["data"] == t0, "ohne Aenderung stabil"
-    assert cli.get("/api/changes").status_code == 200, "auch fuer Agenten lesbar"
+    assert c.get("/api/changes").json()["data"] == t0, "ohne Änderung stabil"
+    assert cli.get("/api/changes").status_code == 200, "auch für Agenten lesbar"
     r = cli.post("/api/proposals", json={"base_revision": t0["revision"], "summary": "Spiel",
                                          "commands": [{"op": "set_parameter", "id": "clearance", "value": 0.25}]})
     assert r.status_code == 200, r.text
@@ -93,7 +93,7 @@ def test_changes_token_for_live_ui(svc):
     r = c.post("/api/annotations", json={"action": "add_pin", "pin": {"comment": "Test", "part": "lid", "point": [1, 2, 3], "normal": [0, 0, 1]}})
     assert r.status_code == 200, r.text
     t2 = c.get("/api/changes").json()["data"]
-    assert t2["annotations"] != t1["annotations"] and t2["revision"] == t0["revision"], "Pin aendert Anmerkungen, nicht das Modell"
+    assert t2["annotations"] != t1["annotations"] and t2["revision"] == t0["revision"], "Pin ändert Anmerkungen, nicht das Modell"
     r = c.post("/api/commands", json={"base_revision": t0["revision"], "commands": [{"op": "set_parameter", "id": "width", "value": 90}]})
     assert r.status_code == 200, r.text
     t3 = c.get("/api/changes").json()["data"]
@@ -119,7 +119,7 @@ def test_strict_body(svc):
 def test_a10_worker_kill_timeout_and_rapid_changes(svc):
     st, c = svc
     assert c.get("/api/build").status_code == 200
-    # absichtlich beendeter Worker: Oberflaeche bleibt bedienbar, naechster Aufruf startet neu
+    # absichtlich beendeter Worker: Oberfläche bleibt bedienbar, nächster Aufruf startet neu
     assert c.post("/api/debug/kill-worker").status_code == 200
     r = c.get("/api/build?mesh=0")
     if r.status_code != 200:
@@ -127,13 +127,13 @@ def test_a10_worker_kill_timeout_and_rapid_changes(svc):
         r = c.get("/api/build?mesh=0")
     assert r.status_code == 200
     assert c.get("/api/state").status_code == 200
-    # haengender Kernel: Zeitlimit, Neustart, letzter Stand unveraendert
+    # hängender Kernel: Zeitlimit, Neustart, letzter Stand unverändert
     rev = c.get("/api/state").json()["revision"]
     r = c.post("/api/debug/sleep?seconds=5&timeout=1")
     assert r.status_code == 500 and r.json()["errors"][0]["code"] == "WORKER_TIMEOUT"
     assert c.get("/api/build?mesh=0").status_code == 200
     assert c.get("/api/state").json()["revision"] == rev
-    # zehn schnelle Vorschau-Aenderungen parallel: veraltete werden verworfen, die neueste gewinnt
+    # zehn schnelle Vorschau-Änderungen parallel: veraltete werden verworfen, die neueste gewinnt
     results = {}
 
     def preview(i):
@@ -152,8 +152,8 @@ def test_a10_worker_kill_timeout_and_rapid_changes(svc):
     assert all(results[i]["errors"][0]["code"] == "SUPERSEDED" for i in sup)
     assert ok, "mindestens ein Ergebnis"
     for i, r in ok.items():
-        assert r["data"]["parameters"]["width"] == 80 + i  # jedes gelieferte Ergebnis gehoert zu seiner Anfrage
-    # zehn schnelle Uebernahmen: nur auf aktueller Basis erfolgreich, keine verlorene Aenderung
+        assert r["data"]["parameters"]["width"] == 80 + i  # jedes gelieferte Ergebnis gehört zu seiner Anfrage
+    # zehn schnelle Uebernahmen: nur auf aktueller Basis erfolgreich, keine verlorene Änderung
     for i in range(10):
         cur = c.get("/api/state").json()["revision"]
         r = c.post("/api/commands", json={"base_revision": cur, "commands": [{"op": "set_parameter", "id": "width", "value": 81 + i}]})
@@ -189,25 +189,25 @@ def test_paths_rejected(svc):
 
 
 def test_launcher_and_cli_roundtrip(tmp_path):
-    """Echter Start des Dienstes, CLI findet die Instanz ueber die Laufzeitdatei, Beenden schliesst alles."""
+    """Echter Start des Dienstes, CLI findet die Instanz über die Laufzeitdatei, Beenden schließt alles."""
     env = dict(os.environ)
     root = create_project(tmp_path / "Start Test", "plate")
     proc = subprocess.Popen([sys.executable, "-m", "cadwb.service.launcher", str(root), "--no-browser", "--print-url"],
-                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env)
+                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8", env=env)
     try:
         url = proc.stdout.readline().strip()
         assert url.startswith("http://127.0.0.1:")
         out = subprocess.run([sys.executable, "-m", "cadwb.cli.main", "--json", "-C", str(root), "context"],
-                             capture_output=True, text=True, env=env, timeout=120)
+                             capture_output=True, text=True, encoding="utf-8", env=env, timeout=120)
         assert out.returncode == 0, out.stderr
         assert "Verbunden mit laufender App" in out.stderr
         d = json.loads(out.stdout)
         assert d["ok"] and d["data"]["parts"][0]["id"] == "plate"
-        # Systemproxy (Firmennetz) darf den Loopback-Aufruf samt CLI-Schluessel nie umleiten
+        # Systemproxy (Firmennetz) darf den Loopback-Aufruf samt CLI-Schlüssel nie umleiten
         penv = {k: v for k, v in env.items() if k.lower() != "no_proxy"}
         penv.update({"HTTP_PROXY": "http://127.0.0.1:9", "http_proxy": "http://127.0.0.1:9"})
         out = subprocess.run([sys.executable, "-m", "cadwb.cli.main", "--json", "-C", str(root), "context"],
-                             capture_output=True, text=True, env=penv, timeout=120)
+                             capture_output=True, text=True, encoding="utf-8", env=penv, timeout=120)
         assert out.returncode == 0 and "Verbunden mit laufender App" in out.stderr, out.stdout + out.stderr
         # Sperre wird von der App gehalten
         from cadwb.core.errors import CadError
@@ -215,12 +215,12 @@ def test_launcher_and_cli_roundtrip(tmp_path):
         from cadwb.service.worker import InProcessEngine
         with pytest.raises(CadError):
             Project(root, InProcessEngine())
-        # Zweiter Start fuer dasselbe Projekt: keine zweite Schreibinstanz, Hinweis auf die laufende App
+        # Zweiter Start für dasselbe Projekt: keine zweite Schreibinstanz, Hinweis auf die laufende App
         second = subprocess.run([sys.executable, "-m", "cadwb.service.launcher", str(root), "--no-browser"],
-                                capture_output=True, text=True, env=env, timeout=120)
-        assert second.returncode == 0 and "bereits geoeffnet" in second.stdout, second.stderr
+                                capture_output=True, text=True, encoding="utf-8", env=env, timeout=120)
+        assert second.returncode == 0 and "bereits geöffnet" in second.stdout, second.stderr
         assert url.split("/launch")[0] in second.stdout
-        # Beenden ueber die UI-Sitzung
+        # Beenden über die UI-Sitzung
         import http.cookiejar
         import urllib.request
         jar = http.cookiejar.CookieJar()
@@ -247,14 +247,14 @@ def test_location_warnings_and_recent(tmp_path, monkeypatch):
     assert any("Cloud-Ordner" in w for w in paths.location_warnings(local))
     monkeypatch.delenv("OneDrive")
     monkeypatch.setenv("CADWB_CHECK_PATH_LENGTH", "1")
-    # Hinweis ab 181 Zeichen; der Ordner bleibt unter der Windows-Grenze fuer Ordner (248), damit er auch ohne
-    # aktivierte Langpfade angelegt werden kann (vorher 200 Zeichen zusaetzlich -> scheiterte unter Windows).
+    # Hinweis ab 181 Zeichen; der Ordner bleibt unter der Windows-Grenze für Ordner (248), damit er auch ohne
+    # aktivierte Langpfade angelegt werden kann (vorher 200 Zeichen zusätzlich -> scheiterte unter Windows).
     rest = 200 - len(str(tmp_path)) - 2
-    assert rest >= 2, "tmp_path zu lang fuer diesen Test"
+    assert rest >= 2, "tmp_path zu lang für diesen Test"
     deep = create_project(tmp_path / ("x" * (rest // 2)) / ("y" * (rest - rest // 2)), "plate")
     assert 180 < len(str(paths.canonical(deep))) < 248
     assert any("Zeichen lang" in w for w in paths.location_warnings(deep))
-    # zuletzt geoeffnet: neueste zuerst, ohne Doppelte, geloeschte Projekte fallen heraus
+    # zuletzt geöffnet: neueste zuerst, ohne Doppelte, gelöschte Projekte fallen heraus
     paths.add_recent(local)
     paths.add_recent(cloud)
     paths.add_recent(local)
@@ -272,6 +272,6 @@ def test_cli_does_not_fill_recent_list(tmp_path):
     from cadwb.service import paths
     root = create_project(tmp_path / "Nur CLI", "plate")
     out = subprocess.run([sys.executable, "-m", "cadwb.cli.main", "--json", "-C", str(root), "context"],
-                         capture_output=True, text=True, timeout=120)
+                         capture_output=True, text=True, encoding="utf-8", timeout=120)
     assert out.returncode == 0
     assert paths.list_recent() == []

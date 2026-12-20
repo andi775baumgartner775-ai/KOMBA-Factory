@@ -1,5 +1,5 @@
-// Three.js-Viewer: Anzeige, Navigation (Fusion-aehnlich), Auswahl ueber Flaechen-/Kantenzuordnung des Kernels.
-// Die Kamera wird nie vom Kernel bewegt; Rebuilds lassen die Kamera unveraendert.
+// Three.js-Viewer: Anzeige, Navigation (Fusion-ähnlich), Auswahl über Flächen-/Kantenzuordnung des Kernels.
+// Die Kamera wird nie vom Kernel bewegt; Rebuilds lassen die Kamera unverändert.
 import * as THREE from "three";
 
 export type EntityKind = "face" | "edge" | "vertex";
@@ -43,6 +43,12 @@ interface PartObj {
   id: string; group: THREE.Group; mesh: THREE.Mesh; edges: THREE.LineSegments;
   data: MeshData; faceStarts: Int32Array; matrix: THREE.Matrix4; inv: THREE.Matrix4;
   edgeWorld: Float32Array; edgeOf: Int32Array; vertWorld: Float32Array; reference: boolean; key: string;
+}
+
+/** Farbe aus den Design-Tokens (styles.css), passend zu hell/dunkel. */
+function token(name: string, fallback: number): THREE.Color {
+  const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  try { return v ? new THREE.Color(v) : new THREE.Color(fallback); } catch { return new THREE.Color(fallback); }
 }
 
 function b64(s: string, T: any): any {
@@ -97,7 +103,6 @@ export class ViewerCore {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.localClippingEnabled = true;
-    this.renderer.setClearColor(0xeef1f5, 1);
     container.appendChild(this.renderer.domElement);
     this.renderer.domElement.tabIndex = 0;
     this.camera = new THREE.PerspectiveCamera(35, 1, 0.1, 20000);
@@ -109,11 +114,8 @@ export class ViewerCore {
     d1.position.set(1, -2, 3);
     this.camera.add(d1);
     this.scene.add(this.camera);
-    const grid = new THREE.GridHelper(400, 40, 0xb8c0cc, 0xd5dae2);
-    grid.rotation.x = Math.PI / 2;
-    (grid.material as THREE.Material).depthWrite = false;
-    grid.renderOrder = -1;
-    this.scene.add(grid);
+    this.applyTheme();
+    this.themeQuery.addEventListener("change", this.onTheme);
     const axes = new THREE.AxesHelper(20);
     this.scene.add(axes);
     this.scene.add(this.selectionGroup, this.hoverGroup, this.pinGroup);
@@ -156,7 +158,31 @@ export class ViewerCore {
     loop();
   }
 
+  private grid: THREE.GridHelper | null = null;
+  private edgeColor = new THREE.Color(0x1d1d1f);
+  private selColor = new THREE.Color(0xc2410c);
+  private themeQuery = window.matchMedia("(prefers-color-scheme: dark)");
+  private onTheme = () => { this.applyTheme(); this.requestRender(); };
+
+  /** Hintergrund, Raster, Kanten- und Auswahlfarbe aus den Tokens; läuft bei Wechsel hell/dunkel erneut. */
+  private applyTheme() {
+    this.renderer.setClearColor(token("--view-bg", 0xeeeef1), 1);
+    if (this.grid) { this.scene.remove(this.grid); this.grid.geometry.dispose(); (this.grid.material as THREE.Material).dispose(); }
+    const grid = new THREE.GridHelper(400, 40, token("--view-grid", 0xc9c9d0), token("--view-grid-2", 0xdddde2));
+    grid.rotation.x = Math.PI / 2;
+    (grid.material as THREE.Material).depthWrite = false;
+    grid.renderOrder = -1;
+    this.scene.add(grid);
+    this.grid = grid;
+    this.edgeColor = token("--view-edge", 0x1d1d1f);
+    this.selColor = token("--accent", 0xc2410c);
+    this.scene.traverse((o) => {
+      if ((o as any).userData?.kfEdge) ((o as THREE.LineSegments).material as THREE.LineBasicMaterial).color.copy(this.edgeColor);
+    });
+  }
+
   dispose() {
+    this.themeQuery.removeEventListener("change", this.onTheme);
     cancelAnimationFrame(this.raf);
     this.ro.disconnect();
     this.renderer.dispose();
@@ -244,7 +270,8 @@ export class ViewerCore {
     mesh.userData.part = id;
     const eg = new THREE.BufferGeometry();
     eg.setAttribute("position", new THREE.BufferAttribute(b64(d.edge_segments, Float32Array), 3));
-    const edges = new THREE.LineSegments(eg, new THREE.LineBasicMaterial({ color: reference ? 0x667788 : 0x1d2733, transparent: reference, opacity: reference ? 0.6 : 1 }));
+    const edges = new THREE.LineSegments(eg, new THREE.LineBasicMaterial({ color: reference ? 0x667788 : this.edgeColor, transparent: reference, opacity: reference ? 0.6 : 1 }));
+    if (!reference) edges.userData.kfEdge = true;
     const group = new THREE.Group();
     group.matrixAutoUpdate = false;
     group.add(mesh, edges);
@@ -497,7 +524,7 @@ export class ViewerCore {
           const t = Math.max(0, Math.min(1, ((sx - a[0]) * vx + (sy - a[1]) * vy) / l2));
           const d = Math.hypot(a[0] + t * vx - sx, a[1] + t * vy - sy);
           if (d < 6 && (!best || d < best.d)) {
-            // perspektivisch korrekt: naechster Punkt zwischen Pickstrahl und Segment (nicht t aus dem Bildraum)
+            // perspektivisch korrekt: nächster Punkt zwischen Pickstrahl und Segment (nicht t aus dem Bildraum)
             const wp = new THREE.Vector3();
             this.raycaster.ray.distanceSqToSegment(new THREE.Vector3(ew[o], ew[o + 1], ew[o + 2]), new THREE.Vector3(ew[o + 3], ew[o + 4], ew[o + 5]), undefined, wp);
             if (this.clipped(wp) || wp.distanceTo(camPos) > faceDist + tol) continue;
@@ -524,7 +551,7 @@ export class ViewerCore {
     const a = po.faceStarts;
     let lo = 0, hi = a.length - 1;
     while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (a[mid] <= tri) lo = mid; else hi = mid - 1; }
-    // leere Flaechen ueberspringen
+    // leere Flächen überspringen
     while (lo < a.length - 1 && po.data.face_ranges[lo][1] === 0) lo++;
     return lo;
   }
@@ -573,7 +600,7 @@ export class ViewerCore {
 
   setSelection(items: { part: string; kind: EntityKind; index: number }[]) {
     this.clearGroup(this.selectionGroup);
-    for (const it of items) { const o = this.entityObject(it, 0x0a84ff); if (o) this.selectionGroup.add(o); }
+    for (const it of items) { const o = this.entityObject(it, this.selColor.getHex()); if (o) this.selectionGroup.add(o); }
     this.requestRender();
   }
 
@@ -605,7 +632,7 @@ export class ViewerCore {
     return h ? (h.object.userData.pin as string) : null;
   }
 
-  /** Bildschirmkoordinaten eines Weltpunkts (fuer Tests und Overlays). */
+  /** Bildschirmkoordinaten eines Weltpunkts (für Tests und Overlays). */
   screenOf(p: number[]): { x: number; y: number } {
     const r = this.renderer.domElement.getBoundingClientRect();
     const v = new THREE.Vector3(p[0], p[1], p[2]).project(this.camera);

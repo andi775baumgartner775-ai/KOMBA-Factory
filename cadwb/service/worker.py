@@ -1,7 +1,7 @@
 """Abgetrennter CAD-Worker-Prozess.
 
-Haengt oder stuerzt der Kernel ab, wird der Prozess beendet und beim naechsten Auftrag neu gestartet.
-Die Oberflaeche bleibt bedienbar, der letzte gueltige Stand bleibt auf der Platte erhalten.
+Hängt oder stürzt der Kernel ab, wird der Prozess beendet und beim nächsten Auftrag neu gestartet.
+Die Oberfläche bleibt bedienbar, der letzte gültige Stand bleibt auf der Platte erhalten.
 Die Prozessgrenze ist keine Sandbox.
 """
 from __future__ import annotations
@@ -41,7 +41,7 @@ def _worker_main(conn: Any) -> None:
 
 
 class InProcessEngine:
-    """Fuer kurzlebige CLI-Aufrufe ohne laufende App."""
+    """Für kurzlebige CLI-Aufrufe ohne laufende App."""
 
     def call(self, kind: str, timeout: float | None = None, **kwargs: Any) -> dict[str, Any]:
         from ..geometry.ops import dispatch
@@ -113,7 +113,7 @@ class WorkerEngine:
                 "pid": self._proc.pid if self._proc else None, "restarts": self.restarts, "last_error": self.last_error}
 
     def call(self, kind: str, timeout: float | None = None, supersede: str | None = None, **kwargs: Any) -> dict[str, Any]:
-        """Fuehrt einen Auftrag aus. Mit 'supersede' wird ein wartender aelterer Auftrag derselben Gruppe verworfen."""
+        """Fuehrt einen Auftrag aus. Mit 'supersede' wird ein wartender älterer Auftrag derselben Gruppe verworfen."""
         gen = None
         if supersede:
             with self._gen_lock:
@@ -139,7 +139,7 @@ class WorkerEngine:
                     self.last_error = f"Zeitlimit {t:g}s bei Auftrag '{kind}'"
                     self._kill()
                     raise CadError("WORKER_TIMEOUT", f"CAD-Worker hat nach {t:g} s nicht geantwortet und wurde neu gestartet",
-                                   hint="Letzter gueltiger Stand bleibt erhalten. Aenderung vereinfachen und erneut versuchen.")
+                                   hint="Letzter gültiger Stand bleibt erhalten. Änderung vereinfachen und erneut versuchen.")
                 try:
                     if self._conn.poll(min(left, 0.25)):
                         rid, res = self._conn.recv()
@@ -150,12 +150,12 @@ class WorkerEngine:
                     self.last_error = f"Worker beendet bei Auftrag '{kind}'"
                     self._kill()
                     raise CadError("WORKER_CRASHED", "CAD-Worker wurde unerwartet beendet und wird neu gestartet",
-                                   hint="Aktion erneut ausfuehren. Letzter gueltiger Stand bleibt erhalten.") from None
+                                   hint="Aktion erneut ausführen. Letzter gültiger Stand bleibt erhalten.") from None
                 if self._proc is None or not self._proc.is_alive():
                     self.last_error = f"Worker beendet bei Auftrag '{kind}'"
                     self._kill()
                     raise CadError("WORKER_CRASHED", "CAD-Worker wurde unerwartet beendet und wird neu gestartet",
-                                   hint="Aktion erneut ausfuehren. Letzter gueltiger Stand bleibt erhalten.")
+                                   hint="Aktion erneut ausführen. Letzter gültiger Stand bleibt erhalten.")
         if not res["ok"]:
             raise CadError.from_dicts(res["errors"])
         return res["result"]

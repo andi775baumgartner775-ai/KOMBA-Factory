@@ -1,4 +1,4 @@
-"""Kompakter Kontext fuer Agenten und Vergleich zweier Modellstaende (ohne volumetrische Differenz)."""
+"""Kompakter Kontext für Agenten und Vergleich zweier Modellstände (ohne volumetrische Differenz)."""
 from __future__ import annotations
 
 from typing import Any
@@ -60,7 +60,7 @@ def context(project: Any, model: Model, build: dict[str, Any], report: dict[str,
     if t:
         truncated.append(t)
     out: dict[str, Any] = {
-        "revision": revision_of(model), "units": "mm", "coordinate_system": "rechtshaendig, Z oben, Grad",
+        "revision": revision_of(model), "units": "mm", "coordinate_system": "rechtshändig, Z oben, Grad",
         "parts": parts, "parameters": {"editable": editable, "locked": locked, "derived_readonly": derived},
         "open_pins": pins,
         "last_errors": (build.get("errors") or []) + list(project.last_errors[-5:]),
@@ -144,5 +144,5 @@ def diff(old: Model, new: Model, b_old: dict[str, Any], b_new: dict[str, Any], r
         "requirements_unchanged": [r.model_dump() for r in old.requirements] == [r.model_dump() for r in new.requirements],
         "settings_unchanged": dump_model(old).get("settings") == dump_model(new).get("settings"),
         "check_summary_new": (r_new or {}).get("summary"),
-        "note": "Vergleich ueber Parameter, Aussenmasse und Volumen. Keine volumetrische Differenzbildung.",
+        "note": "Vergleich über Parameter, Außenmaße und Volumen. Keine volumetrische Differenzbildung.",
     }

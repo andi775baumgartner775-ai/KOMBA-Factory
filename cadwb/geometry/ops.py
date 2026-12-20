@@ -1,6 +1,6 @@
-"""Geometrieauftraege. Werden im abgetrennten Worker (oder fuer die CLI im eigenen Prozess) ausgefuehrt.
+"""Geometrieaufträge. Werden im abgetrennten Worker (oder für die CLI im eigenen Prozess) ausgeführt.
 
-Eingaben sind reine Daten (Modell-JSON), Ausgaben sind JSON-faehige Dicts.
+Eingaben sind reine Daten (Modell-JSON), Ausgaben sind JSON-fähige Dicts.
 """
 from __future__ import annotations
 
@@ -79,7 +79,7 @@ def op_metrics(model_data: dict[str, Any]) -> dict[str, Any]:
 
 def op_export(model_data: dict[str, Any], out_dir: str, parts: list[str] | None, formats: list[str],
               step_per_part: bool = False, root: str | None = None) -> dict[str, Any]:
-    """`root`: Projektordner; jede Ausgabedatei wird vor der Freigabe erneut dagegen geprueft."""
+    """`root`: Projektordner; jede Ausgabedatei wird vor der Freigabe erneut dagegen geprüft."""
     model, mb = _get(model_data)
     rep = full_report(model, mb)
     return {"manifest": export_model(model, mb, Path(out_dir), parts, tuple(formats), step_per_part, rep["checks"],
@@ -95,7 +95,7 @@ def op_selector(model_data: dict[str, Any], part: str, edge: int) -> dict[str, A
     model, mb = _get(model_data)
     pb = mb.parts.get(part)
     if pb is None or pb.solid is None:
-        raise CadError("NOT_FOUND", f"Teil '{part}' hat keinen gueltigen Koerper", ids=[part])
+        raise CadError("NOT_FOUND", f"Teil '{part}' hat keinen gültigen Körper", ids=[part])
     sel = selector_for_edge(pb.solid, edge)
     from ..core.model import EdgeSelector
     s = EdgeSelector.model_validate(sel)
@@ -107,7 +107,7 @@ def op_selector(model_data: dict[str, Any], part: str, edge: int) -> dict[str, A
 def _world(mb: ModelBuild, part: str, mode: str) -> Any:
     pb = mb.parts.get(part)
     if pb is None or pb.solid is None:
-        raise CadError("NOT_FOUND", f"Teil '{part}' hat keinen gueltigen Koerper", ids=[part])
+        raise CadError("NOT_FOUND", f"Teil '{part}' hat keinen gültigen Körper", ids=[part])
     return apply_matrix(pb.solid, mb.matrices[part][mode])
 
 
@@ -116,12 +116,12 @@ def _entity(mb: ModelBuild, ref: dict[str, Any], mode: str) -> tuple[str, Any]:
     kind, i = ref["kind"], int(ref["index"])
     coll = {"vertex": w.vertices(), "edge": w.edges(), "face": w.faces()}.get(kind)
     if coll is None or not (0 <= i < len(coll)):
-        raise CadError("REFERENCE_UNRESOLVED", "Messobjekt gehoert nicht zum aktuellen Build", hint="Neu auswaehlen")
+        raise CadError("REFERENCE_UNRESOLVED", "Messobjekt gehört nicht zum aktuellen Build", hint="Neu auswählen")
     return kind, coll[i]
 
 
 def op_measure(model_data: dict[str, Any], a: dict[str, Any], b: dict[str, Any] | None, mode: str = "assembly") -> dict[str, Any]:
-    """Exakte Messung im Kernel. Ergebnisse sind Kernelwerte, keine Mesh-Naeherung."""
+    """Exakte Messung im Kernel. Ergebnisse sind Kernelwerte, keine Mesh-Näherung."""
     _, mb = _get(model_data)
     ka, ea = _entity(mb, a, mode)
     out: dict[str, Any] = {"exact": True, "revision": mb.revision}
@@ -159,13 +159,13 @@ def op_measure(model_data: dict[str, Any], a: dict[str, Any], b: dict[str, Any] 
 
 
 def op_pins(model_data: dict[str, Any], pins: list[dict[str, Any]]) -> dict[str, Any]:
-    """Pin gilt als aktuell, wenn sein lokaler Punkt noch auf der Oberflaeche des Teils liegt."""
+    """Pin gilt als aktuell, wenn sein lokaler Punkt noch auf der Oberfläche des Teils liegt."""
     _, mb = _get(model_data)
     out = {}
     for pin in pins:
         pb = mb.parts.get(pin.get("part", ""))
         if pb is None or pb.solid is None:
-            out[pin["id"]] = {"stale": True, "reason": "Teil fehlt oder ist ungueltig"}
+            out[pin["id"]] = {"stale": True, "reason": "Teil fehlt oder ist ungültig"}
             continue
         p = Vector(*pin["point"])
         try:
@@ -174,7 +174,7 @@ def op_pins(model_data: dict[str, Any], pins: list[dict[str, Any]]) -> dict[str,
             out[pin["id"]] = {"stale": True, "reason": "Abstand nicht bestimmbar"}
             continue
         out[pin["id"]] = {"stale": d > 0.01, "distance": round(d, 6),
-                          "reason": "" if d <= 0.01 else f"Punkt liegt {d:.3f} mm neben der aktuellen Oberflaeche"}
+                          "reason": "" if d <= 0.01 else f"Punkt liegt {d:.3f} mm neben der aktuellen Oberfläche"}
     return {"revision": mb.revision, "pins": out}
 
 
@@ -183,7 +183,7 @@ def op_ping() -> dict[str, Any]:
 
 
 def op_sleep(seconds: float) -> dict[str, Any]:
-    """Nur fuer Tests: haengender Kernel."""
+    """Nur für Tests: hängender Kernel."""
     import time
     time.sleep(seconds)
     return {"slept": seconds}

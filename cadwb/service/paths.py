@@ -1,4 +1,4 @@
-"""Benutzerprivate Laufzeitdaten, Betriebssystem-Dateisperre und Pfadpruefung."""
+"""Benutzerprivate Laufzeitdaten, Betriebssystem-Dateisperre und Pfadprüfung."""
 from __future__ import annotations
 
 import hashlib
@@ -12,7 +12,7 @@ from typing import Any
 from ..core.errors import CadError
 from ..core.outputs import SHORTER_HINT, TMP_EXTRA, canonical, check_within, is_within, os_error_to_cad, unique_dir
 
-__all__ = ["canonical", "check_within", "is_within"]  # Pfadhilfen liegen in core.outputs (auch fuer den Worker)
+__all__ = ["canonical", "check_within", "is_within"]  # Pfadhilfen liegen in core.outputs (auch für den Worker)
 
 APP = "cad-workbench"
 WIN_RESERVED = {"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10)), *(f"LPT{i}" for i in range(1, 10))}
@@ -20,7 +20,7 @@ BAD_CHARS = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
 
 
 def state_dir() -> Path:
-    """Benutzerprivates Verzeichnis ausserhalb jedes Projekts (Laufzeitdatei, Sperren, Schluessel)."""
+    """Benutzerprivates Verzeichnis außerhalb jedes Projekts (Laufzeitdatei, Sperren, Schlüssel)."""
     env = os.environ.get("CADWB_STATE_DIR")
     if env:
         d = Path(env)
@@ -53,22 +53,22 @@ def valid_filename(name: str) -> bool:
 
 def check_filename(name: str) -> str:
     if not valid_filename(name):
-        raise CadError("INVALID_PATH", f"Ungueltiger Datei- oder Ordnername: '{name}'",
+        raise CadError("INVALID_PATH", f"Ungültiger Datei- oder Ordnername: '{name}'",
                        hint='Keine Zeichen < > : " / \\ | ? *, keine reservierten Namen (CON, NUL, ...), kein Punkt/Leerzeichen am Ende')
     return name
 
 
-WIN_MAX_PATH = 259  # MAX_PATH ohne abschliessende Null
+WIN_MAX_PATH = 259  # MAX_PATH ohne abschließende Null
 
 
 def check_output_path_length(out_dir: Path, file_names: list[str]) -> None:
-    """Vor dem Schreiben pruefen, ob jede Ausgabedatei unter MAX_PATH bleibt.
+    """Vor dem Schreiben prüfen, ob jede Ausgabedatei unter MAX_PATH bleibt.
 
-    `out_dir` ist der endgueltige Ausgabeordner (ein Suffix '-N' ist schon enthalten), `file_names` sind die
-    tatsaechlichen Dateinamen. Eingerechnet wird auch der laengere temporaere Name beim Schreiben.
-    Python koennte laengere Pfade bei aktivierten LongPaths schreiben, der CAD-Kern (STEP) aber nicht
-    zuverlaessig. Statt eines unverstaendlichen Kernel-Fehlers eine klare Meldung.
-    CADWB_CHECK_PATH_LENGTH=1 aktiviert die Pruefung auf anderen Systemen (Tests).
+    `out_dir` ist der endgültige Ausgabeordner (ein Suffix '-N' ist schon enthalten), `file_names` sind die
+    tatsächlichen Dateinamen. Eingerechnet wird auch der längere temporäre Name beim Schreiben.
+    Python könnte längere Pfade bei aktivierten LongPaths schreiben, der CAD-Kern (STEP) aber nicht
+    zuverlässig. Statt eines unverständlichen Kernel-Fehlers eine klare Meldung.
+    CADWB_CHECK_PATH_LENGTH=1 aktiviert die Prüfung auf anderen Systemen (Tests).
     """
     if sys.platform != "win32" and os.environ.get("CADWB_CHECK_PATH_LENGTH") != "1":
         return
@@ -77,16 +77,16 @@ def check_output_path_length(out_dir: Path, file_names: list[str]) -> None:
     longest = max((len(n) + TMP_EXTRA for n in file_names), default=0)
     total = base + 1 + longest
     if total > WIN_MAX_PATH:
-        raise CadError("INVALID_PATH", f"Ausgabepfad waere {total} Zeichen lang (Windows-Grenze {WIN_MAX_PATH})",
+        raise CadError("INVALID_PATH", f"Ausgabepfad wäre {total} Zeichen lang (Windows-Grenze {WIN_MAX_PATH})",
                        path=str(Path(out_dir).name), hint=SHORTER_HINT)
 
 
 def prepare_output_dir(root: Path, base: Path, file_names: list[str]) -> Path:
-    """Freien Ausgabeordner unter `root` festlegen, pruefen und anlegen.
+    """Freien Ausgabeordner unter `root` festlegen, prüfen und anlegen.
 
-    Reihenfolge: vorhandene Zwischenordner gegen Junctions/Symlinks nach aussen pruefen -> freien Zielnamen
-    bestimmen -> Pfadlaenge mit den tatsaechlichen Dateinamen pruefen -> fehlende Ordner einzeln anlegen und
-    jeweils erneut pruefen. Ausserhalb des Projekts wird nichts angelegt, Vorhandenes nie wiederverwendet.
+    Reihenfolge: vorhandene Zwischenordner gegen Junctions/Symlinks nach außen prüfen -> freien Zielnamen
+    bestimmen -> Pfadlänge mit den tatsächlichen Dateinamen prüfen -> fehlende Ordner einzeln anlegen und
+    jeweils erneut prüfen. Außerhalb des Projekts wird nichts angelegt, Vorhandenes nie wiederverwendet.
     """
     root = Path(root)
     base = Path(base)
@@ -139,8 +139,8 @@ class FileLock:
                 holder = self.path.read_text(encoding="utf-8").strip()
             except OSError:
                 pass
-            raise CadError("LOCK_BUSY", "Projekt ist von einer anderen Instanz zum Schreiben geoeffnet",
-                           hint=f"Andere Instanz schliessen oder ueber die laufende App arbeiten. {holder}".strip()) from None
+            raise CadError("LOCK_BUSY", "Projekt ist von einer anderen Instanz zum Schreiben geöffnet",
+                           hint=f"Andere Instanz schließen oder über die laufende App arbeiten. {holder}".strip()) from None
         try:
             os.ftruncate(fd, 0)
             os.write(fd, f"pid={os.getpid()}".encode())
@@ -174,14 +174,14 @@ class FileLock:
         self.release()
 
 
-# ---------------------------------------------------------------- Speicherort und zuletzt geoeffnete Projekte
+# ---------------------------------------------------------------- Speicherort und zuletzt geöffnete Projekte
 
 CLOUD_MARKERS = ("onedrive", "dropbox", "google drive", "googledrive", "icloud drive", "iclouddrive", "nextcloud", "owncloud")
 
 
 def location_warnings(root: Path) -> list[str]:
     """Hinweise zum Speicherort, keine Sperre. Cloud-Sync und Netzlaufwerke halten Dateien kurz offen
-    oder liefern verzoegerte Aenderungen; sehr lange Pfade scheitern unter Windows beim Export."""
+    oder liefern verzögerte Änderungen; sehr lange Pfade scheitern unter Windows beim Export."""
     out: list[str] = []
     r = canonical(root)
     low = os.path.normcase(str(r))
@@ -190,7 +190,7 @@ def location_warnings(root: Path) -> list[str]:
     in_sync = in_sync or any(part.lower().startswith(CLOUD_MARKERS) for part in r.parts)
     if in_sync:
         out.append("Projekt liegt in einem synchronisierten Cloud-Ordner. Der Sync kann Dateien kurz sperren oder "
-                   "aeltere Staende zurueckspielen. Fuer die Arbeit besser einen lokalen Ordner verwenden.")
+                   "ältere Stände zurückspielen. Für die Arbeit besser einen lokalen Ordner verwenden.")
     if sys.platform == "win32":
         if low.startswith("\\\\"):
             out.append("Projekt liegt auf einem Netzwerkpfad. Dateisperre und atomares Speichern sind dort nicht garantiert.")
@@ -202,8 +202,8 @@ def location_warnings(root: Path) -> list[str]:
             except (AttributeError, OSError):
                 pass
     if (sys.platform == "win32" or os.environ.get("CADWB_CHECK_PATH_LENGTH") == "1") and len(str(r)) > 180:
-        out.append(f"Projektpfad ist {len(str(r))} Zeichen lang. Exporte koennen die Windows-Grenze von 260 Zeichen "
-                   "ueberschreiten; ein kuerzerer Ort ist sicherer.")
+        out.append(f"Projektpfad ist {len(str(r))} Zeichen lang. Exporte können die Windows-Grenze von 260 Zeichen "
+                   "überschreiten; ein kürzerer Ort ist sicherer.")
     return out
 
 
@@ -223,7 +223,7 @@ def _read_recent() -> list[dict[str, Any]]:
 
 
 def add_recent(root: Path) -> None:
-    """Benutzerprivat (nicht im Projekt) merken, welche Projekte zuletzt geoeffnet wurden."""
+    """Benutzerprivat (nicht im Projekt) merken, welche Projekte zuletzt geöffnet wurden."""
     import time
     r = str(canonical(root))
     key = os.path.normcase(r)
@@ -232,11 +232,11 @@ def add_recent(root: Path) -> None:
     try:
         _write_private(recent_file(), json.dumps(entries[:RECENT_MAX], ensure_ascii=False, indent=1))
     except OSError:
-        pass  # Komfortfunktion, darf das Oeffnen nie verhindern
+        pass  # Komfortfunktion, darf das Öffnen nie verhindern
 
 
 def list_recent() -> list[dict[str, Any]]:
-    """Nur Eintraege, deren Ordner noch ein Projekt enthaelt."""
+    """Nur Einträge, deren Ordner noch ein Projekt enthält."""
     return [e for e in _read_recent()[:RECENT_MAX] if (Path(e["path"]) / "model.json").is_file()]
 
 

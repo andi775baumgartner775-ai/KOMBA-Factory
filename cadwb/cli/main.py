@@ -1,8 +1,8 @@
 """cad-cli: Ein- und Ausgabe, Fehlercodes und Verbindung zum Dienst. Keine eigene CAD-Logik.
 
-Laeuft die App fuer das Projekt, spricht die CLI ueber Loopback mit ihr (Token aus der benutzerprivaten
-Laufzeitdatei). Sonst ruft sie denselben Dienst kurzlebig im eigenen Prozess auf und haelt dafuer die
-Projektsperre. Annehmen von Vorschlaegen ist ueber die CLI nicht moeglich.
+Läuft die App für das Projekt, spricht die CLI über Loopback mit ihr (Token aus der benutzerprivaten
+Laufzeitdatei). Sonst ruft sie denselben Dienst kurzlebig im eigenen Prozess auf und hält dafür die
+Projektsperre. Annehmen von Vorschlägen ist über die CLI nicht möglich.
 """
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ import typer
 
 from ..core.errors import EXIT_OK, CadError, exit_code_for_errors
 
-app = typer.Typer(add_completion=False, no_args_is_help=True, help="CAD Workbench Kommandozeile (Vorschlaege, Kontext, Pruefung, Export)")
+app = typer.Typer(add_completion=False, no_args_is_help=True, help="KOMBA Factory Kommandozeile (Vorschläge, Kontext, Prüfung, Export)")
 
 
 class Opts:
@@ -48,7 +48,7 @@ class Backend:
 
 
 # Loopback-Verbindung zur eigenen App: Proxy-Einstellungen aus Umgebung oder Windows-Registry nie verwenden,
-# sonst landen Anfrage und CLI-Schluessel beim Proxy.
+# sonst landen Anfrage und CLI-Schlüssel beim Proxy.
 _OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 
@@ -86,7 +86,7 @@ class ServiceBackend(Backend):
 
 
 class LocalBackend(Backend):
-    """Kurzlebiger Aufruf desselben Dienstes im eigenen Prozess (gleiche Routen, gleiche Pruefungen)."""
+    """Kurzlebiger Aufruf desselben Dienstes im eigenen Prozess (gleiche Routen, gleiche Prüfungen)."""
 
     def __init__(self, project: Path | None):
         import warnings
@@ -170,20 +170,20 @@ def _q(**kw: Any) -> str:
 
 @app.command()
 def context(proposal: Optional[str] = typer.Option(None, help="Kontext eines Vorschlags"),
-            offset: int = typer.Option(0, help="Fortsetzung grosser Listen")) -> None:
+            offset: int = typer.Option(0, help="Fortsetzung großer Listen")) -> None:
     """Kompakter Projektkontext: Revision, Teile, Parameter, Pins, letzte Fehler."""
     _run("GET", "/api/context" + _q(proposal=proposal, offset=offset or None))
 
 
 @app.command()
 def schema() -> None:
-    """Strikte Schemas fuer Modell, Stapel und Befehle mit kopierbaren Beispielen."""
+    """Strikte Schemas für Modell, Stapel und Befehle mit kopierbaren Beispielen."""
     _run("GET", "/api/schema", need_project=False)
 
 
 @app.command()
 def inspect(part: str = typer.Option(..., help="Teil-ID"), proposal: Optional[str] = typer.Option(None)) -> None:
-    """Details eines Teils: Features, Schritte, Masse, Transformationen."""
+    """Details eines Teils: Features, Schritte, Maße, Transformationen."""
     _run("GET", "/api/inspect" + _q(part=part, proposal=proposal))
 
 
@@ -195,8 +195,8 @@ def _human_check(res: dict[str, Any]) -> None:
 
 
 @app.command()
-def check(proposal: Optional[str] = typer.Option(None, help="Vorschlag pruefen")) -> None:
-    """Pruefbericht (pass/warn/fail/unknown/error). Exitcode 5 bei blockierenden Verletzungen."""
+def check(proposal: Optional[str] = typer.Option(None, help="Vorschlag prüfen")) -> None:
+    """Prüfbericht (pass/warn/fail/unknown/error). Exitcode 5 bei blockierenden Verletzungen."""
     try:
         b = _backend()
     except CadError as e:
@@ -208,7 +208,7 @@ def check(proposal: Optional[str] = typer.Option(None, help="Vorschlag pruefen")
         b.close()
     if res.get("ok") and res["data"]["blocking"]:
         res["ok"] = False
-        res["errors"] = [{"code": "CHECK_FAILED", "path": c, "message": "Blockierende Pruefung verletzt"} for c in res["data"]["blocking"]]
+        res["errors"] = [{"code": "CHECK_FAILED", "path": c, "message": "Blockierende Prüfung verletzt"} for c in res["data"]["blocking"]]
     _emit(res, _human_check if res.get("ok") else None)
 
 
@@ -229,7 +229,7 @@ def propose(file: Path = typer.Option(..., "--file", "-f", help="Aenderungsdatei
         print(f"  Basis {d['base_revision']} -> Ergebnis {d['result_revision']}")
         for e in d.get("errors", []):
             print(f"  Fehler {e['code']}: {e['message']}")
-        print("  Annahme nur in der Oberflaeche. Review: cad-cli diff --proposal " + d["id"])
+        print("  Annahme nur in der Oberfläche. Review: cad-cli diff --proposal " + d["id"])
     try:
         b = _backend()
     except CadError as e:
@@ -242,7 +242,7 @@ def propose(file: Path = typer.Option(..., "--file", "-f", help="Aenderungsdatei
     if res.get("ok") and res["data"]["status"] != "valid":
         # Gespeichert zur Durchsicht, aber nicht annehmbar: Fehler und passender Exitcode
         res["ok"] = False
-        res["errors"] = res["data"].get("errors") or [{"code": "CHECK_FAILED", "path": "", "message": "Vorschlag ungueltig"}]
+        res["errors"] = res["data"].get("errors") or [{"code": "CHECK_FAILED", "path": "", "message": "Vorschlag ungültig"}]
         if not OPTS.json:
             human(res)
     _emit(res, human)
@@ -250,20 +250,20 @@ def propose(file: Path = typer.Option(..., "--file", "-f", help="Aenderungsdatei
 
 @app.command()
 def diff(proposal: str = typer.Option(..., help="Vorschlags-ID")) -> None:
-    """Vergleich Basis gegen Vorschlag: Parameter, Aussenmasse, Volumen, neue Warnungen, Sperren."""
+    """Vergleich Basis gegen Vorschlag: Parameter, Außenmaße, Volumen, neue Warnungen, Sperren."""
     _run("GET", "/api/diff" + _q(proposal=proposal))
 
 
 @app.command()
 def proposals() -> None:
-    """Vorschlaege mit Status auflisten."""
+    """Vorschläge mit Status auflisten."""
     _run("GET", "/api/proposals")
 
 
 @app.command()
 def init(template: str = typer.Option("empty", help="empty, plate oder enclosure"),
          directory: Optional[Path] = typer.Argument(None, help="Neuer Projektordner (Standard: aktuelles Verzeichnis)")) -> None:
-    """Neues Projekt mit Vorlage anlegen. Vorhandene Dateien werden nie ueberschrieben."""
+    """Neues Projekt mit Vorlage anlegen. Vorhandene Dateien werden nie überschrieben."""
     from ..service.project import create_project
     target = directory or OPTS.project
     try:
@@ -282,16 +282,16 @@ def init(template: str = typer.Option("empty", help="empty, plate oder enclosure
 
 @app.command()
 def testfit() -> None:
-    """Passungstest: Steckstueck und vier Pruefringe als fuenf STL in exports/testfit*. Modell bleibt unveraendert."""
+    """Passungstest: Steckstück und vier Prüfringe als fünf STL in exports/testfit*. Modell bleibt unverändert."""
     _run("POST", "/api/testfit", {})
 
 
 @app.command()
 def export(format: list[str] = typer.Option(["stl", "step"], "--format", help="stl und/oder step"),
            part: Optional[list[str]] = typer.Option(None, "--part", help="Nur diese Teile"),
-           step_per_part: bool = typer.Option(False, help="Zusaetzlich STEP je Teil"),
+           step_per_part: bool = typer.Option(False, help="Zusätzlich STEP je Teil"),
            confirm: bool = typer.Option(False, help="Trotz Montage- oder Druckraumhinweisen exportieren")) -> None:
-    """Exportiert den bestaetigten Stand nach exports/<revision>/ (nie ueberschreibend)."""
+    """Exportiert den bestätigten Stand nach exports/<revision>/ (nie überschreibend)."""
     _run("POST", "/api/export", {"formats": format, "parts": part or None, "step_per_part": step_per_part, "confirm": confirm})
 
 

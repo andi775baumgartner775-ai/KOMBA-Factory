@@ -1,7 +1,7 @@
-"""Strenges JSON: doppelte Schluessel, NaN/Infinity, zu tiefe oder zu grosse Dokumente werden abgelehnt.
+"""Strenges JSON: doppelte Schlüssel, NaN/Infinity, zu tiefe oder zu große Dokumente werden abgelehnt.
 
 Normalisierung: Zahlen werden einheitlich dargestellt (ganzzahlige Floats als int),
-damit Revisionen unabhaengig davon sind, ob jemand 80 oder 80.0 schreibt.
+damit Revisionen unabhängig davon sind, ob jemand 80 oder 80.0 schreibt.
 """
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ def _pairs_hook(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     out: dict[str, Any] = {}
     for k, v in pairs:
         if k in out:
-            raise CadError("DUPLICATE_KEY", f"Doppelter JSON-Schluessel '{k}'", path=k)
+            raise CadError("DUPLICATE_KEY", f"Doppelter JSON-Schlüssel '{k}'", path=k)
         out[k] = v
     return out
 
@@ -47,19 +47,19 @@ def _check_depth(obj: Any, depth: int = 0) -> None:
 def loads_strict(text: str | bytes, max_bytes: int = MAX_JSON_BYTES) -> Any:
     if isinstance(text, bytes):
         if len(text) > max_bytes:
-            raise CadError("INPUT_TOO_LARGE", f"JSON groesser als {max_bytes} Bytes")
+            raise CadError("INPUT_TOO_LARGE", f"JSON größer als {max_bytes} Bytes")
         try:
             text = text.decode("utf-8-sig")
         except UnicodeDecodeError as e:
             raise CadError("JSON_INVALID", f"Datei ist kein UTF-8: {e}") from None
     elif len(text.encode("utf-8")) > max_bytes:
-        raise CadError("INPUT_TOO_LARGE", f"JSON groesser als {max_bytes} Bytes")
+        raise CadError("INPUT_TOO_LARGE", f"JSON größer als {max_bytes} Bytes")
     try:
         obj = json.loads(text, object_pairs_hook=_pairs_hook, parse_constant=_reject_constant)
     except CadError:
         raise
     except json.JSONDecodeError as e:
-        raise CadError("JSON_INVALID", f"Ungueltiges JSON in Zeile {e.lineno}, Spalte {e.colno}: {e.msg}") from None
+        raise CadError("JSON_INVALID", f"Ungültiges JSON in Zeile {e.lineno}, Spalte {e.colno}: {e.msg}") from None
     except RecursionError:
         raise CadError("INPUT_TOO_LARGE", "JSON zu tief verschachtelt") from None
     _check_depth(obj)
@@ -84,7 +84,7 @@ def normalize(obj: Any) -> Any:
             return 0
         if obj.is_integer() and abs(obj) < 1e15:
             return int(obj)
-        # 12 signifikante Stellen genuegen fuer mm-Konstruktionen und vermeiden Rundungsrauschen
+        # 12 signifikante Stellen genügen für mm-Konstruktionen und vermeiden Rundungsrauschen
         r = float(f"{obj:.12g}")
         return int(r) if r.is_integer() and abs(r) < 1e15 else r
     if isinstance(obj, dict):
@@ -117,8 +117,8 @@ def simulate_write_failure(path_suffix: str) -> None:
 def replace_with_retry(src: str | Path, dst: str | Path, attempts: int = 12) -> None:
     """os.replace mit kurzer Wiederholung bei PermissionError.
 
-    Unter Windows schlaegt das Ersetzen fehl, solange ein anderer Prozess (Virenscanner, Cloud-Sync,
-    Editor, Indexdienst) die Zieldatei ohne Loeschfreigabe geoeffnet hat. Gesamtwartezeit ca. 2 s.
+    Unter Windows schlägt das Ersetzen fehl, solange ein anderer Prozess (Virenscanner, Cloud-Sync,
+    Editor, Indexdienst) die Zieldatei ohne Löschfreigabe geöffnet hat. Gesamtwartezeit ca. 2 s.
     """
     delay = 0.02
     for i in range(attempts):
@@ -152,7 +152,7 @@ def atomic_write_text(path: Path, text: str) -> None:
             os.unlink(tmp)
         except OSError:
             pass
-        raise CadError("WRITE_FAILED", f"Schreiben von {path.name} fehlgeschlagen: {e}. Letzter gueltiger Stand bleibt erhalten.") from None
+        raise CadError("WRITE_FAILED", f"Schreiben von {path.name} fehlgeschlagen: {e}. Letzter gültiger Stand bleibt erhalten.") from None
 
 
 def atomic_write_json(path: Path, obj: Any) -> None:

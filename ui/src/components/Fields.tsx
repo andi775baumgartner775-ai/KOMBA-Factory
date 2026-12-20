@@ -1,22 +1,22 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { exprText, fmt, isNum, parseNum } from "../util";
 
-/** Zahleneingabe: akzeptiert Komma oder Punkt, speichert Zahlen. Bestaetigen mit Enter oder Verlassen. */
+/** Zahleneingabe: akzeptiert Komma oder Punkt, speichert Zahlen. Bestätigen mit Enter oder Verlassen. */
 export function NumField(props: {
-  /** Liefert onCommit `false` (auch als Promise), wurde nicht uebernommen: das Feld zeigt wieder den Modellwert. */
+  /** Liefert onCommit `false` (auch als Promise), wurde nicht übernommen: das Feld zeigt wieder den Modellwert. */
   value: number | null | undefined; onCommit: (v: number) => void | boolean | Promise<boolean | void>; onPreview?: (v: number | null) => void;
   min?: number | null; max?: number | null; disabled?: boolean; width?: number; testid?: string; unit?: string; autoFocus?: boolean;
 }) {
   const [text, setText] = useState(props.value == null ? "" : fmt(props.value, 6));
   const [err, setErr] = useState<string | null>(null);
   const focused = useRef(false);
-  const cancelled = useRef(false); // Esc: das folgende Verlassen des Feldes uebernimmt nichts
+  const cancelled = useRef(false); // Esc: das folgende Verlassen des Feldes übernimmt nichts
   const timer = useRef<number | undefined>(undefined);
   const valueRef = useRef(props.value);
   valueRef.current = props.value;
   const showModel = () => setText(valueRef.current == null ? "" : fmt(valueRef.current, 6));
   useEffect(() => { if (!focused.current) showModel(); }, [props.value]);
-  // ausstehende Vorschau nie nach Uebernahme, Abbruch oder Abbau nachfeuern
+  // ausstehende Vorschau nie nach Übernahme, Abbruch oder Abbau nachfeuern
   const cancelPending = () => { window.clearTimeout(timer.current); timer.current = undefined; };
   useEffect(() => cancelPending, []);
   const check = (t: string): number | null => {
@@ -31,10 +31,10 @@ export function NumField(props: {
     cancelPending();
     const v = check(text);
     if (v != null && v !== props.value) {
-      // abgelehnte Uebernahme (Konflikt, Worker-Neustart, Pruefung): keinen nicht uebernommenen Wert stehen lassen
+      // abgelehnte Übernahme (Konflikt, Worker-Neustart, Prüfung): keinen nicht übernommenen Wert stehen lassen
       Promise.resolve(props.onCommit(v)).then((ok) => { if (ok === false && !focused.current) showModel(); }, () => { if (!focused.current) showModel(); });
     } else if (v == null) { setText(props.value == null ? "" : fmt(props.value, 6)); setErr(null); props.onPreview?.(null); }
-    else props.onPreview?.(null); // unveraendert: Vorschau verwerfen
+    else props.onPreview?.(null); // unverändert: Vorschau verwerfen
   };
   return (
     <span className="numfield">
@@ -49,10 +49,10 @@ export function NumField(props: {
             cancelPending();
             const t = e.target.value;
             const onPreview = props.onPreview;
-            // Eingaben ~150 ms buendeln, nur den neuesten Folgeauftrag behalten
+            // Eingaben ~150 ms bündeln, nur den neuesten Folgeauftrag behalten
             timer.current = window.setTimeout(() => {
               timer.current = undefined;
-              if (!focused.current) return; // inzwischen uebernommen oder abgebrochen
+              if (!focused.current) return; // inzwischen übernommen oder abgebrochen
               const v = parseNum(t);
               onPreview(v != null && (props.min == null || v >= props.min) && (props.max == null || v <= props.max) ? v : null);
             }, 150);
@@ -73,7 +73,7 @@ export function NumField(props: {
   );
 }
 
-/** Feld fuer Laenge: Zahl direkt editierbar; Parameterbezug oder Ausdruck sichtbar, umbindbar oder loesbar. */
+/** Feld für Länge: Zahl direkt editierbar; Parameterbezug oder Ausdruck sichtbar, umbindbar oder lösbar. */
 export function ExprField(props: {
   value: any; resolved?: number; params: string[]; onChange: (v: any) => void; testid?: string; label?: string;
 }) {
@@ -93,7 +93,7 @@ export function ExprField(props: {
     <span className="exprfield">
       <span className="chip" title={`= ${fmt(props.resolved)} mm`} data-testid={props.testid}>{exprText(v)}</span>
       <span className="muted"> = {fmt(props.resolved)}</span>
-      <button className="mini" title="Bezug loesen und als Zahl festlegen" onClick={() => props.resolved != null && props.onChange(props.resolved)}>×</button>
+      <button className="mini" title="Bezug lösen und als Zahl festlegen" onClick={() => props.resolved != null && props.onChange(props.resolved)}>×</button>
     </span>
   );
 }
@@ -107,7 +107,7 @@ export function Dialog(props: { title: string; onClose: () => void; children: Re
   return (
     <div className="modal-bg" onMouseDown={(e) => e.target === e.currentTarget && props.onClose()}>
       <div className={"modal" + (props.wide ? " wide" : "")} data-testid={props.testid} role="dialog" aria-label={props.title}>
-        <div className="modal-h"><b>{props.title}</b><button className="mini" onClick={props.onClose} aria-label="Schliessen">✕</button></div>
+        <div className="modal-h"><b>{props.title}</b><button className="mini" onClick={props.onClose} aria-label="Schließen">✕</button></div>
         <div className="modal-b">{props.children}</div>
         {props.footer && <div className="modal-f">{props.footer}</div>}
       </div>

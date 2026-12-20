@@ -1,4 +1,4 @@
-"""Einheitliche Fehlerobjekte und Exitcodes fuer Kern, Dienst und CLI."""
+"""Einheitliche Fehlerobjekte und Exitcodes für Kern, Dienst und CLI."""
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -44,7 +44,7 @@ _CODE_CLASS = {
     "REFERENCE_UNRESOLVED": EXIT_GEOMETRY,
     "GEOMETRY_INVALID": EXIT_GEOMETRY,
     "GEOMETRY_ERROR": EXIT_GEOMETRY,
-    # Pruefung
+    # Prüfung
     "REQUIREMENT_VIOLATED": EXIT_CHECK,
     "CHECK_FAILED": EXIT_CHECK,
     # Laufzeit

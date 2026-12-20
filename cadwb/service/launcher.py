@@ -1,6 +1,6 @@
-"""Startet Dienst und Worker, registriert die Instanz in der benutzerprivaten Laufzeitdatei und oeffnet den Browser.
+"""Startet Dienst und Worker, registriert die Instanz in der benutzerprivaten Laufzeitdatei und öffnet den Browser.
 
-Beenden ueber die App schliesst Worker und Server und gibt die Projektsperre frei.
+Beenden über die App schließt Worker und Server und gibt die Projektsperre frei.
 """
 from __future__ import annotations
 
@@ -36,7 +36,7 @@ def _process_alive(pid: int) -> bool:
         if not h:
             return False
         try:
-            return kernel32.WaitForSingleObject(h, 0) == 0x00000102  # WAIT_TIMEOUT = laeuft noch
+            return kernel32.WaitForSingleObject(h, 0) == 0x00000102  # WAIT_TIMEOUT = läuft noch
         finally:
             kernel32.CloseHandle(h)
     try:
@@ -49,8 +49,8 @@ def _process_alive(pid: int) -> bool:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="cad-workbench", description="Lokale CAD-Workbench starten")
     ap.add_argument("project", nargs="?", help="Projektordner (optional)")
-    ap.add_argument("--no-browser", action="store_true", help="Browser nicht oeffnen")
-    ap.add_argument("--port", type=int, default=0, help="Fester Port (Standard: zufaellig)")
+    ap.add_argument("--no-browser", action="store_true", help="Browser nicht öffnen")
+    ap.add_argument("--port", type=int, default=0, help="Fester Port (Standard: zufällig)")
     ap.add_argument("--print-url", action="store_true", help="Startlink auf stdout ausgeben")
     args = ap.parse_args(argv)
     from ..cli.main import _utf8_streams
@@ -68,9 +68,9 @@ def main(argv: list[str] | None = None) -> int:
     state = State(engine, port)
     state.remember_recent = True
     # Unter Aufsicht des Desktop-Rahmens (KOMBA Factory, Rust/Tauri): Ereignisse als Zeilen auf stdout.
-    # Beenden ueber POST /api/shutdown mit Steuertoken (KOMBA_FACTORY_CONTROL_TOKEN) oder automatisch, sobald
+    # Beenden über POST /api/shutdown mit Steuertoken (KOMBA_FACTORY_CONTROL_TOKEN) oder automatisch, sobald
     # der Rahmenprozess (KOMBA_FACTORY_PARENT_PID) nicht mehr lebt. stdin wird bewusst nicht gelesen: unter
-    # Windows blockiert ein haengendes Lesen auf einer Pipe den Start des CAD-Worker-Prozesses.
+    # Windows blockiert ein hängendes Lesen auf einer Pipe den Start des CAD-Worker-Prozesses.
     supervised = os.environ.get("KOMBA_FACTORY_SUPERVISED") == "1"
     if supervised:
         import json as _json
@@ -84,17 +84,17 @@ def main(argv: list[str] | None = None) -> int:
             state.open_project(Path(args.project))
         except CadError as e:
             if e.code == "LOCK_BUSY":
-                # Projekt laeuft bereits: vorhandene Instanz im Browser zeigen statt zweite Schreibinstanz
+                # Projekt läuft bereits: vorhandene Instanz im Browser zeigen statt zweite Schreibinstanz
                 from .paths import find_instance
                 inst = find_instance(Path(args.project))
                 if inst and _reachable(inst.get("port", 0)):
                     engine.stop()
-                    print(f"Projekt ist bereits geoeffnet: http://127.0.0.1:{inst['port']}", flush=True)
+                    print(f"Projekt ist bereits geöffnet: http://127.0.0.1:{inst['port']}", flush=True)
                     if not args.no_browser:
                         webbrowser.open(inst["url"])
                     return 0
             engine.stop()
-            print(f"Projekt konnte nicht geoeffnet werden: {e.issues[0].message}", file=sys.stderr)
+            print(f"Projekt konnte nicht geöffnet werden: {e.issues[0].message}", file=sys.stderr)
             if e.issues[0].hint:
                 print(e.issues[0].hint, file=sys.stderr)
             return 3 if e.code == "LOCK_BUSY" else 2
@@ -122,7 +122,7 @@ def main(argv: list[str] | None = None) -> int:
                     return
                 time.sleep(1.0)
         threading.Thread(target=watch_parent, daemon=True).start()
-    engine.call("ping", timeout=60)  # Worker vorwaermen
+    engine.call("ping", timeout=60)  # Worker vorwärmen
 
     def announce() -> None:
         import time
@@ -133,7 +133,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.print_url:
             print(url, flush=True)
         else:
-            print(f"CAD Workbench laeuft auf http://127.0.0.1:{port}  (Beenden in der App oder mit Strg+C)", flush=True)
+            print(f"KOMBA Factory läuft auf http://127.0.0.1:{port}  (Beenden in der App oder mit Strg+C)", flush=True)
         if not args.no_browser:
             webbrowser.open(url)
 

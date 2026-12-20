@@ -1,4 +1,4 @@
-"""0.1.1 Windows-Stabilisierung: sichere Ausgabe (Ziel, Junctions, Pfadlaenge) und STL in Unicode-Pfaden."""
+"""0.1.1 Windows-Stabilisierung: sichere Ausgabe (Ziel, Junctions, Pfadlänge) und STL in Unicode-Pfaden."""
 import errno
 import hashlib
 import os
@@ -16,7 +16,7 @@ UNICODE_NAME = "Gehäuse Prüfung ß ü"
 
 
 def make_dir_link(link: Path, target: Path) -> None:
-    """Windows: Junction (ohne Adminrechte). Sonst: Symlink. Ueberspringt, wenn nicht moeglich."""
+    """Windows: Junction (ohne Adminrechte). Sonst: Symlink. Ueberspringt, wenn nicht möglich."""
     if sys.platform == "win32":
         r = subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(target)], capture_output=True)
         if r.returncode != 0 or not os.path.lexists(link):
@@ -25,7 +25,7 @@ def make_dir_link(link: Path, target: Path) -> None:
         try:
             os.symlink(target, link, target_is_directory=True)
         except OSError:
-            pytest.skip("Symlinks nicht verfuegbar")
+            pytest.skip("Symlinks nicht verfügbar")
 
 
 def remove_dir_link(link: Path) -> None:
@@ -51,7 +51,7 @@ def no_temp_files(d: Path) -> bool:
 # ---------------------------------------------------------------- Teil 2: STL in Unicode-Pfaden
 
 def test_export_and_testfit_unicode_path_match_ascii(tmp_path, engine):
-    """Gehaeuse und Spieltest unter Leerzeichen/ae/ue/ss liefern dieselben Dateien wie unter einem ASCII-Pfad."""
+    """Gehäuse und Spieltest unter Leerzeichen/ae/ue/ss liefern dieselben Dateien wie unter einem ASCII-Pfad."""
     results = {}
     for name in ("ASCII Projekt", UNICODE_NAME):
         p = Project(create_project(tmp_path / name, "enclosure"), engine)
@@ -80,7 +80,7 @@ def test_export_and_testfit_unicode_path_match_ascii(tmp_path, engine):
     assert st["lid"]["bbox"]["min"][2] == pytest.approx(0, abs=1e-6)  # Drucklage auf Z = 0
     assert mu["assembly_step"] == ma["assembly_step"]
     assert mu["assembly_step"]["solids"] == 2 and mu["assembly_step"]["bbox"]["size"][2] == pytest.approx(27, abs=1e-3)
-    assert [c["status"] for c in mu["checks"]] == [c["status"] for c in ma["checks"]]  # Pruefungen erhalten
+    assert [c["status"] for c in mu["checks"]] == [c["status"] for c in ma["checks"]]  # Prüfungen erhalten
     assert len(tu["parts"]) == 5
     for a, u in zip(ta["parts"], tu["parts"]):
         assert a["stl"] == u["stl"] and a.get("inner_measured") == u.get("inner_measured")
@@ -108,7 +108,7 @@ def test_stl_writer_matches_occt_writer(tmp_path):
 
 
 def test_export_failure_rolls_back_and_cleans_temp(make_project, monkeypatch):
-    """Scheitert ein Schritt (hier die STEP-Pruefung), bleiben weder Teildateien noch Temp-Dateien noch der Ordner."""
+    """Scheitert ein Schritt (hier die STEP-Prüfung), bleiben weder Teildateien noch Temp-Dateien noch der Ordner."""
     from cadwb.geometry import export as ex
     p = make_project()
 
@@ -123,11 +123,11 @@ def test_export_failure_rolls_back_and_cleans_temp(make_project, monkeypatch):
     assert not exports.exists() or not any(exports.iterdir())
 
 
-# ---------------------------------------------------------------- Teil 1: Ziel vor dem Schreiben pruefen
+# ---------------------------------------------------------------- Teil 1: Ziel vor dem Schreiben prüfen
 
 def test_junction_exports_rejected_outside_untouched(tmp_path, engine):
     root = create_project(tmp_path / "proj", "plate")
-    outside = tmp_path / "draussen"
+    outside = tmp_path / "draußen"
     outside.mkdir()
     (outside / "vorhanden.txt").write_text("bleibt", encoding="utf-8")
     (outside / "manifest.json").write_text("{}", encoding="utf-8")
@@ -155,12 +155,12 @@ def test_junction_exports_rejected_outside_untouched(tmp_path, engine):
 
 
 def test_worker_guard_rejects_redirected_target(tmp_path):
-    """Zweite Sicherung im Worker: zeigt der vorbereitete Ordner nach aussen, wird nichts freigegeben."""
+    """Zweite Sicherung im Worker: zeigt der vorbereitete Ordner nach außen, wird nichts freigegeben."""
     from cadwb.core.model import dump_model
     from cadwb.geometry import ops
     from cadwb.service.worker import InProcessEngine
     root = create_project(tmp_path / "proj", "plate")
-    outside = tmp_path / "draussen"
+    outside = tmp_path / "draußen"
     outside.mkdir()
     (root / "exports").mkdir()
     make_dir_link(root / "exports" / "ziel", outside)
@@ -193,7 +193,7 @@ def test_existing_files_and_manifests_never_overwritten(tmp_path):
         export_testfit(d, "r0")
     assert e.value.code == "TARGET_EXISTS"
     assert [x.name for x in d.iterdir()] == ["manifest.json"] and (d / "manifest.json").read_text(encoding="utf-8") == "alt"
-    # Pruefung scheitert vor der Freigabe -> keine Datei, keine Temp-Datei
+    # Prüfung scheitert vor der Freigabe -> keine Datei, keine Temp-Datei
     g = tmp_path / "neu.bin"
 
     def bad(tmp):
@@ -205,7 +205,7 @@ def test_existing_files_and_manifests_never_overwritten(tmp_path):
 
 
 def test_path_length_uses_real_names_and_suffix(make_project, monkeypatch):
-    """Grenze exakt mit tatsaechlichen Dateinamen, Temp-Namen und Suffix '-N'; nichts wird angelegt."""
+    """Grenze exakt mit tatsächlichen Dateinamen, Temp-Namen und Suffix '-N'; nichts wird angelegt."""
     from cadwb.service import paths
     p = make_project("enclosure")
     monkeypatch.setenv("CADWB_CHECK_PATH_LENGTH", "1")
@@ -215,12 +215,12 @@ def test_path_length_uses_real_names_and_suffix(make_project, monkeypatch):
     monkeypatch.setattr(paths, "WIN_MAX_PATH", first - 1)
     with pytest.raises(CadError) as e:
         p.export(None, ["stl", "step"], False, True)
-    assert e.value.code == "INVALID_PATH" and "kuerzeren Ort" in e.value.issues[0].hint
+    assert e.value.code == "INVALID_PATH" and "kürzeren Ort" in e.value.issues[0].hint
     assert not (p.root / "exports").exists()
     monkeypatch.setattr(paths, "WIN_MAX_PATH", first)
     man = p.export(None, ["stl", "step"], False, True)["manifest"]
     assert man["dir"] == p.revision
-    # zweiter Export braeuchte '-2' (2 Zeichen mehr) -> klar abgewiesen, kein neuer Ordner
+    # zweiter Export bräuchte '-2' (2 Zeichen mehr) -> klar abgewiesen, kein neuer Ordner
     with pytest.raises(CadError) as e:
         p.export(None, ["stl", "step"], False, True)
     assert e.value.code == "INVALID_PATH"
@@ -233,7 +233,7 @@ def test_os_errors_are_classified(monkeypatch, tmp_path):
     assert os_error_to_cad(OSError(errno.ENAMETOOLONG, "zu lang"), tmp_path / "a", "t").code == "INVALID_PATH"
     assert os_error_to_cad(FileNotFoundError(2, "fehlt"), long_target, "t").code == "INVALID_PATH"
     e = os_error_to_cad(FileNotFoundError(2, "fehlt"), long_target, "t")
-    assert "kuerzeren Ort" in e.issues[0].hint
+    assert "kürzeren Ort" in e.issues[0].hint
     assert os_error_to_cad(PermissionError(13, "verweigert"), tmp_path / "a", "t").code == "WRITE_FAILED"
     assert os_error_to_cad(OSError(errno.ENOSPC, "voll"), tmp_path / "a", "t").code == "WRITE_FAILED"
     assert os_error_to_cad(FileExistsError(17, "da"), tmp_path / "a", "t").code == "TARGET_EXISTS"
@@ -252,4 +252,4 @@ def test_create_project_too_long_path_windows(tmp_path):
     target = tmp_path / ("x" * 120) / ("y" * 120)
     with pytest.raises(CadError) as e:
         create_project(target, "plate")
-    assert e.value.code == "INVALID_PATH" and "kuerzeren Ort" in e.value.issues[0].hint
+    assert e.value.code == "INVALID_PATH" and "kürzeren Ort" in e.value.issues[0].hint

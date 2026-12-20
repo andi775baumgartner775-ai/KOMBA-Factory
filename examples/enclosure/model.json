@@ -6,33 +6,33 @@
       "value": 80,
       "min": 30,
       "max": 250,
-      "label": "Gehaeuse Breite X"
+      "label": "Gehäuse Breite X"
     },
     "depth": {
       "value": 50,
       "min": 20,
       "max": 250,
-      "label": "Gehaeuse Tiefe Y"
+      "label": "Gehäuse Tiefe Y"
     },
     "height": {
       "value": 25,
       "min": 10,
       "max": 200,
-      "label": "Gehaeuse Hoehe Z"
+      "label": "Gehäuse Höhe Z"
     },
     "wall": {
       "value": 2,
       "min": 0.8,
       "max": 10,
       "kind": "wall",
-      "label": "Wandstaerke"
+      "label": "Wandstärke"
     },
     "floor": {
       "value": 2,
       "min": 0.8,
       "max": 10,
       "kind": "wall",
-      "label": "Bodenstaerke"
+      "label": "Bodenstärke"
     },
     "lid_t": {
       "value": 2,
@@ -45,7 +45,7 @@
       "value": 3,
       "min": 1,
       "max": 50,
-      "label": "Zentrierrand Hoehe"
+      "label": "Zentrierrand Höhe"
     },
     "rim_t": {
       "value": 1.6,
@@ -108,7 +108,7 @@
           }
         ]
       },
-      "label": "Innenraum Hoehe"
+      "label": "Innenraum Höhe"
     },
     "rim_out_w": {
       "expr": {
@@ -126,7 +126,7 @@
           }
         ]
       },
-      "label": "Zentrierrand aussen Breite"
+      "label": "Zentrierrand außen Breite"
     },
     "rim_out_d": {
       "expr": {
@@ -144,7 +144,7 @@
           }
         ]
       },
-      "label": "Zentrierrand aussen Tiefe"
+      "label": "Zentrierrand außen Tiefe"
     },
     "rim_in_w": {
       "expr": {
@@ -206,18 +206,18 @@
           }
         ]
       },
-      "label": "Zusammengebaut Hoehe"
+      "label": "Zusammengebaut Höhe"
     }
   },
   "parts": [
     {
       "id": "case",
-      "label": "Gehaeuse",
+      "label": "Gehäuse",
       "color": "#4a7fb5",
       "features": [
         {
           "id": "outer",
-          "label": "Aussenkoerper",
+          "label": "Außenkörper",
           "op": "box",
           "size": [
             {
@@ -233,7 +233,7 @@
         },
         {
           "id": "cavity",
-          "label": "Innenraum (1 mm ueber Oeffnung)",
+          "label": "Innenraum (1 mm über Öffnung)",
           "op": "cut_box",
           "size": [
             {
@@ -381,7 +381,7 @@
   "requirements": [
     {
       "id": "rim_fits_height",
-      "label": "Randhoehe kleiner als freie Innenhoehe",
+      "label": "Randhöhe kleiner als freie Innenhöhe",
       "expr": {
         "sub": [
           {
@@ -430,7 +430,7 @@
   "manual_checks": [
     {
       "id": "fit_print",
-      "text": "Passung des Deckels nach Testdruck pruefen. Spiel ist ein Testwert."
+      "text": "Passung des Deckels nach Testdruck prüfen. Spiel ist ein Testwert."
     }
   ],
   "settings": {

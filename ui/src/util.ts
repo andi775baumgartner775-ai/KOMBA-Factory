@@ -1,4 +1,4 @@
-// Hilfsfunktionen: Zahleneingabe mit Komma oder Punkt, Ausdrucksanzeige, Abhaengigkeiten.
+// Hilfsfunktionen: Zahleneingabe mit Komma oder Punkt, Ausdrucksanzeige, Abhängigkeiten.
 export type Expr = number | { ref: string } | { add: [Expr, Expr] } | { sub: [Expr, Expr] } | { mul: [Expr, Expr] } | { div: [Expr, Expr] };
 
 export function parseNum(s: string): number | null {
@@ -37,7 +37,7 @@ export function collectRefs(o: any, out = new Set<string>()): Set<string> {
   return out;
 }
 
-/** Welche Teile haengen (direkt oder ueber abgeleitete Parameter) von einem Parameter ab? */
+/** Welche Teile hängen (direkt oder über abgeleitete Parameter) von einem Parameter ab? */
 export function affectedParts(model: any, pid: string): string[] {
   const params = model.parameters as Record<string, any>;
   const dependsOn = (q: string, seen = new Set<string>()): boolean => {

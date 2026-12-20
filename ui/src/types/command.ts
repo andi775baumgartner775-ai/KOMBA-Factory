@@ -23,7 +23,7 @@ export type Value = number | null;
  */
 export type Expr = Expr1 | null;
 /**
- * Zahl, Parameterreferenz oder binaerer Rechenausdruck (add, sub, mul, div)
+ * Zahl, Parameterreferenz oder binärer Rechenausdruck (add, sub, mul, div)
  */
 export type Expr1 =
   | number
@@ -127,7 +127,7 @@ export type Id7 = string;
 export type Label5 = string | null;
 export type Op7 = "hole";
 /**
- * Startpunkt auf der Bohrachse. Bei durchgehender Bohrung zaehlen nur die Koordinaten quer zur Achse.
+ * Startpunkt auf der Bohrachse. Bei durchgehender Bohrung zählen nur die Koordinaten quer zur Achse.
  *
  * @minItems 3
  * @maxItems 3
@@ -173,11 +173,11 @@ export type Part4 = string;
 export type Kind2 = "assembly" | "print";
 export type Op16 = "set_settings";
 /**
- * Mindestwandstaerke fuer FDM-Hinweise in mm
+ * Mindestwandstärke für FDM-Hinweise in mm
  */
 export type MinWall = number | null;
 /**
- * Nutzbare Druckflaeche B x T x H in mm
+ * Nutzbare Druckfläche B x T x H in mm
  */
 export type Bed = [unknown, unknown, unknown] | null;
 export type Op17 = "set_requirement";
@@ -281,10 +281,10 @@ export interface EdgeFeature {
   edges: EdgeSelector;
 }
 /**
- * Selektor am Koerper unmittelbar vor der Operation.
+ * Selektor am Körper unmittelbar vor der Operation.
  *
  * Beispiel: gerade Kante parallel Z bei X-Minimum und Y-Minimum, genau ein Treffer.
- * 'at' bezieht sich auf die Bounding-Box des Koerpers vor der Operation ("min"/"max")
+ * 'at' bezieht sich auf die Bounding-Box des Körpers vor der Operation ("min"/"max")
  * oder auf eine Koordinate in mm.
  */
 export interface EdgeSelector {
@@ -321,7 +321,7 @@ export interface AddFeature {
   feature: Feature;
 }
 /**
- * Felder eines Features teilweise ersetzen. 'id' und 'op' sind unveraenderlich.
+ * Felder eines Features teilweise ersetzen. 'id' und 'op' sind unveränderlich.
  */
 export interface UpdateFeature {
   op: Op13;

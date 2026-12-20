@@ -1,4 +1,4 @@
-"""Auswertung von Ausdrucksbaeumen. Kein Text wird als Code ausgewertet."""
+"""Auswertung von Ausdrucksbäumen. Kein Text wird als Code ausgewertet."""
 from __future__ import annotations
 
 import math
@@ -9,7 +9,7 @@ from .model import MAX_EXPR_DEPTH, Model
 
 
 class Env:
-    """Aufgeloeste Parameterwerte eines Modells (inkl. abgeleiteter Parameter)."""
+    """Aufgelöste Parameterwerte eines Modells (inkl. abgeleiteter Parameter)."""
 
     def __init__(self, model: Model):
         self.model = model
@@ -44,7 +44,7 @@ class Env:
                     raise CadError("OUT_OF_RANGE", f"Abgeleiteter Wert {pid} = {v:g} unter Minimum {p.min:g}",
                                    path=f"parameters/{pid}", ids=[pid])
                 if p.max is not None and v > p.max + 1e-9:
-                    raise CadError("OUT_OF_RANGE", f"Abgeleiteter Wert {pid} = {v:g} ueber Maximum {p.max:g}",
+                    raise CadError("OUT_OF_RANGE", f"Abgeleiteter Wert {pid} = {v:g} über Maximum {p.max:g}",
                                    path=f"parameters/{pid}", ids=[pid])
             else:
                 v = float(p.value)  # type: ignore[arg-type]
@@ -78,7 +78,7 @@ class Env:
                 else:
                     raise CadError("SCHEMA_INVALID", f"Unbekannter Operator {k}", path=path)
         else:
-            raise CadError("SCHEMA_INVALID", "Ungueltiger Ausdruck", path=path)
+            raise CadError("SCHEMA_INVALID", "Ungültiger Ausdruck", path=path)
         if not math.isfinite(v):
             raise CadError("NOT_FINITE", "Ergebnis ist nicht endlich", path=path)
         return v

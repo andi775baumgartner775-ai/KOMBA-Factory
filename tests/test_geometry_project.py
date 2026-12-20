@@ -1,4 +1,4 @@
-"""Geometrie, Projektzugriff, Vorschlaege, Historie, Exporte (A01, A04-A09, A11, A12, Teile A10/A13)."""
+"""Geometrie, Projektzugriff, Vorschläge, Historie, Exporte (A01, A04-A09, A11, A12, Teile A10/A13)."""
 import math
 from pathlib import Path
 
@@ -52,7 +52,7 @@ def test_m0_edge_selection_survives_width_change(make_project):
     p = make_project()
     data = dump_model(p.model)
     b = ops.op_build(data)
-    # Kante suchen: gerade, parallel Z, X-min, Y-min am Gehaeuse
+    # Kante suchen: gerade, parallel Z, X-min, Y-min am Gehäuse
     sel = None
     for i, em in enumerate(b["parts"]["case"]["mesh"]["edge_meta"]):
         if em["type"] != "line":
@@ -72,7 +72,7 @@ def test_m0_edge_selection_survives_width_change(make_project):
     b2 = build(dump_model(p.model))["parts"]["case"]
     assert b2["ok"]
     assert b2["metrics"]["bbox"]["size"][0] == pytest.approx(90)
-    # Fase 1 mm entfernt 0.5 * 1 * 1 * 25 mm3 an einer Kante der Hoehe 25
+    # Fase 1 mm entfernt 0.5 * 1 * 1 * 25 mm3 an einer Kante der Höhe 25
     assert b2["metrics"]["volume"] == pytest.approx(90 * 50 * 25 - 86 * 46 * 23 - 12.5, abs=1e-6)
     assert v1 == pytest.approx(80 * 50 * 25 - 76 * 46 * 23 - 12.5, abs=1e-6)
 
@@ -81,7 +81,7 @@ def test_a06_errors_leave_file_intact(make_project):
     p = make_project()
     before = p.model_path.read_bytes()
     rev = p.revision
-    # zu grosse Wandstaerke
+    # zu große Wandstärke
     with pytest.raises(CadError) as e:
         p.apply([{"op": "set_parameter", "id": "wall", "value": 30}], rev)
     assert e.value.code == "OUT_OF_RANGE"
@@ -96,12 +96,12 @@ def test_a06_errors_leave_file_intact(make_project):
                                                                    "edges": {"parallel": "Z", "at": {"x": "min"}}}}], rev)
     assert e.value.code == "REFERENCE_UNRESOLVED"
     assert "2 Kante" in e.value.issues[0].message
-    # ungueltiger Radius
+    # ungültiger Radius
     with pytest.raises(CadError) as e:
         p.apply([{"op": "add_feature", "part": "case", "feature": {"id": "f1", "op": "fillet", "size": 40,
                                                                    "edges": {"parallel": "Z", "at": {"x": "min", "y": "min"}}}}], rev)
     assert e.value.code in ("GEOMETRY_ERROR", "GEOMETRY_INVALID")
-    # Wandstaerke, die den Innenraum aufbraucht (Grenze bewusst entfernt) -> harte Anforderung
+    # Wandstärke, die den Innenraum aufbraucht (Grenze bewusst entfernt) -> harte Anforderung
     p.apply([{"op": "set_parameter_meta", "id": "wall", "clear_max": True}], rev)
     with pytest.raises(CadError) as e:
         p.apply([{"op": "set_parameter", "id": "wall", "value": 45}], p.revision)
@@ -134,7 +134,7 @@ def test_a11_batch_undo_redo_restart(tmp_path, engine):
     p = Project(root, engine)
     r0 = p.revision
     p.apply([{"op": "set_parameter", "id": "width", "value": 90},
-             {"op": "set_parameter", "id": "depth", "value": 60}], r0, "Zwei Aenderungen")
+             {"op": "set_parameter", "id": "depth", "value": 60}], r0, "Zwei Änderungen")
     r1 = p.revision
     p.undo()
     assert p.revision == r0
@@ -149,7 +149,7 @@ def test_a11_batch_undo_redo_restart(tmp_path, engine):
     p.close()
     p = Project(root, engine)
     assert p.revision == r0 and p.history_info()["can_redo"]
-    # Redo nach neuer Aenderung leeren
+    # Redo nach neuer Änderung leeren
     p.apply([{"op": "set_parameter", "id": "height", "value": 30}], p.revision)
     assert not p.history_info()["can_redo"]
     p.close()
@@ -165,7 +165,7 @@ def test_a03_proposal_equals_ui_change(tmp_path, engine):
     prop = b.create_proposal({"base_revision": b.revision, "summary": "Breite 90",
                               "commands": [{"op": "set_parameter", "id": "width", "value": 90}]})
     assert prop["status"] == "valid"
-    assert b.model_path.read_bytes() == before  # vor Annahme unveraendert
+    assert b.model_path.read_bytes() == before  # vor Annahme unverändert
     b.accept_proposal(prop["id"], prop["content_hash"])
     assert load_file(a.model_path) == load_file(b.model_path)
     assert a.revision == b.revision
@@ -222,7 +222,7 @@ def test_a08_reference_excluded_from_export(make_project):
                                          "features": [{"id": "board", "op": "box", "size": [60, 40, 1.6], "at": [10, 5, 4]}]}}],
             p.revision)
     rep = ops.op_report(dump_model(p.model))
-    assert [c for c in rep["checks"] if c["id"] == "body.pcb"][0]["status"] == "pass"  # pruefbar
+    assert [c for c in rep["checks"] if c["id"] == "body.pcb"][0]["status"] == "pass"  # prüfbar
     res = p.export(None, ["stl", "step"], False, confirm_warnings=False)
     man = res["manifest"]
     ids = [e["id"] for e in man["exported"]]
@@ -335,7 +335,7 @@ def test_symlink_escape_rejected(tmp_path, engine):
     try:
         os.symlink(outside, link, target_is_directory=True)
     except OSError:
-        pytest.skip("Symlinks nicht verfuegbar")
+        pytest.skip("Symlinks nicht verfügbar")
     with pytest.raises(CadError):
         check_within(root, link / "x.json")
 
@@ -411,7 +411,7 @@ def test_windows_path_length_guard(make_project, monkeypatch):
     monkeypatch.setattr(paths, "WIN_MAX_PATH", len(str(p.root)) + 20)
     with pytest.raises(CadError) as e:
         p.export(None, ["stl", "step"], False, True)
-    assert e.value.code == "INVALID_PATH" and "kuerzeren Ort" in e.value.issues[0].hint
+    assert e.value.code == "INVALID_PATH" and "kürzeren Ort" in e.value.issues[0].hint
     with pytest.raises(CadError):
         p.testfit()
     assert not (p.root / "exports").exists() or not any((p.root / "exports").iterdir())

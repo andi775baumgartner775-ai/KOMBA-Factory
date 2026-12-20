@@ -1,7 +1,7 @@
 """Fester Adapter: typisierte Features -> build123d-Aufrufe.
 
-Kein Projektcode wird ausgefuehrt. Jede Operation wird nach dem Schritt auf Gueltigkeit
-und genau einen Solid geprueft. Mehrdeutige Kanten-Selektoren blockieren (REFERENCE_UNRESOLVED).
+Kein Projektcode wird ausgeführt. Jede Operation wird nach dem Schritt auf Gültigkeit
+und genau einen Solid geprüft. Mehrdeutige Kanten-Selektoren blockieren (REFERENCE_UNRESOLVED).
 """
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ from ..core.expr import Env
 from ..core.jsonio import content_hash
 from ..core.model import BoxFeature, CylinderFeature, EdgeFeature, EdgeSelector, HoleFeature, Model, Part, Pose
 
-KERNEL_TOL = 1e-6  # Toleranz des CAD-Kernels, unabhaengig von FDM-Passungen
+KERNEL_TOL = 1e-6  # Toleranz des CAD-Kernels, unabhängig von FDM-Passungen
 AXES = {"X": 0, "Y": 1, "Z": 2}
 MIN_ALIGN = (Align.MIN, Align.MIN, Align.MIN)
 CYL_ALIGN = (Align.CENTER, Align.CENTER, Align.MIN)
@@ -77,10 +77,10 @@ def apply_matrix(shape: Any, m: np.ndarray) -> Any:
     return shape.moved(location_from_matrix(m))
 
 
-# ---------------------------------------------------------------- Aufloesen
+# ---------------------------------------------------------------- Auflösen
 
 def resolve_part(part: Part, env: Env) -> dict[str, Any]:
-    """Teil mit eingesetzten Zahlenwerten. Dient als Cache-Schluessel und fuer Vergleiche."""
+    """Teil mit eingesetzten Zahlenwerten. Dient als Cache-Schlüssel und für Vergleiche."""
     def r(v: Any) -> Any:
         if isinstance(v, dict) and len(v) == 1 and next(iter(v)) in ("ref", "add", "sub", "mul", "div"):
             return env.evaluate(v)
@@ -99,19 +99,19 @@ class PartBuild:
     key: str
     steps: list[dict[str, Any]] = field(default_factory=list)  # je Feature: id, ok, Fehler
     error: list[dict[str, Any]] | None = None
-    bodies_before: dict[str, Any] = field(default_factory=dict)  # Koerper vor einer Kantenoperation
+    bodies_before: dict[str, Any] = field(default_factory=dict)  # Körper vor einer Kantenoperation
 
 
 def _check_solid(shape: Any, part_id: str, fid: str) -> Any:
     solids = shape.solids() if shape is not None else []
     if len(solids) != 1:
         raise CadError("GEOMETRY_INVALID",
-                       f"Schritt '{fid}' ergibt {len(solids)} getrennte Koerper. Je Teil ist genau ein Solid erlaubt.",
+                       f"Schritt '{fid}' ergibt {len(solids)} getrennte Körper. Je Teil ist genau ein Solid erlaubt.",
                        path=f"parts/{part_id}/features/{fid}", ids=[part_id, fid],
-                       hint="Getrennte Teile als eigene Eintraege modellieren")
+                       hint="Getrennte Teile als eigene Einträge modellieren")
     s = solids[0]
     if not s.is_valid:
-        raise CadError("GEOMETRY_INVALID", f"Schritt '{fid}' erzeugt ungueltige Geometrie", path=f"parts/{part_id}/features/{fid}",
+        raise CadError("GEOMETRY_INVALID", f"Schritt '{fid}' erzeugt ungültige Geometrie", path=f"parts/{part_id}/features/{fid}",
                        ids=[part_id, fid])
     v = s.volume
     if not (v > 1e-9 and math.isfinite(v)):
@@ -175,7 +175,7 @@ def resolve_edges(body: Any, sel: EdgeSelector, env: Env, path: str, ids: list[s
         raise CadError("REFERENCE_UNRESOLVED",
                        f"Selektor '{desc}' trifft {len(hits)} Kante(n), erwartet {sel.count}. Keine automatische Ersatzkante.",
                        path=path, ids=ids,
-                       hint="Lagekriterien ergaenzen oder Kante neu auswaehlen. Kandidaten (Mittelpunkte): " + ", ".join(cands[:12]))
+                       hint="Lagekriterien ergänzen oder Kante neu auswählen. Kandidaten (Mittelpunkte): " + ", ".join(cands[:12]))
     return hits
 
 
@@ -219,10 +219,10 @@ def build_part(part: Part, env: Env) -> PartBuild:
                 size = env.evaluate(f.size)
                 try:
                     body = body.fillet(size, edges) if f.op == "fillet" else body.chamfer(size, None, edges)
-                except Exception as e:  # noqa: BLE001 - Kernel meldet ungueltigen Radius als Ausnahme
+                except Exception as e:  # noqa: BLE001 - Kernel meldet ungültigen Radius als Ausnahme
                     raise CadError("GEOMETRY_ERROR",
-                                   f"{'Rundung' if f.op == 'fillet' else 'Fase'} mit {size:g} mm nicht moeglich: {type(e).__name__}",
-                                   path=path + "/size", ids=ids, hint="Kleineres Mass waehlen") from None
+                                   f"{'Rundung' if f.op == 'fillet' else 'Fase'} mit {size:g} mm nicht möglich: {type(e).__name__}",
+                                   path=path + "/size", ids=ids, hint="Kleineres Maß wählen") from None
             body = _check_solid(body, part.id, f.id)
             pb.steps.append({"id": f.id, "ok": True})
         except CadError as e:
@@ -242,17 +242,17 @@ def build_part(part: Part, env: Env) -> PartBuild:
 # ---------------------------------------------------------------- Auswahl -> Selektor
 
 def selector_for_edge(body: Any, edge_index: int) -> dict[str, Any]:
-    """Erzeugt aus einer im Viewer gewaehlten Kante einen dauerhaften Selektor oder einen klaren Fehler."""
+    """Erzeugt aus einer im Viewer gewählten Kante einen dauerhaften Selektor oder einen klaren Fehler."""
     edges = body.edges()
     if not (0 <= edge_index < len(edges)):
-        raise CadError("REFERENCE_UNRESOLVED", "Gewaehlte Kante gehoert nicht zum aktuellen Build", hint="Neu auswaehlen")
+        raise CadError("REFERENCE_UNRESOLVED", "Gewählte Kante gehört nicht zum aktuellen Build", hint="Neu auswählen")
     e = edges[edge_index]
     if e.geom_type != GeomType.LINE:
-        raise CadError("REFERENCE_UNRESOLVED", "Nur gerade Kanten werden in Version 0.1 unterstuetzt")
+        raise CadError("REFERENCE_UNRESOLVED", "Nur gerade Kanten werden in Version 0.1 unterstützt")
     d = _edge_dir(e)
     ax = int(np.argmax(np.abs(d)))
     if abs(abs(d[ax]) - 1) > 1e-9:
-        raise CadError("REFERENCE_UNRESOLVED", "Nur achsparallele Kanten werden in Version 0.1 unterstuetzt")
+        raise CadError("REFERENCE_UNRESOLVED", "Nur achsparallele Kanten werden in Version 0.1 unterstützt")
     lo, hi = _bbox(body)
     c = _edge_center(e)
     at: dict[str, Any] = {}

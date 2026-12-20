@@ -1,6 +1,6 @@
 {
-  "base_revision": "rabf0f871b0359af7",
-  "summary": "Spiel am Zentrierrand auf 0,25 mm pro Seite erhoehen (Pin am Deckel)",
+  "base_revision": "r51b0459c182427c2",
+  "summary": "Spiel am Zentrierrand auf 0,25 mm pro Seite erhöhen (Pin am Deckel)",
   "commands": [
     { "op": "set_parameter", "id": "clearance", "value": 0.25 }
   ]

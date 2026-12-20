@@ -1,4 +1,4 @@
-"""Semantische Pruefung eines Modells vor jeder Geometrieberechnung."""
+"""Semantische Prüfung eines Modells vor jeder Geometrieberechnung."""
 from __future__ import annotations
 
 from typing import Any
@@ -16,12 +16,12 @@ def _positive(env: Env, e: Any, path: str, ids: list[str], issues: list[Issue], 
         return
     if v <= 0:
         issues.append(Issue("NOT_POSITIVE", f"{what} muss positiv sein (ist {v:g} mm)", path, ids,
-                            "Parameter oder Mass so waehlen, dass das Ergebnis groesser als 0 ist"))
+                            "Parameter oder Maß so wählen, dass das Ergebnis größer als 0 ist"))
 
 
 def validate_semantics(model: Model) -> Env:
     """Wirft CadError mit allen gefundenen Einzelfehlern. Liefert die Parameterumgebung."""
-    env = Env(model)  # Zyklen, fehlende Bezuege, Division durch null, Bereiche abgeleiteter Werte
+    env = Env(model)  # Zyklen, fehlende Bezüge, Division durch null, Bereiche abgeleiteter Werte
     issues: list[Issue] = []
     for p in model.parts:
         for i, f in enumerate(p.features):
@@ -36,20 +36,20 @@ def validate_semantics(model: Model) -> Env:
                 continue
             if isinstance(f, BoxFeature):
                 for k, ax in enumerate("XYZ"):
-                    _positive(env, f.size[k], f"{base}/size/{k}", ids, issues, f"Groesse {ax}")
+                    _positive(env, f.size[k], f"{base}/size/{k}", ids, issues, f"Größe {ax}")
                 try:
                     env.vec(f.at, f"{base}/at")
                 except CadError as e:
                     issues.extend(e.issues)
             elif isinstance(f, CylinderFeature):
                 _positive(env, f.diameter, f"{base}/diameter", ids, issues, "Durchmesser")
-                _positive(env, f.height, f"{base}/height", ids, issues, "Hoehe")
+                _positive(env, f.height, f"{base}/height", ids, issues, "Höhe")
             elif isinstance(f, HoleFeature):
                 _positive(env, f.diameter, f"{base}/diameter", ids, issues, "Bohrungsdurchmesser")
                 if f.depth is not None:
                     _positive(env, f.depth, f"{base}/depth", ids, issues, "Bohrtiefe")
             elif isinstance(f, EdgeFeature):
-                _positive(env, f.size, f"{base}/size", ids, issues, "Fasen-/Rundungsmass")
+                _positive(env, f.size, f"{base}/size", ids, issues, "Fasen-/Rundungsmaß")
         for kind in ("assembly_pose", "print_pose"):
             pose = getattr(p, kind)
             if pose is not None:
@@ -75,7 +75,7 @@ def validate_semantics(model: Model) -> Env:
 
 
 def evaluate_requirements(model: Model, env: Env) -> list[dict[str, Any]]:
-    """Ergebnis je benannter Anforderung als Pruefeintrag."""
+    """Ergebnis je benannter Anforderung als Prüfeintrag."""
     out = []
     for r in model.requirements:
         try:
@@ -95,6 +95,6 @@ def evaluate_requirements(model: Model, env: Env) -> list[dict[str, Any]]:
             "remedy": "" if ok else "Beteiligte Parameter anpassen",
         })
     for m in model.manual_checks:
-        out.append({"id": f"manual.{m.id}", "label": m.text, "status": "unknown", "method": "Manuell zu pruefen",
-                    "message": "Freitext-Anforderung, nicht automatisch pruefbar", "parts": []})
+        out.append({"id": f"manual.{m.id}", "label": m.text, "status": "unknown", "method": "Manuell zu prüfen",
+                    "message": "Freitext-Anforderung, nicht automatisch prüfbar", "parts": []})
     return out

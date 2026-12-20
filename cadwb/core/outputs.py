@@ -1,14 +1,14 @@
 """Ausgabedateien sicher anlegen (Export, Spieltest).
 
-Gemeinsam genutzt vom Dienst (Ziel festlegen, vorab pruefen) und vom CAD-Worker (Dateien schreiben).
-Ohne CAD-Kern-Abhaengigkeiten, damit der Dienst es importieren kann.
+Gemeinsam genutzt vom Dienst (Ziel festlegen, vorab prüfen) und vom CAD-Worker (Dateien schreiben).
+Ohne CAD-Kern-Abhängigkeiten, damit der Dienst es importieren kann.
 
 Regeln:
-- Ausgaben entstehen nur innerhalb des Projektordners. Junctions und Symlinks werden aufgeloest und
-  geprueft, bevor etwas angelegt wird.
-- Vorhandene Dateien und Ordner werden nie ueberschrieben, auch Manifeste nicht.
-- Jede Datei wird zuerst unter einem temporaeren Namen im Zielordner geschrieben, dort geprueft und erst
-  dann unter ihrem endgueltigen Namen freigegeben. Temporaere Dateien werden auch im Fehlerfall entfernt.
+- Ausgaben entstehen nur innerhalb des Projektordners. Junctions und Symlinks werden aufgelöst und
+  geprüft, bevor etwas angelegt wird.
+- Vorhandene Dateien und Ordner werden nie überschrieben, auch Manifeste nicht.
+- Jede Datei wird zuerst unter einem temporären Namen im Zielordner geschrieben, dort geprüft und erst
+  dann unter ihrem endgültigen Namen freigegeben. Temporäre Dateien werden auch im Fehlerfall entfernt.
 - Pfadbedingte Betriebssystemfehler werden zu INVALID_PATH mit Hinweis, andere zu WRITE_FAILED.
 """
 from __future__ import annotations
@@ -25,18 +25,18 @@ from typing import Any, Iterator
 
 from .errors import CadError
 
-WIN_MAX_PATH = 259  # MAX_PATH ohne abschliessende Null
+WIN_MAX_PATH = 259  # MAX_PATH ohne abschließende Null
 SAFE_RE = re.compile(r"[^a-z0-9_-]")
-TMP_EXTRA = len(".") + len(".") + 8 + len(".tmp")  # ".<name>.<8 hex>.tmp<endung>" gegenueber "<name><endung>"
+TMP_EXTRA = len(".") + len(".") + 8 + len(".tmp")  # ".<name>.<8 hex>.tmp<endung>" gegenüber "<name><endung>"
 TESTFIT_FILES = ["testfit_plug.stl", "testfit_ring_015.stl", "testfit_ring_020.stl", "testfit_ring_025.stl",
                  "testfit_ring_030.stl"]
-SHORTER_HINT = "Projektordner an einen kuerzeren Ort verschieben, z. B. C:\\CAD\\<Projekt>"
+SHORTER_HINT = "Projektordner an einen kürzeren Ort verschieben, z. B. C:\\CAD\\<Projekt>"
 
 
 # ---------------------------------------------------------------- Pfade
 
 def canonical(path: str | Path) -> Path:
-    """Kanonischer Pfad: absolut, Symlinks/Junctions aufgeloest."""
+    """Kanonischer Pfad: absolut, Symlinks/Junctions aufgelöst."""
     return Path(os.path.realpath(os.path.abspath(str(path))))
 
 
@@ -48,8 +48,8 @@ def is_within(root: Path, p: Path) -> bool:
 
 def check_within(root: Path, p: Path) -> Path:
     if not is_within(root, p):
-        raise CadError("INVALID_PATH", "Zugriff ausserhalb des geoeffneten Projektordners abgewiesen", path=str(Path(p).name),
-                       hint="Der Pfad fuehrt aus dem Projektordner heraus, z. B. ueber eine Junction oder einen Symlink.")
+        raise CadError("INVALID_PATH", "Zugriff außerhalb des geöffneten Projektordners abgewiesen", path=str(Path(p).name),
+                       hint="Der Pfad führt aus dem Projektordner heraus, z. B. über eine Junction oder einen Symlink.")
     return canonical(p)
 
 
@@ -57,29 +57,29 @@ def path_length_check_active() -> bool:
     return sys.platform == "win32" or os.environ.get("CADWB_CHECK_PATH_LENGTH") == "1"
 
 
-_PATH_WINERRORS = {3, 123, 161, 206}  # Pfad nicht gefunden, ungueltiger Name, ungueltiger Pfad, zu lang
+_PATH_WINERRORS = {3, 123, 161, 206}  # Pfad nicht gefunden, ungültiger Name, ungültiger Pfad, zu lang
 
 
 def os_error_to_cad(e: OSError, target: Path, what: str, is_dir: bool = False) -> CadError:
     """Pfadbedingte Fehler -> INVALID_PATH mit Hinweis; alle anderen -> WRITE_FAILED (unterscheidbar)."""
     winerr = getattr(e, "winerror", None)
     name = Path(target).name
-    # Windows legt Ordner nur bis MAX_PATH - 12 an (Platz fuer einen 8.3-Dateinamen)
+    # Windows legt Ordner nur bis MAX_PATH - 12 an (Platz für einen 8.3-Dateinamen)
     too_long = path_length_check_active() and len(str(target)) > WIN_MAX_PATH - (12 if is_dir else 0)
     if e.errno == errno.ENAMETOOLONG or winerr in (206,) or (too_long and (winerr in _PATH_WINERRORS
                                                                            or isinstance(e, FileNotFoundError))):
         return CadError("INVALID_PATH", f"{what}: Pfad ist zu lang ({len(str(target))} Zeichen)", path=name,
                         hint=SHORTER_HINT)
     if winerr in (123, 161) or e.errno == errno.EINVAL:
-        return CadError("INVALID_PATH", f"{what}: ungueltiger Pfad ({e.strerror or e})", path=name,
-                        hint="Ordner- und Dateinamen pruefen")
+        return CadError("INVALID_PATH", f"{what}: ungültiger Pfad ({e.strerror or e})", path=name,
+                        hint="Ordner- und Dateinamen prüfen")
     if isinstance(e, FileExistsError):
-        return CadError("TARGET_EXISTS", f"{what}: '{name}' existiert bereits und wird nicht ueberschrieben", path=name)
+        return CadError("TARGET_EXISTS", f"{what}: '{name}' existiert bereits und wird nicht überschrieben", path=name)
     if isinstance(e, FileNotFoundError) or winerr == 3:
         return CadError("INVALID_PATH", f"{what}: Zielordner nicht gefunden", path=name,
-                        hint="Projektordner verschoben oder geloescht? Projekt neu oeffnen.")
+                        hint="Projektordner verschoben oder gelöscht? Projekt neu öffnen.")
     return CadError("WRITE_FAILED", f"{what}: {type(e).__name__}: {e.strerror or e}", path=name,
-                    hint="Schreibrechte, freien Speicher und Sperren durch andere Programme pruefen")
+                    hint="Schreibrechte, freien Speicher und Sperren durch andere Programme prüfen")
 
 
 # ---------------------------------------------------------------- Namen
@@ -118,7 +118,7 @@ def export_file_names(print_part_ids: list[str], formats: list[str] | tuple[str,
 # ---------------------------------------------------------------- Ordner und Dateien
 
 def unique_dir(base: Path) -> Path:
-    """Vorhandene Ausgaben werden nie ersetzt: naechsten freien Ordnernamen waehlen (auch tote Links zaehlen)."""
+    """Vorhandene Ausgaben werden nie ersetzt: nächsten freien Ordnernamen wählen (auch tote Links zählen)."""
     if not os.path.lexists(base):
         return base
     i = 2
@@ -128,7 +128,7 @@ def unique_dir(base: Path) -> Path:
 
 
 def _publish_no_overwrite(tmp: Path, final: Path, attempts: int = 12) -> None:
-    """Temporaere Datei unter dem endgueltigen Namen freigeben, ohne Vorhandenes zu ersetzen."""
+    """Temporäre Datei unter dem endgültigen Namen freigeben, ohne Vorhandenes zu ersetzen."""
     delay = 0.02
     for i in range(attempts):
         try:
@@ -147,13 +147,13 @@ def _publish_no_overwrite(tmp: Path, final: Path, attempts: int = 12) -> None:
 
 @contextmanager
 def staged_file(final: Path, root: Path | None = None, what: str = "Ausgabe") -> Iterator[Path]:
-    """Liefert einen temporaeren Pfad im Zielordner. Nach erfolgreichem Block (Schreiben + Pruefen) wird er
-    unter `final` freigegeben. Bei jedem Fehler wird die temporaere Datei entfernt."""
+    """Liefert einen temporären Pfad im Zielordner. Nach erfolgreichem Block (Schreiben + Prüfen) wird er
+    unter `final` freigegeben. Bei jedem Fehler wird die temporäre Datei entfernt."""
     final = Path(final)
     if root is not None:
         check_within(root, final.parent)
     if os.path.lexists(final):
-        raise CadError("TARGET_EXISTS", f"{what}: '{final.name}' existiert bereits und wird nicht ueberschrieben",
+        raise CadError("TARGET_EXISTS", f"{what}: '{final.name}' existiert bereits und wird nicht überschrieben",
                        path=final.name)
     tmp = final.with_name(f".{final.stem}.{secrets.token_hex(4)}.tmp{final.suffix}")
     try:

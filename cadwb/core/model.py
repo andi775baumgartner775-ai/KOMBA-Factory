@@ -1,8 +1,8 @@
-"""Strikte Datentypen fuer model.json (Schema-Version 1).
+"""Strikte Datentypen für model.json (Schema-Version 1).
 
-Einheiten: mm und Grad. Rechtshaendiges Koordinatensystem, Z nach oben.
+Einheiten: mm und Grad. Rechtshändiges Koordinatensystem, Z nach oben.
 Box: Ursprung ist die Ecke mit minimalen Koordinaten.
-Zylinder: Ursprung ist der Mittelpunkt der unteren Kreisflaeche, er waechst entlang +Achse.
+Zylinder: Ursprung ist der Mittelpunkt der unteren Kreisfläche, er wächst entlang +Achse.
 """
 from __future__ import annotations
 
@@ -42,12 +42,12 @@ def validate_expr(v: Any, depth: int = 0) -> Any:
     if depth > MAX_EXPR_DEPTH:
         raise ValueError(f"EXPR_TOO_DEEP: Ausdruck tiefer als {MAX_EXPR_DEPTH} Ebenen")
     if isinstance(v, bool):
-        raise ValueError("Wahrheitswert ist keine Laenge")
+        raise ValueError("Wahrheitswert ist keine Länge")
     if isinstance(v, (int, float)):
         return _validate_number(v)
     if isinstance(v, dict):
         if len(v) != 1:
-            raise ValueError("Ausdruck muss genau einen Schluessel haben (ref, add, sub, mul, div)")
+            raise ValueError("Ausdruck muss genau einen Schlüssel haben (ref, add, sub, mul, div)")
         (k, arg), = v.items()
         if k == "ref":
             if not isinstance(arg, str) or not ID_RE.match(arg):
@@ -63,7 +63,7 @@ def validate_expr(v: Any, depth: int = 0) -> Any:
 
 EXPR_JSON_SCHEMA = {"x-cadwb-expr": True}
 EXPR_DEF = {
-    "description": "Zahl, Parameterreferenz oder binaerer Rechenausdruck (add, sub, mul, div)",
+    "description": "Zahl, Parameterreferenz oder binärer Rechenausdruck (add, sub, mul, div)",
     "anyOf": [
         {"type": "number"},
         {"type": "object", "properties": {"ref": {"type": "string", "pattern": ID_RE.pattern}},
@@ -96,12 +96,12 @@ class Parameter(Strict):
         if (self.value is None) == (self.expr is None):
             raise ValueError("Parameter braucht genau eines von 'value' oder 'expr'")
         if self.min is not None and self.max is not None and self.min > self.max:
-            raise ValueError("min ist groesser als max")
+            raise ValueError("min ist größer als max")
         if self.value is not None:
             if self.min is not None and self.value < self.min:
                 raise ValueError(f"OUT_OF_RANGE: Wert {self.value} unter Minimum {self.min}")
             if self.max is not None and self.value > self.max:
-                raise ValueError(f"OUT_OF_RANGE: Wert {self.value} ueber Maximum {self.max}")
+                raise ValueError(f"OUT_OF_RANGE: Wert {self.value} über Maximum {self.max}")
         return self
 
 
@@ -132,7 +132,7 @@ class CylinderFeature(_FeatureBase):
 class HoleFeature(_FeatureBase):
     op: Literal["hole"]
     diameter: Expr
-    at: Vec3 = Field(description="Startpunkt auf der Bohrachse. Bei durchgehender Bohrung zaehlen nur die Koordinaten quer zur Achse.")
+    at: Vec3 = Field(description="Startpunkt auf der Bohrachse. Bei durchgehender Bohrung zählen nur die Koordinaten quer zur Achse.")
     direction: Direction = "-Z"
     depth: Expr | None = None
     through: StrictBool = False
@@ -148,10 +148,10 @@ AtValue = Union[Literal["min", "max"], Expr]
 
 
 class EdgeSelector(Strict):
-    """Selektor am Koerper unmittelbar vor der Operation.
+    """Selektor am Körper unmittelbar vor der Operation.
 
     Beispiel: gerade Kante parallel Z bei X-Minimum und Y-Minimum, genau ein Treffer.
-    'at' bezieht sich auf die Bounding-Box des Koerpers vor der Operation ("min"/"max")
+    'at' bezieht sich auf die Bounding-Box des Körpers vor der Operation ("min"/"max")
     oder auf eine Koordinate in mm.
     """
     type: Literal["line"] = "line"
@@ -189,11 +189,11 @@ class Part(Strict):
     @model_validator(mode="after")
     def _check(self) -> "Part":
         if self.features[0].op not in START_OPS:
-            raise ValueError("Erstes Feature muss ein Startkoerper sein (box oder cylinder)")
+            raise ValueError("Erstes Feature muss ein Startkörper sein (box oder cylinder)")
         seen = set()
         for i, f in enumerate(self.features):
             if i > 0 and f.op in START_OPS:
-                raise ValueError(f"Feature '{f.id}': nur ein Startkoerper je Teil, danach add_/cut_-Operationen")
+                raise ValueError(f"Feature '{f.id}': nur ein Startkörper je Teil, danach add_/cut_-Operationen")
             if f.id in seen:
                 raise ValueError(f"Feature-ID '{f.id}' doppelt")
             seen.add(f.id)
@@ -215,8 +215,8 @@ class ManualCheck(Strict):
 
 
 class Settings(Strict):
-    min_wall: Number | None = Field(default=None, description="Mindestwandstaerke fuer FDM-Hinweise in mm")
-    bed: tuple[Number, Number, Number] | None = Field(default=None, description="Nutzbare Druckflaeche B x T x H in mm")
+    min_wall: Number | None = Field(default=None, description="Mindestwandstärke für FDM-Hinweise in mm")
+    bed: tuple[Number, Number, Number] | None = Field(default=None, description="Nutzbare Druckfläche B x T x H in mm")
 
 
 class Model(Strict):
@@ -271,7 +271,7 @@ def dump_model(m: Model) -> dict[str, Any]:
             dp["features"][fi]["id"] = f.id
             if isinstance(f, EdgeFeature):
                 dp["features"][fi]["edges"]["parallel"] = f.edges.parallel
-    # Reihenfolge der Schluessel lesbar halten
+    # Reihenfolge der Schlüssel lesbar halten
     order = ["schema_version", "units", "parameters", "parts", "requirements", "manual_checks", "settings"]
     return {k: d[k] for k in order if k in d}
 
@@ -300,7 +300,7 @@ def parse_model(data: Any) -> Model:
         v = data.get("schema_version")
         if isinstance(v, int) and not isinstance(v, bool) and v > SCHEMA_VERSION:
             raise CadError("SCHEMA_VERSION_UNSUPPORTED",
-                           f"Schema-Version {v} ist neuer als diese App ({SCHEMA_VERSION}). Datei wird nur schreibgeschuetzt angezeigt.",
+                           f"Schema-Version {v} ist neuer als diese App ({SCHEMA_VERSION}). Datei wird nur schreibgeschützt angezeigt.",
                            path="schema_version", hint="Neuere App-Version verwenden")
     try:
         return Model.model_validate(data)

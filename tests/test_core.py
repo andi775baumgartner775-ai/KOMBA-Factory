@@ -1,4 +1,4 @@
-"""Datenvertrag, Ausdruecke, Befehle, Revisionen."""
+"""Datenvertrag, Ausdrücke, Befehle, Revisionen."""
 import json
 import math
 

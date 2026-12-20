@@ -1,4 +1,4 @@
-"""Pruefbericht. Status je Pruefung: pass, warn, fail, unknown, error."""
+"""Prüfbericht. Status je Prüfung: pass, warn, fail, unknown, error."""
 from __future__ import annotations
 
 from typing import Any
@@ -9,7 +9,7 @@ from ..core.model import Model
 from ..core.validate import evaluate_requirements
 from .build import ModelBuild, _bbox, apply_matrix, intersection_volume
 
-COLLISION_EPS = 0.001  # mm^3, fuer die Referenzmodelle (Bauplan 7.1)
+COLLISION_EPS = 0.001  # mm^3, für die Referenzmodelle (Bauplan 7.1)
 TOUCH_EPS = 1e-6
 
 
@@ -34,7 +34,7 @@ def body_checks(model: Model, mb: ModelBuild) -> list[dict[str, Any]]:
         pb = mb.parts[p.id]
         if pb.solid is None:
             msg = "; ".join(e["message"] for e in (pb.error or []))
-            out.append(_entry(f"body.{p.id}", "fail", "Koerperpruefung (Gueltigkeit, Anzahl Solids, Volumen)", mb.revision,
+            out.append(_entry(f"body.{p.id}", "fail", "Körperprüfung (Gültigkeit, Anzahl Solids, Volumen)", mb.revision,
                               [p.id], msg, remedy="Fehlerhaften Schritt korrigieren", blocking=True))
             continue
         s = pb.solid
@@ -45,24 +45,24 @@ def body_checks(model: Model, mb: ModelBuild) -> list[dict[str, Any]]:
         ok = s.is_valid and n == 1 and vol > 0 and finite
         size = hi - lo if finite else None
         if ok:
-            msg = (f"1 gueltiges Solid, {size[0]:.2f} x {size[1]:.2f} x {size[2]:.2f} mm, "
+            msg = (f"1 gültiges Solid, {size[0]:.2f} x {size[1]:.2f} x {size[2]:.2f} mm, "
                    f"Volumen {vol:.2f} mm3").replace(".", ",")
         else:
-            why = [t for c, t in ((not s.is_valid, "OCCT meldet ungueltige Topologie"),
+            why = [t for c, t in ((not s.is_valid, "OCCT meldet ungültige Topologie"),
                                   (n != 1, f"{n} Solids statt 1"),
                                   (vol <= 0, "Volumen nicht positiv"),
                                   (not finite, "unendliche Ausdehnung")) if c]
-            msg = "Koerper ungueltig: " + "; ".join(why)
+            msg = "Körper ungültig: " + "; ".join(why)
         out.append(_entry(f"body.{p.id}", "pass" if ok else "fail",
-                          "Koerperpruefung (Gueltigkeit, Anzahl Solids, Volumen)", mb.revision, [p.id],
+                          "Körperprüfung (Gültigkeit, Anzahl Solids, Volumen)", mb.revision, [p.id],
                           msg, value=round(vol, 4), unit="mm3", limit="1 Solid, Volumen > 0",
-                          remedy=None if ok else "Schritt in der Timeline pruefen, der die Teilung oder den Fehler verursacht",
+                          remedy=None if ok else "Schritt in der Timeline prüfen, der die Teilung oder den Fehler verursacht",
                           blocking=not ok))
     return out
 
 
 def collision_checks(model: Model, mb: ModelBuild) -> list[dict[str, Any]]:
-    """Statische Kollision in Montagelage. Keine Aussage ueber Montagebewegungen."""
+    """Statische Kollision in Montagelage. Keine Aussage über Montagebewegungen."""
     out = []
     items = []
     for p in model.parts:
@@ -86,18 +86,18 @@ def collision_checks(model: Model, mb: ModelBuild) -> list[dict[str, Any]]:
                                   ids, f"Kernel-Aufruf fehlgeschlagen: {type(e).__name__}"))
                 continue
             if v > COLLISION_EPS:
-                status, msg = "fail", f"Ueberschneidung {v:.4f} mm3 in Montagelage"
+                status, msg = "fail", f"Überschneidung {v:.4f} mm3 in Montagelage"
             elif v > 0:
                 status, msg = "warn", f"Grenzfall: gemeinsames Volumen {v:.6f} mm3 unter Schwelle"
             else:
-                status, msg = "pass", "Keine Volumenueberschneidung (Beruehrung moeglich)"
+                status, msg = "pass", "Keine Volumenüberschneidung (Berührung möglich)"
             out.append(_entry(f"collision.{pa.id}.{pb_.id}", status, "Gemeinsames Volumen (OCCT Boolean) in Montagelage",
                               mb.revision, ids, msg, value=round(v, 6), unit="mm3", limit=f"<= {COLLISION_EPS} mm3",
-                              remedy="" if status == "pass" else "Montagelage oder Masse pruefen",
-                              note="Statische Pruefung, keine Aussage ueber den Montageweg"))
+                              remedy="" if status == "pass" else "Montagelage oder Maße prüfen",
+                              note="Statische Prüfung, keine Aussage über den Montageweg"))
     if len(items) > 1 and not any_candidate:
-        out.append(_entry("collision.all", "pass", "Bounding-Box-Vorpruefung in Montagelage", mb.revision,
-                          [p.id for p, _, _ in items], "Keine ueberlappenden Bounding-Boxes"))
+        out.append(_entry("collision.all", "pass", "Bounding-Box-Vorprüfung in Montagelage", mb.revision,
+                          [p.id for p, _, _ in items], "Keine überlappenden Bounding-Boxes"))
     return out
 
 
@@ -106,18 +106,18 @@ def fdm_checks(model: Model, mb: ModelBuild) -> list[dict[str, Any]]:
     mw = model.settings.min_wall
     walls = [(pid, p) for pid, p in model.parameters.items() if p.kind == "wall"]
     if not walls:
-        out.append(_entry("fdm.walls", "unknown", "Explizit angegebene Wandstaerken", mb.revision, [],
-                          "Keine Parameter der Art 'wall' angegeben. Eine Wanddickenanalyse des Koerpers wird nicht durchgefuehrt."))
+        out.append(_entry("fdm.walls", "unknown", "Explizit angegebene Wandstärken", mb.revision, [],
+                          "Keine Parameter der Art 'wall' angegeben. Eine Wanddickenanalyse des Körpers wird nicht durchgeführt."))
     for pid, p in walls:
         v = mb.env.values.get(pid)
         if mw is None:
-            out.append(_entry(f"fdm.wall.{pid}", "unknown", "Explizite Wandstaerke gegen Mindestwert", mb.revision, [],
-                              "Kein Mindestwert gewaehlt (Einstellungen)", value=v, unit="mm"))
+            out.append(_entry(f"fdm.wall.{pid}", "unknown", "Explizite Wandstärke gegen Mindestwert", mb.revision, [],
+                              "Kein Mindestwert gewählt (Einstellungen)", value=v, unit="mm"))
         else:
             ok = v >= mw - 1e-9
-            out.append(_entry(f"fdm.wall.{pid}", "pass" if ok else "warn", "Explizite Wandstaerke gegen Mindestwert",
+            out.append(_entry(f"fdm.wall.{pid}", "pass" if ok else "warn", "Explizite Wandstärke gegen Mindestwert",
                               mb.revision, [], f"{p.label or pid} {v:g} mm >= Mindestwert {mw:g} mm" if ok else f"{p.label or pid} {v:g} mm unter Mindestwert {mw:g} mm",
-                              value=v, unit="mm", limit=f">= {mw:g}", remedy="" if ok else "Wandstaerke erhoehen"))
+                              value=v, unit="mm", limit=f">= {mw:g}", remedy="" if ok else "Wandstärke erhöhen"))
     return out
 
 
@@ -132,7 +132,7 @@ def bed_checks(model: Model, mb: ModelBuild) -> list[dict[str, Any]]:
             continue
         if bed is None:
             out.append(_entry(f"bed.{p.id}", "unknown", "Bounding-Box der Drucklage gegen Druckraum", mb.revision, [p.id],
-                              "Kein Druckraum eingetragen: ungeprueft"))
+                              "Kein Druckraum eingetragen: ungeprüft"))
             continue
         lo, hi = _bbox(apply_matrix(pb.solid, mb.matrices[p.id]["print"]))
         size = hi - lo
@@ -141,7 +141,7 @@ def bed_checks(model: Model, mb: ModelBuild) -> list[dict[str, Any]]:
         status = "pass" if fits else ("warn" if fits_rot else "fail")
         dims = " x ".join(f"{x:.1f}" for x in size)
         msg = (f"Drucklage {dims} mm passt in {' x '.join(f'{b:g}' for b in bed)} mm" if fits else
-               (f"Drucklage {dims} mm passt nur um 90 Grad um Z gedreht" if fits_rot else f"Drucklage {dims} mm groesser als der Druckraum"))
+               (f"Drucklage {dims} mm passt nur um 90 Grad um Z gedreht" if fits_rot else f"Drucklage {dims} mm größer als der Druckraum"))
         out.append(_entry(f"bed.{p.id}", status, "Bounding-Box der Drucklage gegen Druckraum", mb.revision, [p.id], msg,
                           value=[round(float(x), 3) for x in size], unit="mm", limit=" x ".join(f"{b:g}" for b in bed),
                           note="Keine Aussage zu Sperrzonen oder Werkzeugwegen"))

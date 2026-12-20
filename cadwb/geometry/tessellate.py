@@ -1,6 +1,6 @@
-"""Anzeigemesh je Teil mit Zuordnung Dreiecksbereich -> Flaeche und Kantenzug -> Kante.
+"""Anzeigemesh je Teil mit Zuordnung Dreiecksbereich -> Fläche und Kantenzug -> Kante.
 
-Die IDs (Index in faces()/edges()/vertices()) sind fluechtig und gelten nur fuer diesen Build.
+Die IDs (Index in faces()/edges()/vertices()) sind flüchtig und gelten nur für diesen Build.
 """
 from __future__ import annotations
 
@@ -34,7 +34,7 @@ def tessellate_solid(solid: Any, quality: str = "normal") -> dict[str, Any]:
             face_ranges.append([toff, 0])
             face_meta.append({"type": f.geom_type.name.lower()})
             continue
-        # glatte Normalen innerhalb einer Flaeche, harte Kanten zwischen Flaechen
+        # glatte Normalen innerhalb einer Fläche, harte Kanten zwischen Flächen
         n = np.zeros_like(v)
         tn = np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]])
         for k in range(3):

@@ -1,6 +1,6 @@
-"""Typisierte Aenderungsbefehle. UI und Agenten aendern das Modell ausschliesslich hierueber.
+"""Typisierte Aenderungsbefehle. UI und Agenten ändern das Modell ausschließlich hierüber.
 
-Ein Stapel wird vollstaendig validiert und atomar angewandt (ein Undo-Schritt).
+Ein Stapel wird vollständig validiert und atomar angewandt (ein Undo-Schritt).
 """
 from __future__ import annotations
 
@@ -86,7 +86,7 @@ class AddFeature(_Cmd):
 
 
 class UpdateFeature(_Cmd):
-    """Felder eines Features teilweise ersetzen. 'id' und 'op' sind unveraenderlich."""
+    """Felder eines Features teilweise ersetzen. 'id' und 'op' sind unveränderlich."""
     op: Literal["update_feature"]
     part: Id
     id: Id
@@ -152,7 +152,7 @@ def parse_commands(raw: Any) -> list[Any]:
     if not isinstance(raw, list):
         raise CadError("SCHEMA_INVALID", "commands muss eine Liste sein", path="commands")
     if len(raw) > MAX_COMMANDS:
-        raise CadError("INPUT_TOO_LARGE", f"Hoechstens {MAX_COMMANDS} Befehle je Stapel", path="commands")
+        raise CadError("INPUT_TOO_LARGE", f"Höchstens {MAX_COMMANDS} Befehle je Stapel", path="commands")
     ta = TypeAdapter(list[Command])
     try:
         return ta.validate_python(raw)
@@ -227,7 +227,7 @@ def _new_feature_id(existing: set[str], base: str) -> str:
 
 
 def apply_commands(model: Model, commands: list[Any], origin: Literal["user", "agent"] = "user") -> Model:
-    """Wendet einen Stapel an. Liefert ein neues, semantisch gueltiges Modell oder wirft CadError."""
+    """Wendet einen Stapel an. Liefert ein neues, semantisch gültiges Modell oder wirft CadError."""
     data = copy.deepcopy(dump_model(model))
     data.setdefault("requirements", [])
     data.setdefault("manual_checks", [])
@@ -235,8 +235,8 @@ def apply_commands(model: Model, commands: list[Any], origin: Literal["user", "a
         path = f"commands/{idx}"
         op = c.op
         if origin == "agent" and op in AGENT_FORBIDDEN:
-            raise CadError("FORBIDDEN_FOR_AGENT", f"Befehl '{op}' ist nur in der Oberflaeche erlaubt", path=path,
-                           hint="Grenzen, Sperren, Anforderungen und Einstellungen aendert nur der Benutzer")
+            raise CadError("FORBIDDEN_FOR_AGENT", f"Befehl '{op}' ist nur in der Oberfläche erlaubt", path=path,
+                           hint="Grenzen, Sperren, Anforderungen und Einstellungen ändert nur der Benutzer")
         params = data["parameters"]
         if op == "add_parameter":
             if c.id in params:
@@ -249,16 +249,16 @@ def apply_commands(model: Model, commands: list[Any], origin: Literal["user", "a
                 raise CadError("NOT_FOUND", f"Parameter '{c.id}' existiert nicht", path=path, ids=[c.id])
             if "expr" in p:
                 raise CadError("READ_ONLY", f"'{c.id}' ist abgeleitet und nur lesbar", path=path, ids=[c.id],
-                               hint="Die zugrunde liegenden Parameter aendern")
+                               hint="Die zugrunde liegenden Parameter ändern")
             if p.get("locked") and origin == "agent":
                 raise CadError("LOCKED", f"Parameter '{c.id}' ist gesperrt", path=path, ids=[c.id],
-                               hint="Nur der Benutzer kann die Sperre in der Oberflaeche aufheben")
+                               hint="Nur der Benutzer kann die Sperre in der Oberfläche aufheben")
             if p.get("locked"):
                 raise CadError("LOCKED", f"Parameter '{c.id}' ist gesperrt. Erst in den Eigenschaften entsperren.",
                                path=path, ids=[c.id])
             mn, mx = p.get("min"), p.get("max")
             if (mn is not None and c.value < mn) or (mx is not None and c.value > mx):
-                raise CadError("OUT_OF_RANGE", f"{c.id} = {c.value:g} liegt ausserhalb [{mn}, {mx}]", path=path,
+                raise CadError("OUT_OF_RANGE", f"{c.id} = {c.value:g} liegt außerhalb [{mn}, {mx}]", path=path,
                                ids=[c.id])
             p["value"] = c.value
         elif op == "set_parameter_meta":
@@ -320,7 +320,7 @@ def apply_commands(model: Model, commands: list[Any], origin: Literal["user", "a
                 raise CadError("ID_EXISTS", f"Feature '{c.feature.id}' existiert bereits in '{c.part}'", path=path,
                                ids=[c.part, c.feature.id])
             if c.feature.op in ("box", "cylinder"):
-                raise CadError("SCHEMA_INVALID", "Startkoerper nur ueber add_part. Fuer Vereinigung add_box/add_cylinder",
+                raise CadError("SCHEMA_INVALID", "Startkörper nur über add_part. Für Vereinigung add_box/add_cylinder",
                                path=path)
             p["features"].append(c.feature.model_dump(mode="json", exclude_defaults=True) | {"op": c.feature.op, "id": c.feature.id})
         elif op == "update_feature":
@@ -328,7 +328,7 @@ def apply_commands(model: Model, commands: list[Any], origin: Literal["user", "a
             i, f = _find_feature(p, c.id, path)
             for k, v in c.set.items():
                 if k in ("id", "op"):
-                    raise CadError("SCHEMA_INVALID", f"'{k}' eines Features ist unveraenderlich", path=f"{path}/set/{k}")
+                    raise CadError("SCHEMA_INVALID", f"'{k}' eines Features ist unveränderlich", path=f"{path}/set/{k}")
                 if v is None:
                     f.pop(k, None)
                 else:
@@ -337,7 +337,7 @@ def apply_commands(model: Model, commands: list[Any], origin: Literal["user", "a
             p = _find_part(data, c.part, path)
             i, f = _find_feature(p, c.id, path)
             if i == 0 and len(p["features"]) > 1:
-                raise CadError("HAS_DEPENDENTS", "Startkoerper kann nicht geloescht werden, solange weitere Schritte folgen",
+                raise CadError("HAS_DEPENDENTS", "Startkörper kann nicht gelöscht werden, solange weitere Schritte folgen",
                                path=path, ids=[c.part] + [x["id"] for x in p["features"][1:]])
             if i == 0:
                 raise CadError("HAS_DEPENDENTS", "Letzter Schritt eines Teils: Teil statt Feature entfernen", path=path,
@@ -381,19 +381,19 @@ def apply_commands(model: Model, commands: list[Any], origin: Literal["user", "a
 
 
 def _check_agent_invariants(old: Model, new: Model) -> None:
-    """Sperren, Grenzen und Anforderungen bleiben bei Agentenvorschlaegen unveraendert."""
+    """Sperren, Grenzen und Anforderungen bleiben bei Agentenvorschlägen unverändert."""
     for pid, p in old.parameters.items():
         q = new.parameters.get(pid)
         if q is None:
             continue
         if p.locked and q.model_dump() != p.model_dump():
-            raise CadError("LOCKED", f"Gesperrter Parameter '{pid}' darf nicht geaendert werden", ids=[pid])
+            raise CadError("LOCKED", f"Gesperrter Parameter '{pid}' darf nicht geändert werden", ids=[pid])
         if (p.min, p.max, p.locked, p.kind) != (q.min, q.max, q.locked, q.kind):
-            raise CadError("FORBIDDEN_FOR_AGENT", f"Grenzen oder Sperre von '{pid}' darf ein Agent nicht aendern", ids=[pid])
+            raise CadError("FORBIDDEN_FOR_AGENT", f"Grenzen oder Sperre von '{pid}' darf ein Agent nicht ändern", ids=[pid])
     if [r.model_dump() for r in old.requirements] != [r.model_dump() for r in new.requirements]:
-        raise CadError("FORBIDDEN_FOR_AGENT", "Anforderungen darf ein Agent nicht aendern")
+        raise CadError("FORBIDDEN_FOR_AGENT", "Anforderungen darf ein Agent nicht ändern")
     if old.settings.model_dump() != new.settings.model_dump():
-        raise CadError("FORBIDDEN_FOR_AGENT", "Einstellungen darf ein Agent nicht aendern")
+        raise CadError("FORBIDDEN_FOR_AGENT", "Einstellungen darf ein Agent nicht ändern")
 
 
 def is_valid_id(s: str) -> bool:

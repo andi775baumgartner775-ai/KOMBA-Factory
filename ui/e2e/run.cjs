@@ -1,8 +1,8 @@
 // Bedienungstests im echten Browser (Playwright, vorinstalliert) gegen den echten Dienst.
 // Aufruf: node e2e/run.cjs   (aus ui/, Frontend vorher bauen)
-// Deckt A02, A03, A04, A05, A10 (UI-Teil), A14 und Maus-Navigation ab; ab 0.1.1 zusaetzlich LIVE (externe
-// Vorschlaege ohne F5) und PREVIEW (keine alte Vorschau nach Uebernahme/Abbruch). Ergebnis: e2e/results.json
-// Windows: PW_CHANNEL=chrome nutzt das installierte Google Chrome (eigenes Temp-Profil), ONLY=ID,ID waehlt Tests.
+// Deckt A02, A03, A04, A05, A10 (UI-Teil), A14 und Maus-Navigation ab; ab 0.1.1 zusätzlich LIVE (externe
+// Vorschläge ohne F5) und PREVIEW (keine alte Vorschau nach Übernahme/Abbruch). Ergebnis: e2e/results.json
+// Windows: PW_CHANNEL=chrome nutzt das installierte Google Chrome (eigenes Temp-Profil), ONLY=ID,ID wählt Tests.
 const path = require("node:path");
 const fs = require("node:fs");
 const os = require("node:os");
@@ -104,8 +104,8 @@ async function clickWorld(page, p, opts = {}) { const s = await screen(page, p);
       const cx = v.x + v.width / 2, cy = v.y + v.height / 2;
       const c0 = await pa.evaluate(() => window.__cad.viewer.cameraState());
       let reqs = 0;
-      // /api/changes ist die zeitgesteuerte Abfrage nach externen Aenderungen (nur Dateistempel, kein Kernel);
-      // sie ist unabhaengig von der Navigation und zaehlt hier nicht.
+      // /api/changes ist die zeitgesteuerte Abfrage nach externen Änderungen (nur Dateistempel, kein Kernel);
+      // sie ist unabhängig von der Navigation und zählt hier nicht.
       const onReq = (r) => { if (r.url().includes("/api/") && !r.url().includes("/api/changes")) reqs++; };
       pa.on("request", onReq);
       await pa.mouse.move(cx, cy);
@@ -130,12 +130,12 @@ async function clickWorld(page, p, opts = {}) { const s = await screen(page, p);
       await pa.mouse.click(cx, cy, { button: "middle" });
       await pa.mouse.click(cx, cy, { button: "middle" });
       pa.off("request", onReq);
-      assert(reqs === 0, `Navigation darf keinen Dienstaufruf ausloesen (${reqs})`);
+      assert(reqs === 0, `Navigation darf keinen Dienstaufruf auslösen (${reqs})`);
       for (const k of ["1", "5", "0"]) { await pa.keyboard.press(k); }
       return { fps_headless_swiftshader: Math.round(fps), api_requests_during_navigation: reqs };
     });
 
-    await test("A02", "Gehaeusebreite in UI von 80 auf 90", async () => {
+    await test("A02", "Gehäusebreite in UI von 80 auf 90", async () => {
       const cam0 = await pa.evaluate(() => window.__cad.viewer.cameraState());
       const t0 = Date.now();
       await setParam(pa, "width", "90");
@@ -143,7 +143,7 @@ async function clickWorld(page, p, opts = {}) { const s = await screen(page, p);
       const inner = num(await pa.textContent("[data-testid=pval-inner_w]"));
       const rim = num(await pa.textContent("[data-testid=pval-rim_out_w]"));
       assert(inner === 86, `Innenbreite ${inner}`);
-      assert(rim === 85.6, `Rand aussen ${rim}`);
+      assert(rim === 85.6, `Rand außen ${rim}`);
       await pa.click("[data-testid=tree-lid] .grow");
       const size = await pa.textContent("[data-testid=part-size]");
       assert(size.startsWith("90 × 50 × 5"), `Deckel ${size}`);
@@ -152,7 +152,7 @@ async function clickWorld(page, p, opts = {}) { const s = await screen(page, p);
       return { inner_w: inner, rim_out_w: rim, lid_size: size, ui_roundtrip_ms: ms };
     });
 
-    await test("PERF", "20 warme Massaenderungen ueber die UI (Median, P95)", async () => {
+    await test("PERF", "20 warme Maßänderungen über die UI (Median, P95)", async () => {
       const times = [];
       for (let i = 0; i < 20; i++) {
         const t0 = Date.now();
@@ -160,10 +160,10 @@ async function clickWorld(page, p, opts = {}) { const s = await screen(page, p);
         times.push(Date.now() - t0);
       }
       times.sort((a, b) => a - b);
-      return { median_ms: times[10], p95_ms: times[18], max_ms: times[19], note: "inkl. Commit, Rebuild, Tessellierung, Pruefbericht-Anstoss und Neuzeichnen; Container ohne GPU" };
+      return { median_ms: times[10], p95_ms: times[18], max_ms: times[19], note: "inkl. Commit, Rebuild, Tessellierung, Prüfbericht-Anstoß und Neuzeichnen; Container ohne GPU" };
     });
 
-    await test("A10-UI", "Worker beenden, zehn schnelle Aenderungen, UI bleibt bedienbar", async () => {
+    await test("A10-UI", "Worker beenden, zehn schnelle Änderungen, UI bleibt bedienbar", async () => {
       await pa.evaluate(() => fetch("/api/debug/kill-worker", { method: "POST", headers: { "X-CAD-UI": "1", "Content-Type": "application/json" }, body: "{}" }));
       for (let i = 0; i < 10; i++) {
         const inp = pa.locator("[data-testid=param-input-depth]");
@@ -171,7 +171,7 @@ async function clickWorld(page, p, opts = {}) { const s = await screen(page, p);
         await pa.waitForTimeout(30);
       }
       // Der Worker-Neustart dauert unter Windows 4,5-6,5 s (Python + OCCT kalt, gemessen 0.1.1); bis dahin ist die erste
-      // Uebernahme noch unterwegs. Statt fester 3,5 s: bis 20 s auf einen stimmigen Stand warten, Dauer protokollieren.
+      // Übernahme noch unterwegs. Statt fester 3,5 s: bis 20 s auf einen stimmigen Stand warten, Dauer protokollieren.
       const t0 = Date.now();
       let model, shown;
       for (;;) {
@@ -187,12 +187,12 @@ async function clickWorld(page, p, opts = {}) { const s = await screen(page, p);
       const settle_ms = Date.now() - t0;
       await setParam(pa, "depth", "60");
       const m2 = JSON.parse(fs.readFileSync(path.join(dirA, "model.json"), "utf8"));
-      assert(m2.parameters.depth.value === 60, "Aenderung nach Neustart");
+      assert(m2.parameters.depth.value === 60, "Änderung nach Neustart");
       return { depth_after_rapid: model.parameters.depth.value, settle_ms };
     });
 
     // ---------------------------------------------------------------- A03
-    await test("A03", "Gleiche Aenderung als CLI-Vorschlag, Annahme in der UI", async () => {
+    await test("A03", "Gleiche Änderung als CLI-Vorschlag, Annahme in der UI", async () => {
       const dirUi = init("A03 ui", "enclosure");
       const dirCli = init("A03 cli", "enclosure");
       const url = await start(dirCli);
@@ -202,20 +202,20 @@ async function clickWorld(page, p, opts = {}) { const s = await screen(page, p);
       const before = fs.readFileSync(path.join(dirCli, "model.json"), "utf8");
       const pr = cli(["propose", "--file", "change.json"], dirCli);
       assert(pr.ok, JSON.stringify(pr.errors));
-      assert(fs.readFileSync(path.join(dirCli, "model.json"), "utf8") === before, "vor Annahme unveraendert");
+      assert(fs.readFileSync(path.join(dirCli, "model.json"), "utf8") === before, "vor Annahme unverändert");
       await p.reload(); await p.waitForSelector(`[data-testid=proposal-${pr.data.id}]`);
       await p.click(`[data-testid=proposal-${pr.data.id}]`);
       await p.waitForSelector("[data-testid=diff]");
       const old = await rev(p);
       await p.click("[data-testid=proposal-accept]");
       await waitRevChange(p, old);
-      // dieselbe Aenderung per UI-Befehlsweg im zweiten Projekt (ohne Browser, gleicher Kern)
+      // dieselbe Änderung per UI-Befehlsweg im zweiten Projekt (ohne Browser, gleicher Kern)
       const url2 = await start(dirUi);
       const p2 = await open(browser, url2);
       await setParam(p2, "width", "90");
       const a = fs.readFileSync(path.join(dirUi, "model.json"), "utf8");
       const b = fs.readFileSync(path.join(dirCli, "model.json"), "utf8");
-      assert(a === b, "normalisierte Modelldaten muessen gleich sein");
+      assert(a === b, "normalisierte Modelldaten müssen gleich sein");
       await p.close(); await p2.close();
       return { revision: await Promise.resolve(JSON.parse(cli(["context"], dirUi).revision ? JSON.stringify(cli(["context"], dirUi).revision) : "null")) };
     });
@@ -224,13 +224,13 @@ async function clickWorld(page, p, opts = {}) { const s = await screen(page, p);
     const dirC = init("A04 Gehäuse", "enclosure");
     const urlC = await start(dirC);
     const pc = await open(browser, urlC);
-    await test("A04", "Deckel pinnen, Spiel 0,25 vorschlagen, pruefen, verwerfen", async () => {
+    await test("A04", "Deckel pinnen, Spiel 0,25 vorschlagen, prüfen, verwerfen", async () => {
       await pc.click("[data-testid=view-mode]");
       await pc.selectOption("[data-testid=view-mode]", "assembly");
       await pc.click("[data-testid=tool-pin]");
       await clickWorld(pc, [40, 25, 27]); // Oberseite der Deckelplatte in Montagelage
       await pc.waitForSelector("[data-testid=dlg-pin]");
-      await pc.fill("[data-testid=pin-text]", "Spiel auf 0,25 mm pro Seite erhoehen");
+      await pc.fill("[data-testid=pin-text]", "Spiel auf 0,25 mm pro Seite erhöhen");
       await pc.click("[data-testid=pin-save]");
       await pc.waitForTimeout(500);
       const ann = JSON.parse(fs.readFileSync(path.join(dirC, "annotations.json"), "utf8"));
@@ -245,7 +245,7 @@ async function clickWorld(page, p, opts = {}) { const s = await screen(page, p);
       const rw = df.data.parameters.find((x) => x.id === "rim_out_w"), rd = df.data.parameters.find((x) => x.id === "rim_out_d");
       assert(rw.new === 75.5 && rd.new === 45.5, `Rand ${rw.new} x ${rd.new}`);
       const lid = df.data.parts.find((x) => x.id === "lid");
-      assert(lid.size_new[0] === 80 && lid.size_new[1] === 50, "Aussenmasse unveraendert");
+      assert(lid.size_new[0] === 80 && lid.size_new[1] === 50, "Außenmaße unverändert");
       await pc.reload(); await pc.waitForSelector(`[data-testid=proposal-${pr.data.id}]`);
       await pc.click(`[data-testid=proposal-${pr.data.id}]`);
       await pc.waitForSelector("[data-testid=diff-param-rim_out_w]");
@@ -258,20 +258,20 @@ async function clickWorld(page, p, opts = {}) { const s = await screen(page, p);
       return { rim_new: [rw.new, rd.new], proposal: pr.data.id };
     });
 
-    await test("A05", "Waehrend offener Vorschau anderes Mass aendern -> Konflikt", async () => {
+    await test("A05", "Während offener Vorschau anderes Maß ändern -> Konflikt", async () => {
       const ctx = cli(["context"], dirC);
       fs.writeFileSync(path.join(dirC, "change.json"), JSON.stringify({ base_revision: ctx.revision, summary: "Spiel 0,25", commands: [{ op: "set_parameter", id: "clearance", value: 0.25 }] }));
       const pr = cli(["propose", "--file", "change.json"], dirC);
       await pc.reload(); await pc.waitForSelector(`[data-testid=proposal-${pr.data.id}]`);
       await pc.click(`[data-testid=proposal-${pr.data.id}]`);
       await pc.waitForSelector("[data-testid=diff]");
-      // Benutzer aendert parallel ueber einen zweiten Tab die Hoehe
+      // Benutzer ändert parallel über einen zweiten Tab die Höhe
       const other = await pc.context().newPage();
       await other.goto(urlC); await other.waitForSelector("[data-testid=param-input-height]");
       await setParam(other, "height", "30");
       await other.close();
       // Ab 0.1.1 folgt die UI dem neuen Stand ohne F5; je nach Zeitpunkt scheitert die Annahme am Server
-      // (REVISION_CONFLICT) oder ist schon gesperrt ("veraltet"). Beide Wege werden geprueft.
+      // (REVISION_CONFLICT) oder ist schon gesperrt ("veraltet"). Beide Wege werden geprüft.
       const acc = pc.locator("[data-testid=proposal-accept]");
       let err = "";
       if (await acc.isEnabled()) {
@@ -280,14 +280,14 @@ async function clickWorld(page, p, opts = {}) { const s = await screen(page, p);
         err = await pc.textContent("[data-testid=errors]");
       }
       await pc.waitForFunction(() => document.querySelector("[data-testid=proposal-accept]")?.disabled === true, null, { timeout: 10000 });
-      // serverseitig, unabhaengig von der UI-Sperre: gleiche Route wie der Knopf
+      // serverseitig, unabhängig von der UI-Sperre: gleiche Route wie der Knopf
       const hash = cli(["proposals"], dirC).data.find((x) => x.id === pr.data.id)?.content_hash ?? "";
       const srvErr = await pc.evaluate(async ([id, h]) => (await fetch(`/api/proposals/${id}/accept`, { method: "POST", headers: { "X-CAD-UI": "1", "Content-Type": "application/json" }, body: JSON.stringify({ content_hash: h }) }).then((r) => r.json())).errors, [pr.data.id, hash]);
       assert(srvErr && srvErr.some((e) => e.code === "REVISION_CONFLICT"), JSON.stringify(srvErr));
       if (err) assert(err.includes("REVISION_CONFLICT"), err);
       const m = JSON.parse(fs.readFileSync(path.join(dirC, "model.json"), "utf8"));
-      assert(m.parameters.height.value === 30 && m.parameters.clearance.value === 0.2, "Benutzeraenderung bleibt");
-      return { ui: err ? "REVISION_CONFLICT angezeigt" : "Uebernehmen gesperrt (veraltet)", server: srvErr.map((e) => e.code).join(",") };
+      assert(m.parameters.height.value === 30 && m.parameters.clearance.value === 0.2, "Benutzeränderung bleibt");
+      return { ui: err ? "REVISION_CONFLICT angezeigt" : "Übernehmen gesperrt (veraltet)", server: srvErr.map((e) => e.code).join(",") };
     });
 
     // ---------------------------------------------------------------- A14
@@ -304,7 +304,7 @@ async function clickWorld(page, p, opts = {}) { const s = await screen(page, p);
       await p.click("[data-testid=tool-ok]");
       await waitRevChange(p, old);
       await p.keyboard.press("5"); await p.waitForTimeout(200); await p.keyboard.press("0"); await p.waitForTimeout(200);
-      // Bohrung: Oberseite anklicken, Dialog aus Flaechenauswahl
+      // Bohrung: Oberseite anklicken, Dialog aus Flächenauswahl
       await clickWorld(p, [10, 10, 3]);
       await p.waitForSelector("[data-testid=act-hole]");
       await p.click("[data-testid=act-hole]");
@@ -317,7 +317,7 @@ async function clickWorld(page, p, opts = {}) { const s = await screen(page, p);
       await p.keyboard.press("Escape");
       await clickWorld(p, [40, 0, 3]);
       const ent = await p.textContent("[data-testid=props-part]").catch(() => "");
-      if (!(await p.locator("[data-testid=act-chamfer]").count())) { await p.screenshot({ path: path.join(__dirname, "a14-debug.png") }); throw new Error("Kante nicht gewaehlt: " + ent.slice(0, 200)); }
+      if (!(await p.locator("[data-testid=act-chamfer]").count())) { await p.screenshot({ path: path.join(__dirname, "a14-debug.png") }); throw new Error("Kante nicht gewählt: " + ent.slice(0, 200)); }
       await p.keyboard.press("c");
       await p.waitForSelector("[data-testid=edge-selector]");
       const sel = await p.textContent("[data-testid=edge-selector]");
@@ -339,7 +339,7 @@ async function clickWorld(page, p, opts = {}) { const s = await screen(page, p);
       const model = JSON.parse(fs.readFileSync(path.join(dirD, "model.json"), "utf8"));
       assert(model.parts.length === 2, "zwei Teile");
       assert(model.parts[0].features.map((f) => f.op).join(",") === "box,hole,chamfer", model.parts[0].features.map((f) => f.op).join(","));
-      // editierbar: Fase in der Timeline anklicken und Mass aendern
+      // editierbar: Fase in der Timeline anklicken und Maß ändern
       await p.click("[data-testid=tree-platte] .grow");
       await p.click(`[data-testid=tl-${model.parts[0].features[2].id}]`);
       await p.waitForSelector("[data-testid=props-feature]");
@@ -362,8 +362,8 @@ async function clickWorld(page, p, opts = {}) { const s = await screen(page, p);
       const exp = fs.readdirSync(path.join(dirD, "exports"));
       const files = fs.readdirSync(path.join(dirD, "exports", exp[0]));
       assert(files.includes("platte.stl") && files.includes("stift.stl") && files.includes("assembly.step"), files.join(","));
-      // Rueckgaengig
-      await p.click("text=Schliessen");
+      // Rückgängig
+      await p.click("text=Schließen");
       old = await rev(p);
       await p.click("[data-testid=undo]");
       await waitRevChange(p, old);
@@ -371,13 +371,13 @@ async function clickWorld(page, p, opts = {}) { const s = await screen(page, p);
       return { measured_mm: dist, files };
     });
 
-    // ---------------------------------------------------------------- M4 / A08 / A12 in der Oberflaeche
-    await test("M4-UI", "Favoriten, Druckraum, Referenzkoerper + ausgeblendetes Druckteil im Export (A08), Spieltest (A12), Drucknotiz, Variante", async () => {
+    // ---------------------------------------------------------------- M4 / A08 / A12 in der Oberfläche
+    await test("M4-UI", "Favoriten, Druckraum, Referenzkörper + ausgeblendetes Druckteil im Export (A08), Spieltest (A12), Drucknotiz, Variante", async () => {
       const dirE = init("M4 Gehäuse ä", "enclosure");
       const url = await start(dirE);
       const p = await open(browser, url);
       const palette = async (q) => { await p.keyboard.press("s"); await p.fill("[data-testid=palette] input", q); await p.keyboard.press("Enter"); };
-      // Favorit mit abhaengigen Werten
+      // Favorit mit abhängigen Werten
       await p.click("[data-testid=fav-width]");
       await p.click("[data-testid=fav-filter]");
       const deps = await p.textContent("[data-testid=favdeps-width]");
@@ -409,7 +409,7 @@ async function clickWorld(page, p, opts = {}) { const s = await screen(page, p);
       await p.click("[data-testid=vis-case]");
       const chk2 = cli(["check"], dirE);
       const coll = chk2.data.checks.filter((c) => c.id.startsWith("collision."));
-      assert(coll.some((c) => (c.parts || []).includes("platine")), "Referenz bleibt pruefbar: " + JSON.stringify(coll.map((c) => [c.id, c.status])));
+      assert(coll.some((c) => (c.parts || []).includes("platine")), "Referenz bleibt prüfbar: " + JSON.stringify(coll.map((c) => [c.id, c.status])));
       // Export
       await p.click("[data-testid=export]");
       await p.click("[data-testid=export-run]");
@@ -423,15 +423,15 @@ async function clickWorld(page, p, opts = {}) { const s = await screen(page, p);
       assert(files.includes("case.stl") && files.includes("lid.stl") && !files.some((f) => f.startsWith("platine")), files.join(","));
       const man = JSON.parse(fs.readFileSync(path.join(dirE, "exports", ex[0], "manifest.json"), "utf8"));
       assert(man.excluded.some((e) => e.id === "platine") && man.exported.map((e) => e.id).sort().join() === "case,lid", JSON.stringify(man.excluded));
-      await p.click("text=Schliessen");
+      await p.click("text=Schließen");
       // Spieltest
       const revBefore = await rev(p);
       await p.click("[data-testid=testfit]");
       await p.waitForSelector("[data-testid=testfit-table]", { timeout: 60000 });
       const tf = await p.textContent("[data-testid=testfit-table]");
       assert(tf.includes("10,3") && tf.includes("10,6") && tf.includes("6,4"), tf);
-      await p.click("[data-testid=dlg-testfit] >> text=Schliessen");
-      assert((await rev(p)) === revBefore, "Spieltest aendert Revision nicht");
+      await p.click("[data-testid=dlg-testfit] >> text=Schließen");
+      assert((await rev(p)) === revBefore, "Spieltest ändert Revision nicht");
       // Drucknotiz
       await palette("Drucknotizen");
       await p.fill("[data-testid=note-test_value]", "0,20 mm"); await p.fill("[data-testid=note-printer]", "Testdrucker");
@@ -440,7 +440,7 @@ async function clickWorld(page, p, opts = {}) { const s = await screen(page, p);
       await p.waitForTimeout(400);
       const ann = JSON.parse(fs.readFileSync(path.join(dirE, "annotations.json"), "utf8"));
       assert(ann.print_notes.length === 1 && ann.print_notes[0].revision === revBefore && ann.favorites.includes("width"), JSON.stringify(ann));
-      await p.click("[data-testid=dlg-notes] >> text=Schliessen");
+      await p.click("[data-testid=dlg-notes] >> text=Schließen");
       // Variante
       await palette("Variante");
       await p.fill("[data-testid=variant-name]", "M4 Variante ü");
@@ -448,12 +448,12 @@ async function clickWorld(page, p, opts = {}) { const s = await screen(page, p);
       await p.waitForSelector("[data-testid=variant-done]");
       const vdir = path.join(path.dirname(dirE), "M4 Variante ü");
       const vm = fs.readFileSync(path.join(vdir, "model.json"), "utf8");
-      assert(vm === fs.readFileSync(path.join(dirE, "model.json"), "utf8"), "Variante identisch, Quelle unberuehrt");
+      assert(vm === fs.readFileSync(path.join(dirE, "model.json"), "utf8"), "Variante identisch, Quelle unberührt");
       return { bed: bed.map((c) => c.status), excluded: man.excluded, files, testfit: tf.slice(0, 160), variant: path.basename(vdir) };
     });
 
-    // ---------------------------------------------------------------- 0.1.1: externe Vorschlaege ohne F5
-    await test("LIVE", "Externe Vorschlaege erscheinen ohne F5 (<= 5 s); Eingabe, Kamera, Auswahl, Vergleich bleiben; keine Annahme; Konflikt greift", async () => {
+    // ---------------------------------------------------------------- 0.1.1: externe Vorschläge ohne F5
+    await test("LIVE", "Externe Vorschläge erscheinen ohne F5 (<= 5 s); Eingabe, Kamera, Auswahl, Vergleich bleiben; keine Annahme; Konflikt greift", async () => {
       const dir = init("LIVE Gehäuse ü", "enclosure");
       const url = await start(dir);
       const p = await open(browser, url);
@@ -478,7 +478,7 @@ async function clickWorld(page, p, opts = {}) { const s = await screen(page, p);
       const id1 = propose("Spiel 0,25", 0.25);
       const ms1 = await appear(id1);
       await p.waitForTimeout(400);
-      assert(builds === 0 && previews === 0, `keine Geometrie fuer neue Vorschlaege (build ${builds}, preview ${previews})`);
+      assert(builds === 0 && previews === 0, `keine Geometrie für neue Vorschläge (build ${builds}, preview ${previews})`);
       assert(await p.locator("[data-testid=part-size]").count() === 1, "Auswahl bleibt");
       // 2) offener Vergleich bleibt bei weiterem externen Vorschlag
       await p.click(`[data-testid=proposal-${id1}]`);
@@ -491,7 +491,7 @@ async function clickWorld(page, p, opts = {}) { const s = await screen(page, p);
       await p.waitForTimeout(400);
       assert(await p.locator("[data-testid=diff]").count() === 1, "Vergleich bleibt offen");
       assert(builds === 0, `kein Neuaufbau durch neuen Vorschlag (${builds})`);
-      // 3) laufende Eingabe bleibt erhalten (Text, Fokus), Esc uebernimmt nichts
+      // 3) laufende Eingabe bleibt erhalten (Text, Fokus), Esc übernimmt nichts
       await p.click("[data-testid=toggle-before]");
       const inp = p.locator("[data-testid=param-input-depth]");
       await inp.click(); await inp.fill("55");
@@ -506,9 +506,9 @@ async function clickWorld(page, p, opts = {}) { const s = await screen(page, p);
       const cam1 = await p.evaluate(() => window.__cad.viewer.cameraState());
       assert(JSON.stringify(cam0) === JSON.stringify(cam1), "Kamera bleibt");
       // 4) nichts wurde angenommen
-      assert(fs.readFileSync(modelFile, "utf8") === before, "keine automatische Annahme, Esc ohne Uebernahme");
+      assert(fs.readFileSync(modelFile, "utf8") === before, "keine automatische Annahme, Esc ohne Übernahme");
       p.off("request", onReq);
-      // 5) Konflikt: Aenderung in einem zweiten Tab. Sofortige Annahme hier scheitert serverseitig mit
+      // 5) Konflikt: Änderung in einem zweiten Tab. Sofortige Annahme hier scheitert serverseitig mit
       //    REVISION_CONFLICT (Abfrage noch nicht gelaufen) oder ist gesperrt (Abfrage hat den Stand schon geholt).
       if (!(await p.locator("[data-testid=diff]").count())) await p.click(`[data-testid=proposal-${id1}]`);
       await p.waitForSelector("[data-testid=diff]");
@@ -526,7 +526,7 @@ async function clickWorld(page, p, opts = {}) { const s = await screen(page, p);
         const err = await p.textContent("[data-testid=errors]");
         assert(err.includes("REVISION_CONFLICT"), err);
         conflict = "server: REVISION_CONFLICT";
-      } else conflict = "UI: Uebernehmen gesperrt (veraltet)";
+      } else conflict = "UI: Übernehmen gesperrt (veraltet)";
       // ohne F5 dem neuen Stand folgen
       await waitRevChange(p, oldRev);
       const msRev = Date.now() - tChanged;
@@ -534,39 +534,39 @@ async function clickWorld(page, p, opts = {}) { const s = await screen(page, p);
       if (!(await p.locator("[data-testid=diff]").count())) await p.click(`[data-testid=proposal-${id1}]`);
       await p.waitForFunction(() => document.querySelector("[data-testid=proposal-accept]")?.disabled === true, null, { timeout: 10000 });
       const m = JSON.parse(fs.readFileSync(modelFile, "utf8"));
-      assert(m.parameters.height.value === 30 && m.parameters.clearance.value === 0.2, "Benutzeraenderung bleibt, Vorschlag nicht uebernommen");
+      assert(m.parameters.height.value === 30 && m.parameters.clearance.value === 0.2, "Benutzeränderung bleibt, Vorschlag nicht übernommen");
       await p.close();
       return { appear_ms: [ms1, ms2, ms3], revision_follow_ms: msRev, conflict, poll_ms: 1500 };
     });
 
-    // ---------------------------------------------------------------- 0.1.1: keine alte Vorschau nach Uebernahme/Abbruch
-    await test("PREVIEW", "Ungueltige Eingabe -> Korrektur -> Enter sowie Esc; verspaetete Antworten erscheinen nicht wieder", async () => {
+    // ---------------------------------------------------------------- 0.1.1: keine alte Vorschau nach Übernahme/Abbruch
+    await test("PREVIEW", "Ungültige Eingabe -> Korrektur -> Enter sowie Esc; verspätete Antworten erscheinen nicht wieder", async () => {
       const dir = init("PREVIEW Gehäuse", "enclosure");
       const p = await open(browser, await start(dir));
       const badge = "[data-testid=preview-badge]";
       const inp = p.locator("[data-testid=param-input-rim_t]");
       const modelFile = path.join(dir, "model.json");
       await setParam(p, "depth", "20"); // danach ergibt rim_t = 10 eine negative Innentiefe (NOT_POSITIVE)
-      // a) ungueltig (Feld nimmt 10 an, der Kern lehnt die Geometrie ab) -> Fehler sichtbar und bleibt sichtbar
+      // a) ungültig (Feld nimmt 10 an, der Kern lehnt die Geometrie ab) -> Fehler sichtbar und bleibt sichtbar
       await inp.click(); await inp.fill("10");
-      await p.waitForFunction((s) => document.querySelector(s)?.textContent?.includes("ungueltig"), badge, { timeout: 10000 });
+      await p.waitForFunction((s) => document.querySelector(s)?.textContent?.includes("ungültig"), badge, { timeout: 10000 });
       const invalidText = await p.textContent(badge);
       await p.waitForTimeout(3500); // mehrere Abfragezyklen: aktueller Fehler bleibt
-      assert((await p.textContent(badge))?.includes("ungueltig"), "aktueller Fehler bleibt sichtbar");
-      // b) Korrektur -> gueltige Vorschau ersetzt den Fehler
+      assert((await p.textContent(badge))?.includes("ungültig"), "aktueller Fehler bleibt sichtbar");
+      // b) Korrektur -> gültige Vorschau ersetzt den Fehler
       await inp.fill("2");
-      await p.waitForFunction((s) => { const t = document.querySelector(s)?.textContent; return t && !t.includes("ungueltig"); }, badge, { timeout: 10000 });
-      // c) Enter, waehrend eine verzoegerte Vorschau-Antwort unterwegs ist
+      await p.waitForFunction((s) => { const t = document.querySelector(s)?.textContent; return t && !t.includes("ungültig"); }, badge, { timeout: 10000 });
+      // c) Enter, während eine verzögerte Vorschau-Antwort unterwegs ist
       await p.route("**/api/preview", async (route) => { await new Promise((r) => setTimeout(r, 1500)); await route.continue(); });
       await inp.fill("2,2");
-      await p.waitForTimeout(300); // Vorschau-Auftrag ist abgeschickt, Antwort kommt erst nach der Uebernahme
+      await p.waitForTimeout(300); // Vorschau-Auftrag ist abgeschickt, Antwort kommt erst nach der Übernahme
       const old = await rev(p);
       await inp.press("Enter");
       await waitRevChange(p, old);
       await p.waitForTimeout(2500);
-      assert(await p.locator(badge).count() === 0, "nach Uebernahme keine alte Vorschau / kein alter Fehler: " + (await p.locator(badge).textContent().catch(() => "")));
-      assert(JSON.parse(fs.readFileSync(modelFile, "utf8")).parameters.rim_t.value === 2.2, "Wert uebernommen");
-      // d) Esc, waehrend eine verzoegerte ungueltige Vorschau unterwegs ist
+      assert(await p.locator(badge).count() === 0, "nach Übernahme keine alte Vorschau / kein alter Fehler: " + (await p.locator(badge).textContent().catch(() => "")));
+      assert(JSON.parse(fs.readFileSync(modelFile, "utf8")).parameters.rim_t.value === 2.2, "Wert übernommen");
+      // d) Esc, während eine verzögerte ungültige Vorschau unterwegs ist
       const before = fs.readFileSync(modelFile, "utf8");
       await inp.click(); await inp.fill("10");
       await p.waitForTimeout(300);
@@ -574,7 +574,7 @@ async function clickWorld(page, p, opts = {}) { const s = await screen(page, p);
       await p.waitForTimeout(2500);
       assert(await p.locator(badge).count() === 0, "nach Esc keine alte Vorschau / kein alter Fehler");
       assert(num(await inp.inputValue()) === 2.2, "Esc stellt den Wert wieder her");
-      assert(fs.readFileSync(modelFile, "utf8") === before, "Esc uebernimmt nichts");
+      assert(fs.readFileSync(modelFile, "utf8") === before, "Esc übernimmt nichts");
       // e) Enter direkt nach dem Tippen (Timer noch nicht abgelaufen): keine nachlaufende Vorschau
       await p.unroute("**/api/preview");
       const old2 = await rev(p);
@@ -582,20 +582,20 @@ async function clickWorld(page, p, opts = {}) { const s = await screen(page, p);
       await waitRevChange(p, old2);
       await p.waitForTimeout(1000);
       assert(await p.locator(badge).count() === 0, "keine nachlaufende Vorschau nach schnellem Enter");
-      // f) abgelehnte Uebernahme (hier: simulierter Konflikt): das Feld zeigt danach wieder den Modellwert, Fehler bleibt sichtbar
+      // f) abgelehnte Übernahme (hier: simulierter Konflikt): das Feld zeigt danach wieder den Modellwert, Fehler bleibt sichtbar
       await p.route("**/api/commands", (route) => route.fulfill({ status: 409, contentType: "application/json",
         body: JSON.stringify({ ok: false, revision: null, data: null, warnings: [], errors: [{ code: "REVISION_CONFLICT", path: "", message: "Basisrevision ist nicht mehr aktuell (Test)" }] }) }));
       await inp.click(); await inp.fill("3"); await inp.press("Enter");
       await p.waitForSelector("[data-testid=errors]", { timeout: 5000 });
       await p.waitForFunction(() => document.querySelector("[data-testid=param-input-rim_t]")?.value === "1,8", null, { timeout: 5000 });
       await p.unroute("**/api/commands");
-      assert(JSON.parse(fs.readFileSync(modelFile, "utf8")).parameters.rim_t.value === 1.8, "abgelehnte Uebernahme aendert nichts");
+      assert(JSON.parse(fs.readFileSync(modelFile, "utf8")).parameters.rim_t.value === 1.8, "abgelehnte Übernahme ändert nichts");
       await p.close();
       return { invalid_badge: invalidText.slice(0, 120) };
     });
 
-    // ---------------------------------------------------------------- Startseite: zuletzt geoeffnet + Speicherort-Hinweis
-    await test("START", "Startseite listet zuletzt geoeffnete Projekte, Oeffnen per Klick, Hinweis bei Cloud-Ordner", async () => {
+    // ---------------------------------------------------------------- Startseite: zuletzt geöffnet + Speicherort-Hinweis
+    await test("START", "Startseite listet zuletzt geöffnete Projekte, Öffnen per Klick, Hinweis bei Cloud-Ordner", async () => {
       fs.mkdirSync(path.join(TMP, "OneDrive - Firma"), { recursive: true });
       const dirF = init(path.join("OneDrive - Firma", "Halter"), "plate");
       const p1 = await open(browser, await start(dirF));

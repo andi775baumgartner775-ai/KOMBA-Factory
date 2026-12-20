@@ -1,8 +1,8 @@
-"""FastAPI-Dienst: statische UI und dieselben Befehle fuer Oberflaeche und CLI.
+"""FastAPI-Dienst: statische UI und dieselben Befehle für Oberfläche und CLI.
 
-Sicherheit: nur Loopback, Host- und Origin-Pruefung, keine CORS-Freigaben.
+Sicherheit: nur Loopback, Host- und Origin-Prüfung, keine CORS-Freigaben.
 Zwei Rollen: 'ui' (Sitzungscookie aus dem Startlink) und 'cli' (Token aus der benutzerprivaten Laufzeitdatei).
-Nur die Rolle 'ui' darf Aenderungen direkt uebernehmen und Vorschlaege annehmen.
+Nur die Rolle 'ui' darf Änderungen direkt übernehmen und Vorschläge annehmen.
 """
 from __future__ import annotations
 
@@ -48,7 +48,7 @@ class State:
 
     def require_project(self) -> Project:
         if self.project is None:
-            raise CadError("NO_PROJECT", "Kein Projekt geoeffnet")
+            raise CadError("NO_PROJECT", "Kein Projekt geöffnet")
         return self.project
 
     def open_project(self, path: Path) -> Project:
@@ -83,7 +83,7 @@ def _http_status(errors: list[dict[str, Any]]) -> int:
 
 
 def create_app(state: State) -> FastAPI:
-    app = FastAPI(title="CAD Workbench", docs_url=None, redoc_url=None, openapi_url=None)
+    app = FastAPI(title="KOMBA Factory", docs_url=None, redoc_url=None, openapi_url=None)
 
     def allowed_hosts() -> set[str]:
         return {f"127.0.0.1:{state.port}", f"localhost:{state.port}"}
@@ -101,10 +101,10 @@ def create_app(state: State) -> FastAPI:
             return JSONResponse(envelope(errors=[{"code": "FORBIDDEN", "path": "", "message": "Fremde Browser-Origin abgewiesen"}]), 403)
         sfs = request.headers.get("sec-fetch-site")
         if sfs is not None and sfs not in ("same-origin", "none"):
-            return JSONResponse(envelope(errors=[{"code": "FORBIDDEN", "path": "", "message": "Seitenuebergreifende Anfrage abgewiesen"}]), 403)
+            return JSONResponse(envelope(errors=[{"code": "FORBIDDEN", "path": "", "message": "Seitenübergreifende Anfrage abgewiesen"}]), 403)
         cl = request.headers.get("content-length")
         if cl is not None and cl.isdigit() and int(cl) > MAX_BODY:
-            return JSONResponse(envelope(errors=[{"code": "INPUT_TOO_LARGE", "path": "", "message": "Anfrage zu gross"}]), 413)
+            return JSONResponse(envelope(errors=[{"code": "INPUT_TOO_LARGE", "path": "", "message": "Anfrage zu groß"}]), 413)
         path = request.url.path
         if path.startswith("/api/"):
             role = None
@@ -123,7 +123,7 @@ def create_app(state: State) -> FastAPI:
                     if request.method not in ("GET", "HEAD") and request.headers.get("x-cad-ui") != "1":
                         return JSONResponse(envelope(errors=[{"code": "FORBIDDEN", "path": "", "message": "UI-Kopfzeile fehlt"}]), 403)
             if role is None:
-                return JSONResponse(envelope(errors=[{"code": "UNAUTHORIZED", "path": "", "message": "Nicht angemeldet. App ueber die Startverknuepfung oeffnen."}]), 401)
+                return JSONResponse(envelope(errors=[{"code": "UNAUTHORIZED", "path": "", "message": "Nicht angemeldet. App über die Startverknüpfung öffnen."}]), 401)
             request.state.role = role
         resp = await call_next(request)
         resp.headers["X-Content-Type-Options"] = "nosniff"
@@ -137,7 +137,7 @@ def create_app(state: State) -> FastAPI:
     def handle(request: Request, fn: Callable[[], tuple[Any, list[Any]] | Any], ui_only: bool = False) -> JSONResponse:
         if ui_only and getattr(request.state, "role", None) != "ui":
             return JSONResponse(envelope(errors=[{"code": "FORBIDDEN_FOR_AGENT", "path": "",
-                                                  "message": "Nur die Oberflaeche darf diese Aktion ausfuehren"}]), 403)
+                                                  "message": "Nur die Oberfläche darf diese Aktion ausführen"}]), 403)
         try:
             res = fn()
             warnings: list[Any] = []
@@ -168,7 +168,7 @@ def create_app(state: State) -> FastAPI:
     @app.get("/launch")
     def launch(k: str = "") -> Response:
         if not secrets.compare_digest(k, state.launch_key):
-            return JSONResponse(envelope(errors=[{"code": "UNAUTHORIZED", "path": "", "message": "Ungueltiger Startlink"}]), 401)
+            return JSONResponse(envelope(errors=[{"code": "UNAUTHORIZED", "path": "", "message": "Ungültiger Startlink"}]), 401)
         sid = secrets.token_urlsafe(32)
         state.sessions.add(sid)
         r = RedirectResponse("/", 303)
@@ -217,7 +217,7 @@ def create_app(state: State) -> FastAPI:
 
     @app.get("/api/changes")
     def get_changes(request: Request) -> JSONResponse:
-        """Leichte Abfrage fuer die Oberflaeche (neue Agentenvorschlaege, Pins) ohne Geometrieberechnung."""
+        """Leichte Abfrage für die Oberfläche (neue Agentenvorschläge, Pins) ohne Geometrieberechnung."""
         def fn() -> Any:
             p = state.project
             return {"project": None} if p is None else p.change_token()
@@ -245,8 +245,8 @@ def create_app(state: State) -> FastAPI:
                     "batch": {"base_revision": "<revision aus context>", "summary": "Kurzbeschreibung",
                               "commands": [{"op": "set_parameter", "id": "hole_d", "value": 4.5}]},
                 },
-                "conventions": {"units": "mm, Grad", "axes": "rechtshaendig, Z oben",
-                                "box_origin": "Ecke mit minimalen Koordinaten", "cylinder_origin": "Mittelpunkt der unteren Kreisflaeche, waechst entlang +Achse",
+                "conventions": {"units": "mm, Grad", "axes": "rechtshändig, Z oben",
+                                "box_origin": "Ecke mit minimalen Koordinaten", "cylinder_origin": "Mittelpunkt der unteren Kreisfläche, wächst entlang +Achse",
                                 "pose": "Drehung intrinsisch um lokale X, dann Y, dann Z (Rx*Ry*Rz), Translation zuletzt"},
             }
         return handle(request, fn)
@@ -325,7 +325,7 @@ def create_app(state: State) -> FastAPI:
             return d
         return handle(request, fn)
 
-    # ------------------------------------------------------------ Aenderungen (nur UI)
+    # ------------------------------------------------------------ Änderungen (nur UI)
     @app.post("/api/commands")
     async def post_commands(request: Request) -> JSONResponse:
         b = await _safe_body(request)
@@ -386,7 +386,7 @@ def create_app(state: State) -> FastAPI:
                                      mode=b.get("mode", "assembly"))
         return handle(request, fn)
 
-    # ------------------------------------------------------------ Vorschlaege
+    # ------------------------------------------------------------ Vorschläge
     @app.get("/api/proposals")
     def list_props(request: Request) -> JSONResponse:
         return handle(request, lambda: state.require_project().list_proposals())
@@ -400,7 +400,7 @@ def create_app(state: State) -> FastAPI:
         b = await _safe_body(request)
         if isinstance(b, JSONResponse):
             return b
-        # Vorschlaege sind immer Agentenvorschlaege: Sperren und Grenzen bleiben unangetastet
+        # Vorschläge sind immer Agentenvorschläge: Sperren und Grenzen bleiben unangetastet
         return handle(request, lambda: state.require_project().create_proposal(b, "agent"))
 
     @app.post("/api/proposals/{pid}/accept")
@@ -623,20 +623,20 @@ def _base_model(p: Project, prop: dict[str, Any]) -> Model:
         return p.require_model()
     f = p.history_dir / f"{prop['base_revision']}.json"
     if not f.exists():
-        raise CadError("REVISION_CONFLICT", "Basisstand des Vorschlags ist nicht mehr verfuegbar")
+        raise CadError("REVISION_CONFLICT", "Basisstand des Vorschlags ist nicht mehr verfügbar")
     return parse_model(load_file(f))
 
 
 def _native_folder_dialog() -> str | None:
     """Native Ordnerauswahl im lokalen Prozess (tkinter in eigenem Prozess, damit der Server nicht blockiert)."""
     code = ("import tkinter as tk; from tkinter import filedialog; r=tk.Tk(); r.withdraw(); r.attributes('-topmost', True); "
-            "print(filedialog.askdirectory(title='Projektordner waehlen') or '')")
+            "print(filedialog.askdirectory(title='Projektordner wählen') or '')")
     try:
         out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=600,
                              encoding="utf-8", env={**os.environ, "PYTHONIOENCODING": "utf-8"})
     except (OSError, subprocess.TimeoutExpired):
-        raise CadError("SERVICE_UNAVAILABLE", "Native Ordnerauswahl nicht verfuegbar", hint="Pfad von Hand eingeben") from None
+        raise CadError("SERVICE_UNAVAILABLE", "Native Ordnerauswahl nicht verfügbar", hint="Pfad von Hand eingeben") from None
     if out.returncode != 0:
-        raise CadError("SERVICE_UNAVAILABLE", "Native Ordnerauswahl nicht verfuegbar", hint="Pfad von Hand eingeben")
+        raise CadError("SERVICE_UNAVAILABLE", "Native Ordnerauswahl nicht verfügbar", hint="Pfad von Hand eingeben")
     path = out.stdout.strip()
     return path or None

@@ -8,7 +8,7 @@ export type Value = number | null;
  */
 export type Expr = Expr1 | null;
 /**
- * Zahl, Parameterreferenz oder binaerer Rechenausdruck (add, sub, mul, div)
+ * Zahl, Parameterreferenz oder binärer Rechenausdruck (add, sub, mul, div)
  *
  * This interface was referenced by `CADWorkbenchModelJsonSchemaVersion1`'s JSON-Schema
  * via the `definition` "Expr".
@@ -100,7 +100,7 @@ export type Id3 = string;
 export type Label4 = string | null;
 export type Op2 = "hole";
 /**
- * Startpunkt auf der Bohrachse. Bei durchgehender Bohrung zaehlen nur die Koordinaten quer zur Achse.
+ * Startpunkt auf der Bohrachse. Bei durchgehender Bohrung zählen nur die Koordinaten quer zur Achse.
  *
  * @minItems 3
  * @maxItems 3
@@ -129,11 +129,11 @@ export type Id6 = string;
 export type Text = string;
 export type ManualChecks = ManualCheck[];
 /**
- * Mindestwandstaerke fuer FDM-Hinweise in mm
+ * Mindestwandstärke für FDM-Hinweise in mm
  */
 export type MinWall = number | null;
 /**
- * Nutzbare Druckflaeche B x T x H in mm
+ * Nutzbare Druckfläche B x T x H in mm
  */
 export type Bed = [unknown, unknown, unknown] | null;
 
@@ -237,10 +237,10 @@ export interface EdgeFeature {
   edges: EdgeSelector;
 }
 /**
- * Selektor am Koerper unmittelbar vor der Operation.
+ * Selektor am Körper unmittelbar vor der Operation.
  *
  * Beispiel: gerade Kante parallel Z bei X-Minimum und Y-Minimum, genau ein Treffer.
- * 'at' bezieht sich auf die Bounding-Box des Koerpers vor der Operation ("min"/"max")
+ * 'at' bezieht sich auf die Bounding-Box des Körpers vor der Operation ("min"/"max")
  * oder auf eine Koordinate in mm.
  *
  * This interface was referenced by `CADWorkbenchModelJsonSchemaVersion1`'s JSON-Schema

@@ -1,4 +1,4 @@
-// Werkzeugdialoge. Sie erzeugen ausschliesslich die normalen Modellbefehle (kein zweiter Geometriepfad).
+// Werkzeugdialoge. Sie erzeugen ausschließlich die normalen Modellbefehle (kein zweiter Geometriepfad).
 import { useState } from "react";
 import { Dialog, NumField, Row, Vec3Field } from "./Fields";
 import { newId, OP_LABEL } from "../util";
@@ -42,7 +42,7 @@ function NewPartFields(props: { label: string; setLabel: (s: string) => void; id
   );
 }
 
-/** Quader oder Zylinder als Startkoerper, Vereinigung oder Abzug. */
+/** Quader oder Zylinder als Startkörper, Vereinigung oder Abzug. */
 export function PrimitiveDialog(props: { kind: "box" | "cylinder"; model: any; selectedPart?: string; commit: Commit; onClose: () => void }) {
   const parts = props.model.parts;
   const [mode, setMode] = useState<Mode>(props.selectedPart ? "add" : "new");
@@ -68,15 +68,15 @@ export function PrimitiveDialog(props: { kind: "box" | "cylinder"; model: any; s
       {mode === "new" && <NewPartFields label={label} setLabel={setLabel} id={pid} setId={setPid} />}
       {props.kind === "box" ? (
         <>
-          <Row label="Groesse (mm)"><Vec3Field value={size} onChange={setSize} testid="box-size" /></Row>
+          <Row label="Größe (mm)"><Vec3Field value={size} onChange={setSize} testid="box-size" /></Row>
           <Row label="Ecke min (mm)" hint="Ursprung ist die Ecke mit minimalen Koordinaten"><Vec3Field value={at} onChange={setAt} testid="box-at" /></Row>
         </>
       ) : (
         <>
           <Row label="Durchmesser"><NumField value={d} onCommit={setD} min={0.001} unit="mm" testid="cyl-d" /></Row>
-          <Row label="Hoehe"><NumField value={h} onCommit={setH} min={0.001} unit="mm" testid="cyl-h" /></Row>
+          <Row label="Höhe"><NumField value={h} onCommit={setH} min={0.001} unit="mm" testid="cyl-h" /></Row>
           <Row label="Achse"><select value={axis} onChange={(e) => setAxis(e.target.value)}><option>X</option><option>Y</option><option>Z</option></select></Row>
-          <Row label="Mittelpunkt unten" hint="Mittelpunkt der unteren Kreisflaeche, waechst entlang +Achse"><Vec3Field value={at} onChange={setAt} testid="cyl-at" /></Row>
+          <Row label="Mittelpunkt unten" hint="Mittelpunkt der unteren Kreisfläche, wächst entlang +Achse"><Vec3Field value={at} onChange={setAt} testid="cyl-at" /></Row>
         </>
       )}
     </Dialog>
@@ -87,7 +87,7 @@ export function PrimitiveDialog(props: { kind: "box" | "cylinder"; model: any; s
 export function ExtrudeDialog(props: { model: any; pick?: Pick | null; selectedPart?: string; commit: Commit; onClose: () => void }) {
   const parts = props.model.parts;
   const pk = props.pick;
-  // Vorbelegung aus gewaehlter Planflaeche
+  // Vorbelegung aus gewählter Planfläche
   let plane0: "XY" | "XZ" | "YZ" = "XY", offset0 = 0, dir0 = 1, u0 = 0, v0 = 0;
   if (pk && pk.kind === "face") {
     const n = pk.localNormal.map((x) => Math.round(x * 1e6) / 1e6);
@@ -178,7 +178,7 @@ export function HoleDialog(props: { model: any; pick?: Pick | null; selectedPart
       footer={<><button onClick={props.onClose}>Abbrechen</button><button className="primary" data-testid="tool-ok" onClick={ok}>OK</button></>}>
       <Row label="Teil"><select value={part} onChange={(e) => setPart(e.target.value)}>{parts.map((p: any) => <option key={p.id} value={p.id}>{p.label}</option>)}</select></Row>
       <Row label="Durchmesser"><NumField value={d} onCommit={setD} min={0.001} unit="mm" testid="hole-d" /></Row>
-      <Row label="Startpunkt (lokal)" hint="Bei durchgehender Bohrung zaehlen nur die Koordinaten quer zur Achse"><Vec3Field value={at} onChange={setAt} testid="hole-at" /></Row>
+      <Row label="Startpunkt (lokal)" hint="Bei durchgehender Bohrung zählen nur die Koordinaten quer zur Achse"><Vec3Field value={at} onChange={setAt} testid="hole-at" /></Row>
       <Row label="Richtung"><select value={dir} onChange={(e) => setDir(e.target.value)}>{["+X", "-X", "+Y", "-Y", "+Z", "-Z"].map((x) => <option key={x}>{x}</option>)}</select></Row>
       <Row label="Art"><label><input type="checkbox" data-testid="hole-through" checked={through} onChange={(e) => setThrough(e.target.checked)} /> durchgehend</label></Row>
       {!through && <Row label="Tiefe"><NumField value={depth} onCommit={setDepth} min={0.001} unit="mm" /></Row>}
@@ -199,7 +199,7 @@ export function EdgeOpDialog(props: { op: "fillet" | "chamfer"; part: string; se
       footer={<><button onClick={props.onClose}>Abbrechen</button><button className="primary" data-testid="tool-ok" onClick={ok}>OK</button></>}>
       <Row label="Kante"><span className="muted" data-testid="edge-selector">{desc}</span></Row>
       <Row label={props.op === "fillet" ? "Radius" : "Abstand"}><NumField value={size} onCommit={setSize} min={0.001} unit="mm" testid="edge-size" autoFocus /></Row>
-      <p className="muted small">Der Selektor wird am Koerper unmittelbar vor der Operation gespeichert. Trifft er nach einer Aenderung null oder mehrere Kanten, wird die Operation blockiert.</p>
+      <p className="muted small">Der Selektor wird am Körper unmittelbar vor der Operation gespeichert. Trifft er nach einer Änderung null oder mehrere Kanten, wird die Operation blockiert.</p>
     </Dialog>
   );
 }
@@ -227,7 +227,7 @@ export function MoveDialog(props: { model: any; part: string; feature?: string; 
     <Dialog title="Verschieben" onClose={props.onClose} testid="dlg-move"
       footer={<><button onClick={props.onClose}>Abbrechen</button><button className="primary" data-testid="tool-ok" onClick={ok}>OK</button></>}>
       <p data-testid="move-target"><b>{target === "feature" ? `Lokale Position des Features „${f.label ?? f.id}“` : `Montagelage des ganzen Teils „${part.label}“`}</b></p>
-      <p className="muted small">{target === "feature" ? "Aendert nur diesen Konstruktionsschritt im Teil." : "Aendert nur die Montagelage. Drucklage und Geometrie bleiben gleich."}</p>
+      <p className="muted small">{target === "feature" ? "Ändert nur diesen Konstruktionsschritt im Teil." : "Ändert nur die Montagelage. Drucklage und Geometrie bleiben gleich."}</p>
       <Row label="Verschiebung (mm)"><Vec3Field value={delta} onChange={setDelta} testid="move-delta" /></Row>
     </Dialog>
   );
@@ -245,7 +245,7 @@ export function DuplicateDialog(props: { model: any; part: string; commit: Commi
       footer={<><button onClick={props.onClose}>Abbrechen</button><button className="primary" data-testid="tool-ok" onClick={ok}>OK</button></>}>
       <Row label="Neue Teil-ID"><input value={id} onChange={(e) => setId(e.target.value)} /></Row>
       <Row label="Versatz Montage"><Vec3Field value={offset} onChange={setOffset} /></Row>
-      <p className="muted small">Die Kopie behaelt gemeinsame Parameterbezuege.</p>
+      <p className="muted small">Die Kopie behält gemeinsame Parameterbezüge.</p>
     </Dialog>
   );
 }

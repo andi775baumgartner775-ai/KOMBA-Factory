@@ -1,4 +1,4 @@
-// Duenne Huelle um die lokalen HTTP-Routen. Fehler kommen immer als {code, path, message, hint}.
+// Dünne Hülle um die lokalen HTTP-Routen. Fehler kommen immer als {code, path, message, hint}.
 export interface ApiError { code: string; path: string; message: string; hint?: string; ids?: string[] }
 export interface Envelope<T> { ok: boolean; revision: string | null; data: T; warnings: string[]; errors: ApiError[] }
 
