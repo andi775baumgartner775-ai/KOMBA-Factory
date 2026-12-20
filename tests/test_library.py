@@ -343,3 +343,40 @@ def test_component_state_is_stored_in_project_and_survives_library_update(lib):
     # bewusster Wechsel auf den neuen Stand über den Tauschplan zeigt die Änderung
     plan = swap_plan(parse_model(before), "lager", lib.get("lager_608"), None, None)
     assert {c["key"]: (c["old"], c["new"]) for c in plan["changes"]}["da"] == (22, 23)
+
+
+@pytest.mark.parametrize("extra", [
+    {"script": "import os; os.system('calc')"}, {"post_process": "cmd /c del"}, {"command": ["powershell", "-c", "x"]},
+    {"template": "python"}, {"template": "shell"}, {"values": {"__import__": {"value": 1, "status": "gemessen"}}},
+])
+def test_library_pack_with_script_or_shell_content_is_rejected(lib, extra):
+    """ARCH-16: Bibliothekseinträge sind reine Daten – Skript-, Befehls- und fremde Vorlagenfelder werden abgewiesen."""
+    it = {**lib.get("lager_608").model_dump(), "id": "x_teil"}
+    it = {**it, **extra} if "values" not in extra else {**it, "values": {**it["values"], **extra["values"]}}
+    with pytest.raises(CadError) as e:
+        lib.import_pack({"format": "komba-bibliothek", "version": "x", "items": [it]})
+    assert e.value.code == "SCHEMA_INVALID"
+    with pytest.raises(CadError):
+        lib.get("x_teil")
+
+
+def test_no_shell_and_no_dynamic_code_paths_in_program():
+    """ARCH-16: Prozesse nur an drei festen Stellen mit fester Argumentliste, nie über eine Shell, nie eval/exec."""
+    import ast
+    from pathlib import Path
+    root = Path(__file__).resolve().parent.parent / "cadwb"
+    allowed = {("fab", "bambu.py"), ("service", "app.py")}
+    seen = set()
+    for f in root.rglob("*.py"):
+        tree = ast.parse(f.read_text(encoding="utf-8"))
+        for n in ast.walk(tree):
+            if isinstance(n, ast.Call):
+                name = ast.unparse(n.func)
+                assert name not in ("eval", "exec", "os.system", "os.popen", "__import__", "compile"), f"{f}: {name}"
+                for kw in n.keywords:
+                    assert not (kw.arg == "shell" and getattr(kw.value, "value", False)), f"{f}: shell=True"
+                if name.startswith("subprocess."):
+                    seen.add((f.parent.name, f.name))
+                    arg0 = n.args[0] if n.args else None
+                    assert isinstance(arg0, (ast.List, ast.Name)), f"{f}: Argumentliste erwartet"
+    assert seen <= allowed, seen
