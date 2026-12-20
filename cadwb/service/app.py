@@ -1265,6 +1265,18 @@ def create_app(state: State) -> FastAPI:
                 return Fertigung(p).save(b.get("machine"), b.get("process"), b.get("filament"), ov)
         return handle(request, fn, ui_only=True)  # Profile sind Einstellungen: nie durch Agenten
 
+    @app.post("/api/fertigung/import")
+    async def import_profile(request: Request) -> JSONResponse:
+        b = await _safe_body(request)
+        if isinstance(b, JSONResponse):
+            return b
+
+        def fn() -> Any:
+            from ..fab import bambu as _bb
+            e = _bb.require_engine()
+            return _bb.import_user_profile(e, str(b.get("kind", "")), b.get("content"), bool(b.get("allow_update")))
+        return handle(request, fn, ui_only=True)  # Profile sind Einstellungen: nur bewusst durch den Menschen
+
     @app.post("/api/ui/selection")
     async def post_selection(request: Request) -> JSONResponse:
         b = await _safe_body(request)

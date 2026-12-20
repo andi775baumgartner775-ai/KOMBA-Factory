@@ -3,7 +3,7 @@
   "id": "E-01-UI",
   "name": "Profilwerte: Gruppen sichtbar, Schichthöhe überschreiben, ungültig abgewiesen, Zurücksetzen auf Profilwert",
   "status": "pass",
-  "ms": 23832,
+  "ms": 18628,
   "detail": {
    "gruppen": [
     "Schicht",
@@ -14,6 +14,15 @@
     "Brücken",
     "Support"
    ]
+  }
+ },
+ {
+  "id": "C-06-UI",
+  "name": "Eigenes Filamentprofil importieren, erscheint als (eigen) in der Auswahl, Ersetzen nur bewusst",
+  "status": "pass",
+  "ms": 14835,
+  "detail": {
+   "ok": true
   }
  }
 ]

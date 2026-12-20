@@ -73,9 +73,10 @@ class Fertigung:
                            hint="Unter Drucken Maschine, Prozess und Filament wählen")
         prof = {k: bambu.resolve_profile(e, k, s[k]) for k in ("machine", "process", "filament")}
         m = prof["machine"].name
+        mchain = bambu.compat_names(e, prof["machine"])  # eigener Drucker ist kompatibel wie sein Systemprofil
         for k in ("process", "filament"):
             comp = prof[k].data.get("compatible_printers") or []
-            if comp and m not in comp:
+            if comp and not (mchain & set(comp)):
                 raise CadError("PROFILE_INVALID", f"{k.capitalize()} „{prof[k].name}“ ist laut Profil nicht für „{m}“ freigegeben")
         ov = s.get("overrides") or {}
         prof["process"] = bambu.apply_overrides(prof["process"], ov, "process")
@@ -336,8 +337,12 @@ def presets_for(machine: str | None) -> dict[str, Any]:
         return {"engine": None, "machine": [], "process": [], "filament": []}
     p = bambu.list_presets(e)
     if machine:
+        try:
+            chain = bambu.compat_names(e, bambu.resolve_profile(e, "machine", machine))
+        except CadError:
+            chain = {machine}
         for k in ("process", "filament"):
-            p[k] = [x for x in p[k] if not x.get("compatible_printers") or machine in x["compatible_printers"]]
+            p[k] = [x for x in p[k] if not x.get("compatible_printers") or chain & set(x["compatible_printers"])]
     return {"engine": e.info(), **p}
 
 

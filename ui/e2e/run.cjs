@@ -2179,6 +2179,33 @@ async function clickWorld(page, p, opts = {}) { const s = await screen(page, p);
       return { gruppen: groups };
     });
 
+    await test("C-06-UI", "Eigenes Filamentprofil importieren, erscheint als (eigen) in der Auswahl, Ersetzen nur bewusst", async () => {
+      const dirI = init("Profilimport", "pruefkoerper");
+      const pi = await open(browser, await start(dirI));
+      await pi.click("[data-testid=tab-print]");
+      await pi.waitForSelector("[data-testid=print-panel]");
+      if (await pi.$("[data-testid=engine-missing]")) return { skipped: "keine Engine" };
+      const f = path.join(TMP, "Mein PLA blau.json");
+      const prof = { name: "Mein PLA blau", inherits: "Bambu PLA Basic @BBL X2D 0.4 nozzle", nozzle_temperature: ["212", "212", "212", "212", "212", "212"] };
+      fs.writeFileSync(f, JSON.stringify(prof));
+      await pi.click("[data-testid=profile-import] summary");
+      await pi.selectOption("[data-testid=profile-import-kind]", "filament");
+      await pi.setInputFiles("[data-testid=profile-import-file]", f);
+      await pi.waitForSelector("[data-testid=profile-import-result]");
+      assert(/neu/.test(await pi.textContent("[data-testid=profile-import-result]")), await pi.textContent("[data-testid=profile-import-result]"));
+      await pi.selectOption("[data-testid=sel-machine]", "Bambu Lab X2D 0.4 nozzle");
+      await pi.waitForFunction(() => [...document.querySelectorAll("[data-testid=sel-filament] option")].some((o) => o.textContent.includes("Mein PLA blau (eigen)")), null, { timeout: 15000 });
+      // anderer Inhalt unter gleichem Namen: erst übersprungen, dann bewusst ersetzen
+      fs.writeFileSync(f, JSON.stringify({ ...prof, nozzle_temperature: ["208", "208", "208", "208", "208", "208"] }));
+      await pi.setInputFiles("[data-testid=profile-import-file]", f);
+      await pi.waitForSelector("[data-testid=profile-import-replace]");
+      assert(/übersprungen/.test(await pi.textContent("[data-testid=profile-import-result]")), "erst übersprungen");
+      await pi.click("[data-testid=profile-import-replace]");
+      await pi.waitForFunction(() => /ersetzt/.test(document.querySelector("[data-testid=profile-import-result]")?.textContent ?? ""));
+      await pi.screenshot({ path: path.join(__dirname, "profilimport.png") });
+      return { ok: true };
+    });
+
     await test("B-UI", "Geisto mit echtem lokalem Modell: Bitte -> Vorschlag -> Vergleich -> Annahme durch den Menschen -> Undo", async () => {
       const dirG = init("G Geisto", "enclosure");
       const pg = await open(browser, await start(dirG));

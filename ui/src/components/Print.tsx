@@ -228,15 +228,15 @@ export function PrintPanel(props: { revision: string | null; readOnly: boolean; 
       {eng && <>
         <div className="row"><label>Maschine</label>
           <select data-testid="sel-machine" disabled={props.readOnly} value={s.machine ?? ""} onChange={(e) => save({ machine: e.target.value || null })}>
-            <option value="">– wählen –</option>{pr.machine.map((m: any) => <option key={m.name} value={m.name}>{m.name}</option>)}
+            <option value="">– wählen –</option>{pr.machine.map((m: any) => <option key={m.name} value={m.name}>{m.name}{m.origin === "eigene" ? " (eigen)" : ""}</option>)}
           </select></div>
         <div className="row"><label>Prozess</label>
           <select data-testid="sel-process" disabled={props.readOnly || !s.machine} value={s.process ?? ""} onChange={(e) => save({ process: e.target.value || null })}>
-            <option value="">– wählen –</option>{pr.process.map((m: any) => <option key={m.name} value={m.name}>{m.name}</option>)}
+            <option value="">– wählen –</option>{pr.process.map((m: any) => <option key={m.name} value={m.name}>{m.name}{m.origin === "eigene" ? " (eigen)" : ""}</option>)}
           </select></div>
         <div className="row"><label>Filament</label>
           <select data-testid="sel-filament" disabled={props.readOnly || !s.machine} value={s.filament ?? ""} onChange={(e) => save({ filament: e.target.value || null })}>
-            <option value="">– wählen –</option>{pr.filament.map((m: any) => <option key={m.name} value={m.name}>{m.name}</option>)}
+            <option value="">– wählen –</option>{pr.filament.map((m: any) => <option key={m.name} value={m.name}>{m.name}{m.origin === "eigene" ? " (eigen)" : ""}</option>)}
           </select></div>
         <div className="row"><label>Stütze</label>
           <label><input type="checkbox" data-testid="opt-support" disabled={props.readOnly || fert.profile_state === "ungewählt"} checked={sup}
@@ -248,6 +248,7 @@ export function PrintPanel(props: { revision: string | null; readOnly: boolean; 
           {fert.process_values && <div className="muted">Schicht {fert.process_values.layer_height} mm · Wände {fert.process_values.wall_loops} · Düse {fert.nozzle} mm ·
             Überhangschwelle {fert.threshold_deg != null ? `${fert.threshold_deg}°` : "Engine-Automatik (ungeprüft)"} · Bauraum {fert.limits?.area?.[2]?.join(" × ")} × {fert.limits?.height ?? "?"} mm</div>}
         </div>
+        {!props.readOnly && <ProfileImport onDone={loadFert} />}
         {fert.values && <ProfileValues values={fert.values} readOnly={!!props.readOnly}
           set={(k, v) => { const o = { ...(s.overrides ?? {}) }; if (v == null) delete o[k]; else o[k] = v; return save({ overrides: o }); }} />}
       </>}
@@ -352,6 +353,38 @@ function ProfileValues(props: { values: any[]; readOnly: boolean; set: (k: strin
         </div>)}
       </div>)}
       <div className="muted">Maschine, Bauraum und Düse kommen nur aus dem Maschinenprofil. Jede Änderung ändert den Profil-Fingerabdruck und macht Schichtergebnisse veraltet.</div>
+    </details>
+  );
+}
+
+
+/** C-06: eigenes Drucker-/Prozess-/Filamentprofil bewusst übernehmen (z. B. aus Bambu Studio exportiert). */
+function ProfileImport(props: { onDone: () => Promise<void> | void }) {
+  const [kind, setKind] = useState("filament");
+  const [res, setRes] = useState<any>(null);
+  const [errs, setErrs] = useState<any[]>([]);
+  const [pending, setPending] = useState<string | null>(null);
+  const send = async (content: string, allow_update = false) => {
+    setErrs([]);
+    try {
+      const r = await api.post<any>("/api/fertigung/import", { kind, content, allow_update });
+      setRes(r); setPending(r.state === "übersprungen" ? content : null);
+      await props.onDone();
+    } catch (e) { if (e instanceof ApiFailure) { setErrs(e.errors); setRes(null); } }
+  };
+  return (
+    <details className="pad small" data-testid="profile-import">
+      <summary>Eigenes Profil importieren…</summary>
+      <div className="row"><label>Art</label>
+        <select data-testid="profile-import-kind" value={kind} onChange={(e) => setKind(e.target.value)}>
+          <option value="machine">Drucker</option><option value="process">Prozess</option><option value="filament">Filament</option></select></div>
+      <input type="file" accept=".json,application/json" data-testid="profile-import-file"
+        onChange={async (e) => { const f = e.target.files?.[0]; if (f) await send(await f.text()); e.target.value = ""; }} />
+      <div className="muted">Muss von einem installierten Profil erben. Skripte werden abgewiesen, Systemprofile nie überschrieben. Gespeichert im lokalen Zustandsordner.</div>
+      {res && <div data-testid="profile-import-result" className={res.state === "übersprungen" ? "warnbox" : "info"}>
+        „{res.name}“: {res.state}{res.chain ? ` (erbt: ${res.chain.slice(1, 3).join(" → ")})` : ""}{res.hint ? ` – ${res.hint}` : ""}
+        {pending && <button className="mini" data-testid="profile-import-replace" onClick={() => send(pending, true)}>Bewusst ersetzen</button>}</div>}
+      {errs.length > 0 && <Errors errors={errs} />}
     </details>
   );
 }

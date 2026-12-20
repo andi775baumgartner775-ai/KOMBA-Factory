@@ -143,20 +143,50 @@ class Profile:
     fingerprint: str = ""
 
 
+USER_NAME = r"^[^\\/:*?\"<>|.][^\\/:*?\"<>|]{0,119}$"
+MAX_USER_PROFILE = 1024 * 1024
+
+
+def user_profile_dir(kind: str) -> Path:
+    """Eigene (bewusst importierte) Profile im benutzerprivaten Zustandsordner, nie in der Engine-Installation."""
+    from ..service.paths import state_dir
+    d = state_dir() / "druckprofile" / kind
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def _profile_file(engine: Engine, kind: str, name: str) -> tuple[Path | None, str]:
+    sysf = engine.profiles / kind / f"{name}.json"
+    if sysf.is_file():
+        return sysf, "system"
+    uf = user_profile_dir(kind) / f"{name}.json"
+    return (uf, "eigene") if uf.is_file() else (None, "")
+
+
+def compat_names(engine: Engine, prof: Profile) -> set[str]:
+    """Namen, unter denen eine Maschine kompatibel ist: sie selbst und – bei eigenem Drucker – das erste Systemprofil
+    der Kette (nicht weitere Systemvorfahren: eine 0,6-mm-Maschine erbt von 0,4 mm, ist aber nicht dafür freigegeben)."""
+    out: set[str] = set()
+    for n in prof.chain:
+        out.add(n)
+        if (engine.profiles / prof.kind / f"{n}.json").is_file():
+            break
+    return out
+
+
 def resolve_profile(engine: Engine, kind: str, name: str) -> Profile:
-    """Löst die Vererbungskette eines Systemprofils auf (Kind überschreibt Eltern)."""
+    """Löst die Vererbungskette auf (Kind überschreibt Eltern); eigene Profile erben von Systemprofilen."""
     if kind not in ("machine", "process", "filament"):
         raise CadError("SCHEMA_INVALID", f"Unbekannte Profilart {kind}")
-    base = engine.profiles / kind
     chain: list[tuple[str, dict[str, Any]]] = []
     cur: str | None = name
     h = hashlib.sha256()
     while cur:
         if "/" in cur or "\\" in cur or cur.startswith("."):
             raise CadError("PROFILE_INVALID", f"Ungültiger Profilname {cur!r}")
-        p = base / f"{cur}.json"
-        if not p.is_file():
-            raise CadError("NOT_FOUND", f"Profil {kind} „{cur}“ fehlt in der Installation", ids=[cur])
+        p, _origin = _profile_file(engine, kind, cur)
+        if p is None:
+            raise CadError("NOT_FOUND", f"Profil {kind} „{cur}“ fehlt (weder installiert noch importiert)", ids=[cur])
         raw = p.read_bytes()
         h.update(raw)
         chain.append((cur, json.loads(raw.decode("utf-8"))))
@@ -195,7 +225,72 @@ def list_presets(engine: Engine) -> dict[str, Any]:
             else:
                 e["nozzle"] = (d.get("nozzle_diameter") or [None])[0]
             out[kind].append(e)
+    for kind in out:  # eigene, bewusst importierte Profile
+        for p in sorted(user_profile_dir(kind).glob("*.json")):
+            try:
+                d = _read_json(p)
+                prof = resolve_profile(engine, kind, p.stem)
+            except (OSError, ValueError, CadError):
+                continue
+            e = {"name": p.stem, "origin": "eigene", "inherits": d.get("inherits")}
+            if kind != "machine":
+                e["compatible_printers"] = prof.data.get("compatible_printers", [])
+            else:
+                e["nozzle"] = (prof.data.get("nozzle_diameter") or [None])[0]
+            out[kind].append(e)
     return out
+
+
+def import_user_profile(engine: Engine, kind: str, raw: Any, allow_update: bool = False) -> dict[str, Any]:
+    """C-06: Drucker-, Prozess- oder Filamentprofil (z. B. aus Bambu Studio exportiert) bewusst übernehmen.
+
+    Muss von einem installierten Profil erben, enthält nur Text-/Listenwerte, kein Nachbearbeitungsskript, verdeckt kein
+    Systemprofil. Ein anderer Inhalt unter vorhandenem Namen wird nur mit allow_update ersetzt (bewusster Versionswechsel)."""
+    if kind not in ("machine", "process", "filament"):
+        raise CadError("SCHEMA_INVALID", f"Unbekannte Profilart {kind}")
+    if isinstance(raw, (bytes, str)):
+        if len(raw) > MAX_USER_PROFILE:
+            raise CadError("INPUT_TOO_LARGE", "Profildatei größer als 1 MiB")
+        from ..core.jsonio import loads_strict
+        raw = loads_strict(raw if isinstance(raw, str) else raw.decode("utf-8"))
+    if not isinstance(raw, dict):
+        raise CadError("SCHEMA_INVALID", "Profildatei: JSON-Objekt erwartet")
+    name, parent = raw.get("name"), raw.get("inherits")
+    if not isinstance(name, str) or not re.fullmatch(USER_NAME, name):
+        raise CadError("SCHEMA_INVALID", "Profil braucht einen gültigen Namen (ohne Pfadzeichen)")
+    if not isinstance(parent, str) or not parent:
+        raise CadError("SCHEMA_INVALID", f"„{name}“ erbt von keinem Profil",
+                       hint="Nur Profile übernehmen, die auf einem installierten Systemprofil aufbauen ('inherits')")
+    if (engine.profiles / kind / f"{name}.json").is_file():
+        raise CadError("TARGET_EXISTS", f"„{name}“ ist ein Systemprofil und wird nicht überschrieben", hint="Profil umbenennen")
+    for k, v in raw.items():
+        if not isinstance(k, str) or not (isinstance(v, str) or (isinstance(v, list) and all(isinstance(x, str) for x in v))):
+            raise CadError("SCHEMA_INVALID", f"Profilwert '{k}': nur Text oder Textlisten erlaubt")
+    clean = {**raw, "instantiation": "true", "from": "User"}
+    f = user_profile_dir(kind) / f"{name}.json"
+    old = f.read_bytes() if f.is_file() else None
+    new = json.dumps(clean, ensure_ascii=False, indent=1, sort_keys=True).encode("utf-8")
+    if old == new:
+        return {"name": name, "kind": kind, "state": "unverändert"}
+    if old is not None and not allow_update:
+        return {"name": name, "kind": kind, "state": "übersprungen",
+                "hint": "Ein anderer Stand dieses Profils ist bereits übernommen. Ersetzen nur bewusst (allow_update)."}
+    tmp = f.with_suffix(".tmp")
+    tmp.write_bytes(new)
+    try:
+        os.replace(tmp, f)
+        try:
+            prof = resolve_profile(engine, kind, name)  # Kette, Skriptverbot, Instanziierbarkeit
+        except CadError:
+            if old is None:
+                f.unlink(missing_ok=True)
+            else:
+                f.write_bytes(old)
+            raise
+    finally:
+        tmp.unlink(missing_ok=True)
+    return {"name": name, "kind": kind, "state": "ersetzt" if old is not None else "neu", "chain": prof.chain,
+            "fingerprint": prof.fingerprint}
 
 
 def machine_limits(machine: Profile) -> dict[str, Any]:

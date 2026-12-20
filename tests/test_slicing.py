@@ -291,3 +291,47 @@ def test_profile_values_editable_checked_and_reach_engine(tmp_path, worker):
     finally:
         st.slices.cancel()
         st.project.close()
+
+
+@needs_engine
+def test_import_own_printer_and_filament_profiles_deliberately(tmp_path, worker):
+    """C-06: eigene Drucker-/Filamentprofile importieren – erbt von Systemprofil, keine Skripte, kein Überschreiben von
+    Systemprofilen, Versionswechsel nur bewusst; gewählter Stand wird bei Änderung als „abweichend“ markiert."""
+    st, c = _svc(tmp_path, worker)
+    try:
+        agent = TestClient(c.app, base_url=BASE, headers={"X-CAD-Token": st.cli_token})
+        fil = {"name": "Mein PLA rot", "inherits": F, "nozzle_temperature": ["210"] * 6, "filament_vendor": ["Eigen"]}
+        assert agent.post("/api/fertigung/import", json={"kind": "filament", "content": fil}).status_code == 403
+        r = c.post("/api/fertigung/import", json={"kind": "filament", "content": json.dumps(fil)}).json()
+        assert r["ok"] and r["data"]["state"] == "neu" and r["data"]["chain"][:2] == ["Mein PLA rot", F], r
+        mach = {"name": "Meine X2D", "inherits": M, "printable_height": "250"}
+        assert c.post("/api/fertigung/import", json={"kind": "machine", "content": mach}).json()["data"]["state"] == "neu"
+        # abgewiesen: kein Erbe, Skript, Systemname, Pfadzeichen, verschachtelte Werte
+        for kind, bad, code in (("filament", {"name": "X", "nozzle_temperature": ["200"]}, "SCHEMA_INVALID"),
+                                ("process", {"name": "Y", "inherits": P, "post_process": ["cmd /c calc"]}, "PROFILE_INVALID"),
+                                ("filament", {"name": F, "inherits": F}, "TARGET_EXISTS"),
+                                ("filament", {"name": "..\\\\böse", "inherits": F}, "SCHEMA_INVALID"),
+                                ("filament", {"name": "Z", "inherits": F, "x": {"a": 1}}, "SCHEMA_INVALID"),
+                                ("filament", {"name": "W", "inherits": "gibt es nicht"}, "NOT_FOUND")):
+            r = c.post("/api/fertigung/import", json={"kind": kind, "content": bad}).json()
+            assert not r["ok"] and r["errors"][0]["code"] == code, (bad, r)
+        assert not list((tmp_path / "_state" / "druckprofile").rglob("Y.json")), "abgewiesenes Profil nicht gespeichert"
+        f = c.post("/api/fertigung", json={"machine": "Meine X2D", "process": P, "filament": "Mein PLA rot"})
+        assert f.status_code == 200, f.text
+        fd = f.json()["data"]
+        assert fd["profile_state"] == "aktuell" and fd["limits"]["height"] == 250.0 and fd["chain"]["machine"][0] == "Meine X2D"
+        vals = {v["key"]: v for v in fd["values"]}
+        assert vals["nozzle_temperature"]["profile"] == "210"
+        pres = c.get("/api/fertigung").json()["data"]["presets"]
+        assert any(x["name"] == "Mein PLA rot" and x["origin"] == "eigene" for x in pres["filament"])
+        # gleicher Name, anderer Inhalt: nur bewusst
+        fil2 = {**fil, "nozzle_temperature": ["205"] * 6}
+        r = c.post("/api/fertigung/import", json={"kind": "filament", "content": fil2}).json()["data"]
+        assert r["state"] == "übersprungen"
+        assert c.get("/api/fertigung").json()["data"]["profile_state"] == "aktuell"
+        r = c.post("/api/fertigung/import", json={"kind": "filament", "content": fil2, "allow_update": True}).json()["data"]
+        assert r["state"] == "ersetzt"
+        g = c.get("/api/fertigung").json()["data"]
+        assert g["profile_state"] == "abweichend" and "filament" in g["changed"]  # gewählter Stand ist sichtbar überholt
+    finally:
+        st.project.close()
