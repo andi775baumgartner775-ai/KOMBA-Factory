@@ -24,7 +24,7 @@ Details: `KOMBA Factory Entwicklung/docs/ABNAHME.md`.
 | Was | Ort |
 |---|---|
 | Entwicklung | `KOMBA Factory Entwicklung/` (Git, Zweig `komba-factory`, GitHub `andi775baumgartner775-ai/KOMBA-Factory`) |
-| Installer | `KOMBA Factory Entwicklung/desktop/src-tauri/target/release/bundle/nsis/KOMBA Factory_0.3.0_x64-setup.exe` (194,6 MiB, SHA-256 `80dfded335860bac19db6e6cda0289a92e24e58e9d4b164caa5a2d297a883db7`, nicht im Git, mit `npm run paket` reproduzierbar) |
+| Installer | `KOMBA Factory Entwicklung/desktop/src-tauri/target/release/bundle/nsis/KOMBA Factory_0.3.0_x64-setup.exe` (194,6 MiB, SHA-256 `2dffcc92b05baf913aa62bc30d50b99901525eb58bd79aa8b576121f54777041`, nicht im Git, mit `npm run paket` reproduzierbar) |
 | Nachweise | `KOMBA Factory Entwicklung/Nachweise/` (je Etappe, `gestaltung/`, `geisto/`, `abschluss/`) |
 | Dokumente | `docs/HANDBUCH.md`, `BEDIENUNG.md`, `AGENTEN.md`, `LIZENZEN.md`, `WIEDERHERSTELLUNG.md`, `FORTSETZEN.md`, `ABNAHME.md` |
 | Ausgangssicherung | `Sicherung KOMBA Factory Ausgang/` |
@@ -169,7 +169,7 @@ Die Agentenrechte bleiben gleich: Agenten lesen und schlagen nur vor. Nachweis: 
 
 | Ebene | Ergebnis |
 |---|---|
-| Python | 211 bestanden, 1 übersprungen (Symlink-Recht fehlt) · `Nachweise/abschluss/pytest.txt` |
+| Python | 212 bestanden, 2 übersprungen (Symlink-Recht; Echtmodell-Test bei beendetem LM Studio) · `Nachweise/abschluss/pytest.txt` |
 | Browser-e2e | 41 bestanden, 0 fehlgeschlagen, mit echtem lokalem Modell · `Nachweise/abschluss/e2e-volllauf.txt` |
 | Desktopfenster | Klicktest bestanden (installiertes 0.3.0) · `Nachweise/abschluss/desktop-test.txt` |
 | Rust | 12 Tests bestanden, clippy ohne Warnungen, rustfmt sauber |
@@ -207,3 +207,7 @@ Die Agentenrechte bleiben gleich: Agenten lesen und schlagen nur vor. Nachweis: 
 
 Für die Tests habe ich den lokalen LM-Studio-Server gestartet und die Modelle geladen. Am Ende habe ich
 beides wieder entladen bzw. beendet. Das entspricht dem Zustand vor der Arbeit.
+
+## Realtest: Bauteil mit und ohne App
+
+Siehe `Nachweise/realtest/BERICHT.md`. Gleiche Geometrie in beiden Läufen. Ohne App zuerst schneller (40 s gegen 127 s), mit App nach zwei Verbesserungen 24 s, dazu Bild, Prüfbericht und ein bearbeitbares Projekt.
