@@ -1,0 +1,220 @@
+// Drucken: Profilwahl (nur Systemprofile der lokalen Engine), Schnellprüfung mit Overlay, echte Schichtberechnung.
+// Herkunft jeder Zahl wird angezeigt; Fehlendes heißt „ungeprüft“ oder „fehlt“, nie geschätzt.
+import { useCallback, useEffect, useRef, useState } from "react";
+import { api, ApiFailure, type ApiError } from "../api";
+import { fmt } from "../util";
+import { Errors } from "./Project";
+import type { LayerData, PrintOverlay } from "../viewer/core";
+
+export const CHECK_COLORS: Record<string, number> = { auflage: 0x2e9d5a, ueberhang: 0xd93025, grenzwertig: 0xf0a020 };
+export const CHECK_LABEL: Record<string, string> = { auflage: "Auflage", ueberhang: "Überhang", grenzwertig: "Grenzwertig" };
+export const FEATURE_COLORS: Record<string, number> = {
+  "Outer wall": 0xef8c4c, "Inner wall": 0xf8c27a, "Overhang wall": 0x3b6fd8, "Sparse infill": 0xa8703c,
+  "Internal solid infill": 0x9a4cc4, "Top surface": 0xd93025, "Bottom surface": 0x2e9d5a, "Bridge": 0x2aa6c9,
+  "Internal Bridge": 0x6fb7c9, "Support": 0x8a8a92, "Support interface": 0x5a5a62, "Support transition": 0x707078,
+  "Gap infill": 0xffffff, "Floating vertical shell": 0xc4642a, "Skirt": 0x777777, "Brim": 0x777777, "Custom": 0x444444,
+  "Undefined": 0x444444, "Ironing": 0xdddd55,
+};
+const FEATURE_DE: Record<string, string> = {
+  "Outer wall": "Außenwand", "Inner wall": "Innenwand", "Overhang wall": "Überhangwand", "Sparse infill": "Füllung",
+  "Internal solid infill": "Massive Füllung", "Top surface": "Oberseite", "Bottom surface": "Unterseite", "Bridge": "Brücke",
+  "Internal Bridge": "Innere Brücke", "Support": "Stütze", "Support interface": "Stützkontakt", "Support transition": "Stützübergang",
+  "Gap infill": "Spaltfüllung", "Floating vertical shell": "Freie Außenhaut", "Skirt": "Schürze", "Brim": "Rand",
+  "Custom": "Maschinencode", "Undefined": "Undefiniert", "Travel": "Leerfahrt", "Ironing": "Glätten", "Prime tower": "Reinigungsturm",
+};
+export const featureDe = (f: string) => FEATURE_DE[f] ?? f;
+const hex = (n: number) => "#" + n.toString(16).padStart(6, "0");
+
+function dur(s: number | null | undefined): string {
+  if (s == null) return "–";
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = Math.round(s % 60);
+  return h ? `${h} h ${m} min` : m ? `${m} min ${sec} s` : `${sec} s`;
+}
+
+export interface PrintViewState {
+  overlay: PrintOverlay | null; overlayCats: Set<string>;
+  layer: LayerData | null; layerFeatures: Set<string>; bed: number[][] | null; fitLayer: boolean;
+}
+
+export function PrintPanel(props: { revision: string | null; readOnly: boolean; onView: (v: PrintViewState) => void; active: boolean }) {
+  const [fert, setFert] = useState<any>(null);
+  const [errors, setErrors] = useState<ApiError[]>([]);
+  const [check, setCheck] = useState<any>(null);
+  const [checkWarn, setCheckWarn] = useState<string[]>([]);
+  const [cats, setCats] = useState<Set<string>>(new Set(["ueberhang", "grenzwertig", "auflage"]));
+  const [showOverlay, setShowOverlay] = useState(true);
+  const [slice, setSlice] = useState<any>(null);
+  const [layerIdx, setLayerIdx] = useState(0);
+  const [layer, setLayer] = useState<LayerData | null>(null);
+  const [layerOn, setLayerOn] = useState(false);
+  const [feats, setFeats] = useState<Set<string> | null>(null);
+  const [busy, setBusy] = useState(false);
+  const fitNext = useRef(true);
+  const seq = useRef(0);
+
+  const loadFert = useCallback(async () => {
+    try { setFert(await api.get("/api/fertigung")); } catch (e) { if (e instanceof ApiFailure) setErrors(e.errors); }
+  }, []);
+  const loadSlice = useCallback(async () => {
+    try { setSlice(await api.get("/api/slice")); } catch (e) { if (e instanceof ApiFailure) setErrors(e.errors); }
+  }, []);
+  const runCheck = useCallback(async () => {
+    const my = ++seq.current;
+    try {
+      const env = await api.getEnv("/api/printcheck");
+      if (my !== seq.current) return; // verspätete Antwort verwerfen
+      setCheck(env.data); setCheckWarn(env.warnings);
+    } catch (e) { if (e instanceof ApiFailure) setErrors(e.errors); }
+  }, []);
+
+  useEffect(() => { if (props.active) { loadFert(); loadSlice(); } }, [props.active, loadFert, loadSlice]);
+  // Modell/Drucklage geändert: alte Prüfung sofort verwerfen, neu prüfen
+  useEffect(() => { setCheck(null); if (props.active) { runCheck(); loadSlice(); } }, [props.revision, props.active, fert?.fingerprint, runCheck, loadSlice]);
+
+  // Laufender Auftrag: Status abfragen, bis er endet
+  const running = slice?.status?.state === "läuft";
+  useEffect(() => {
+    if (!running) return;
+    const t = setInterval(loadSlice, 500);
+    return () => clearInterval(t);
+  }, [running, loadSlice]);
+
+  const result = slice?.result_state === "aktuell" ? slice.result : null;
+  const nLayers: number = result?.summary?.layer_count ?? 0;
+  useEffect(() => { if (result) setFeats((f) => f ?? new Set(result.summary.features)); }, [result?.key]);
+  useEffect(() => {
+    if (!result || !layerOn) { setLayer(null); return; }
+    let cancelled = false;
+    const i = Math.min(layerIdx, nLayers - 1);
+    api.get(`/api/slice/layer/${i}`).then((d) => { if (!cancelled) setLayer(d); }).catch((e) => { if (!cancelled && e instanceof ApiFailure) setErrors(e.errors); });
+    return () => { cancelled = true; };
+  }, [result?.key, layerIdx, layerOn, nLayers]);
+
+  // Ansicht melden: Overlay nur für die aktuelle Revision, Schichten nur für ein aktuelles Ergebnis
+  useEffect(() => {
+    const overlay = props.active && showOverlay && check && check.revision === props.revision && !layerOn
+      ? Object.fromEntries(Object.entries(check.parts).filter(([, v]: any) => v.ok).map(([k, v]: any) => [k, v.triangles])) : null;
+    const fit = fitNext.current && !!layer;
+    if (fit) fitNext.current = false;
+    props.onView({ overlay, overlayCats: cats, layer: props.active && layerOn && result ? layer : null,
+      layerFeatures: feats ?? new Set(), bed: fert?.limits?.area ?? null, fitLayer: fit });
+  }, [props.active, showOverlay, check, cats, layer, layerOn, feats, result?.key, fert?.limits, props.revision]);
+
+  const save = async (patch: any) => {
+    setErrors([]);
+    const s = fert?.settings ?? {};
+    const body = { machine: s.machine, process: s.process, filament: s.filament, overrides: s.overrides ?? {}, ...patch };
+    if (patch.machine !== undefined && patch.machine !== s.machine) { body.process = null; body.filament = null; }
+    try { await api.post("/api/fertigung", body); } catch (e) { if (e instanceof ApiFailure) setErrors(e.errors); }
+    await loadFert();
+  };
+  const start = async () => {
+    setErrors([]); setBusy(true);
+    try { await api.post("/api/slice", {}); fitNext.current = true; await loadSlice(); } catch (e) { if (e instanceof ApiFailure) setErrors(e.errors); }
+    setBusy(false);
+  };
+  const cancel = async () => { try { await api.post("/api/slice/cancel"); } finally { await loadSlice(); } };
+
+  if (!fert) return <div className="props pad muted small">Lade Fertigungsstand…</div>;
+  const s = fert.settings ?? {};
+  const pr = fert.presets ?? { machine: [], process: [], filament: [] };
+  const eng = fert.engine;
+  const sup = (s.overrides?.enable_support ?? fert.process_values?.enable_support ?? "0") === "1";
+  const st = slice?.status ?? { state: "leer" };
+
+  return (
+    <div className="props print" data-testid="print-panel">
+      <div className="panel-h">Drucken</div>
+      <div className="pad small">
+        {eng ? <div data-testid="engine-info">Engine <b>{eng.name} {eng.version}</b> {eng.pinned ? <span className="badge ok">geprüfte Version</span> : <span className="badge warn">abweichende Version</span>}
+          <div className="muted">Lokal installiert, nicht mitgeliefert ({eng.license}). Kein Druckstart aus KOMBA Factory.</div></div>
+          : <div className="warnbox" data-testid="engine-missing">Keine lokale Slicing-Engine gefunden. Schnellprüfung und Export funktionieren weiter; Schichtberechnung braucht Bambu Studio.</div>}
+      </div>
+      {eng && <>
+        <div className="row"><label>Maschine</label>
+          <select data-testid="sel-machine" disabled={props.readOnly} value={s.machine ?? ""} onChange={(e) => save({ machine: e.target.value || null })}>
+            <option value="">– wählen –</option>{pr.machine.map((m: any) => <option key={m.name} value={m.name}>{m.name}</option>)}
+          </select></div>
+        <div className="row"><label>Prozess</label>
+          <select data-testid="sel-process" disabled={props.readOnly || !s.machine} value={s.process ?? ""} onChange={(e) => save({ process: e.target.value || null })}>
+            <option value="">– wählen –</option>{pr.process.map((m: any) => <option key={m.name} value={m.name}>{m.name}</option>)}
+          </select></div>
+        <div className="row"><label>Filament</label>
+          <select data-testid="sel-filament" disabled={props.readOnly || !s.machine} value={s.filament ?? ""} onChange={(e) => save({ filament: e.target.value || null })}>
+            <option value="">– wählen –</option>{pr.filament.map((m: any) => <option key={m.name} value={m.name}>{m.name}</option>)}
+          </select></div>
+        <div className="row"><label>Stütze</label>
+          <label><input type="checkbox" data-testid="opt-support" disabled={props.readOnly || fert.profile_state === "ungewählt"} checked={sup}
+            onChange={(e) => save({ overrides: { ...(s.overrides ?? {}), enable_support: e.target.checked ? "1" : "0" } })} /> erzeugen (Profilwert überschrieben)</label></div>
+        <div className="pad small" data-testid="profile-state">
+          Profilstand: <b>{fert.profile_state}</b>{fert.changed?.length ? ` (geändert: ${fert.changed.join(", ")})` : ""}
+          {fert.profile_state === "abweichend" && <div className="warnbox">Installierte Profile oder Engine haben sich geändert. Profil erneut wählen, um den neuen Stand bewusst zu übernehmen.</div>}
+          {fert.profile_error && <Errors errors={fert.profile_error} />}
+          {fert.process_values && <div className="muted">Schicht {fert.process_values.layer_height} mm · Wände {fert.process_values.wall_loops} · Düse {fert.nozzle} mm ·
+            Überhangschwelle {fert.threshold_deg != null ? `${fert.threshold_deg}°` : "Engine-Automatik (ungeprüft)"} · Bauraum {fert.limits?.area?.[2]?.join(" × ")} × {fert.limits?.height ?? "?"} mm</div>}
+        </div>
+      </>}
+      <Errors errors={errors} />
+
+      <div className="panel-h">Schnellprüfung <span className="muted small">Prognose ohne Engine</span>
+        <span className="tabs"><button className={showOverlay ? "on" : ""} data-testid="overlay-toggle" onClick={() => setShowOverlay(!showOverlay)}>Overlay</button></span></div>
+      <div className="pad small" data-testid="quickcheck">
+        {!check ? <span className="muted">prüfe…</span> : <>
+          <div className="legend">{Object.keys(CHECK_COLORS).filter((c) => c !== "ueberhang" && c !== "grenzwertig" || fert.threshold_deg != null).map((c) => (
+            <label key={c}><input type="checkbox" checked={cats.has(c)} onChange={() => { const n = new Set(cats); n.has(c) ? n.delete(c) : n.add(c); setCats(n); }} />
+              <span className="swatch" style={{ background: hex(CHECK_COLORS[c]) }} /> {CHECK_LABEL[c]}</label>))}</div>
+          <table><thead><tr><th>Teil</th><th>Auflage</th><th>Überhang</th><th>ab z</th><th>Bauraum</th></tr></thead><tbody>
+            {Object.entries(check.parts).map(([id, v]: any) => <tr key={id} data-testid={`qc-${id}`}>
+              <td>{v.label ?? id}</td>
+              {v.ok ? <>
+                <td>{fmt(v.area_mm2.auflage, 0)} mm²</td>
+                <td>{v.area_mm2.ueberhang == null ? <span className="muted">ungeprüft</span> : <>{fmt(v.area_mm2.ueberhang, 0)} mm²</>}</td>
+                <td>{v.first_z?.ueberhang == null ? "–" : `${fmt(v.first_z.ueberhang, 2)} mm`}</td>
+                <td>{v.fits == null ? <span className="muted">ungeprüft</span> : v.fits.ok ? <span className="badge ok">passt</span> : <span className="badge bad" title={v.fits.reasons.join("; ")}>zu groß</span>}</td>
+              </> : <td colSpan={4} className="bad">{v.reason}</td>}
+            </tr>)}</tbody></table>
+          {Object.values(check.parts).some((v: any) => v.fits && !v.fits.ok) && <div className="warnbox">{Object.values(check.parts).filter((v: any) => v.fits && !v.fits.ok).map((v: any) => <div key={v.label}>{v.label}: {v.fits.reasons.join("; ")}</div>)}</div>}
+          {checkWarn.map((w, i) => <div key={i} className="muted">{w}</div>)}
+          <div className="muted">Ungeprüft in der Schnellprüfung: {check.unchecked.map((u: any) => u.label).join(", ")} – siehe Schichtberechnung.</div>
+          {check.threshold_deg != null && <div className="muted">Schwelle {check.threshold_deg}° aus {check.threshold_source}.</div>}
+        </>}
+      </div>
+
+      <div className="panel-h">Schichten <span className="muted small">echte Engine-Berechnung</span></div>
+      <div className="pad small" data-testid="slice-section">
+        <div className="btnrow" style={{ padding: 0 }}>
+          <button className="primary" data-testid="slice-start" disabled={!eng || fert.profile_state !== "aktuell" || running || busy} onClick={start}>Schichten berechnen</button>
+          {running && <button data-testid="slice-cancel" onClick={cancel}>Abbrechen</button>}
+        </div>
+        <div data-testid="slice-state">Status: <b>{st.state}</b>{st.step && running ? ` · ${st.step}` : ""}{st.seconds != null && st.state === "fertig" ? ` · ${fmt(st.seconds, 1)} s` : ""}</div>
+        {st.state === "fehler" && <Errors errors={st.errors ?? []} />}
+        {slice?.result_state === "veraltet" && <div className="warnbox" data-testid="slice-stale">Ergebnis veraltet ({slice.stale.reason}). Neu berechnen.</div>}
+        {result && <div data-testid="slice-result">
+          <table><tbody>
+            <tr><th>Schichten</th><td data-testid="slice-layers">{result.summary.layer_count}</td></tr>
+            <tr><th>Druckzeit</th><td>{dur(result.summary.total_time_s)} <span className="muted">({result.time_source})</span></td></tr>
+            <tr><th>Material</th><td>{result.summary.weight_g != null ? `${fmt(result.summary.weight_g, 2)} g` : "fehlt"} · {fmt((result.summary.filament_length_mm ?? 0) / 1000, 2)} m <div className="muted">{result.summary.weight_source}</div></td></tr>
+            <tr><th>Stütze</th><td data-testid="slice-support">Prognose: {Object.values(result.support.predicted).some((p: any) => (p.ueberhang_mm2 ?? 0) > 0) ? "nötig laut Schnellprüfung" : "keine"} · Tatsächlich: <b>{result.support.actual ? "erzeugt" : "keine"}</b>
+              {result.first_layers.Support && <> ab z = {fmt(result.first_layers.Support.z, 2)} mm</>}</td></tr>
+            {result.first_layers.Bridge && <tr><th>Brücken</th><td>ab z = {fmt(result.first_layers.Bridge.z, 2)} mm (Schicht {result.first_layers.Bridge.index + 1})</td></tr>}
+            {result.excluded.length > 0 && <tr><th>Nicht berechnet</th><td className="bad">{result.excluded.map((x: any) => `${x.id}: ${x.reason}`).join("; ")}</td></tr>}
+            <tr><th>Profile</th><td className="muted">{result.profiles.machine.name} · {result.profiles.process.name} · {result.profiles.filament.name}</td></tr>
+          </tbody></table>
+          <details><summary>Zeit nach Bahntyp</summary><table><tbody>
+            {Object.entries(result.feature_times_s).sort((a: any, b: any) => b[1] - a[1]).map(([k, v]: any) => <tr key={k}><td>{featureDe(k)}</td><td>{dur(v)}</td></tr>)}
+          </tbody></table></details>
+          <div className="btnrow" style={{ padding: "6px 0" }}>
+            <button data-testid="layer-toggle" className={layerOn ? "on" : ""} onClick={() => { setLayerOn(!layerOn); fitNext.current = true; }}>Schichtansicht</button>
+          </div>
+          {layerOn && <div data-testid="layer-view">
+            <input type="range" data-testid="layer-slider" min={0} max={Math.max(0, nLayers - 1)} value={Math.min(layerIdx, nLayers - 1)} onChange={(e) => setLayerIdx(Number(e.target.value))} style={{ width: "100%" }} />
+            <div>Schicht <b data-testid="layer-index">{Math.min(layerIdx, nLayers - 1) + 1}</b> / {nLayers} · z = {fmt(layer?.z, 2)} mm</div>
+            <div className="legend">{(result.summary.features as string[]).map((f) => (
+              <label key={f}><input type="checkbox" checked={feats?.has(f) ?? true} onChange={() => { const n = new Set(feats ?? []); n.has(f) ? n.delete(f) : n.add(f); setFeats(n); }} />
+                <span className="swatch" style={{ background: hex(FEATURE_COLORS[f] ?? 0x888888) }} /> {featureDe(f)}{layer && !layer.segments[f] ? <span className="muted"> (hier nicht)</span> : ""}</label>))}</div>
+          </div>}
+        </div>}
+      </div>
+    </div>
+  );
+}

@@ -595,6 +595,56 @@ async function clickWorld(page, p, opts = {}) { const s = await screen(page, p);
     });
 
     // ---------------------------------------------------------------- Startseite: zuletzt geöffnet + Speicherort-Hinweis
+    await test("E-UI", "Drucken: Profil wählen, Schnellprüfung mit Overlay, echte Schichtberechnung, Schichtansicht, Veraltung nach Drehen", async () => {
+      const dirE = init("E Prüfkörper", "pruefkoerper");
+      const pe = await open(browser, await start(dirE));
+      await pe.click("[data-testid=tab-print]");
+      await pe.waitForSelector("[data-testid=print-panel]");
+      if (await pe.$("[data-testid=engine-missing]")) return { skipped: "keine Engine" };
+      // ohne Profil: Überhang ausdrücklich ungeprüft
+      await pe.waitForSelector("[data-testid=qc-koerper]");
+      assert((await pe.textContent("[data-testid=qc-koerper]")).includes("ungeprüft"), "ohne Profil muss Überhang ungeprüft sein");
+      await pe.selectOption("[data-testid=sel-machine]", "Bambu Lab X2D 0.4 nozzle");
+      await pe.waitForFunction(() => !document.querySelector("[data-testid=sel-process]")?.hasAttribute("disabled"));
+      await pe.selectOption("[data-testid=sel-process]", "0.20mm Standard @BBL X2D");
+      await pe.waitForTimeout(300);
+      await pe.selectOption("[data-testid=sel-filament]", "Bambu PLA Basic @BBL X2D 0.4 nozzle");
+      await pe.waitForFunction(() => document.querySelector("[data-testid=profile-state]")?.textContent?.includes("aktuell"), null, { timeout: 15000 });
+      await pe.waitForFunction(() => /256\s*mm²/.test(document.querySelector("[data-testid=qc-koerper]")?.textContent ?? ""), null, { timeout: 20000 });
+      const big = await pe.textContent("[data-testid=qc-zu_gross]");
+      assert(big.includes("zu groß"), big);
+      const ov = await pe.evaluate(() => { let n = 0; window.__cad.viewer.scene.traverse((o) => { if (o.userData.kfOverlay) n++; }); return n; });
+      assert(ov >= 2, "Overlay fehlt: " + ov);
+      await pe.screenshot({ path: path.join(__dirname, "druck-schnellpruefung.png") });
+      await pe.click("[data-testid=slice-start]");
+      await pe.waitForSelector("[data-testid=slice-result]", { timeout: 120000 });
+      const layers = num(await pe.textContent("[data-testid=slice-layers]"));
+      assert(layers > 50, "Schichten " + layers);
+      const supp = await pe.textContent("[data-testid=slice-support]");
+      assert(supp.includes("Tatsächlich: keine"), supp);
+      await pe.click("[data-testid=layer-toggle]");
+      await pe.waitForSelector("[data-testid=layer-slider]");
+      await pe.fill("[data-testid=layer-slider]", String(Math.floor(layers * 0.75)));
+      await pe.waitForFunction(() => { let n = 0; window.__cad.viewer.scene.traverse((o) => { if (o.isLineSegments && o.parent && !o.parent.userData.part && o.parent.type === "Group" && !o.userData.kfEdge) n++; }); return n > 1; }, null, { timeout: 15000 });
+      await pe.screenshot({ path: path.join(__dirname, "druck-schichten.png") });
+      // Stütze an -> Ergebnis veraltet, neu berechnen -> tatsächliche Stütze
+      await pe.click("[data-testid=opt-support]");
+      await pe.waitForSelector("[data-testid=slice-stale]", { timeout: 15000 });
+      assert(!(await pe.$("[data-testid=slice-result]")), "veraltetes Ergebnis darf nicht angezeigt werden");
+      await pe.click("[data-testid=slice-start]");
+      await pe.waitForSelector("[data-testid=slice-result]", { timeout: 120000 });
+      const supp2 = await pe.textContent("[data-testid=slice-support]");
+      assert(supp2.includes("Tatsächlich: erzeugt"), supp2);
+      // Drucklage drehen (über CLI-freien Weg: Befehl der UI-API), altes Ergebnis erscheint nicht wieder
+      const r0 = await rev(pe);
+      await pe.evaluate((b) => fetch("/api/commands", { method: "POST", headers: { "X-CAD-UI": "1", "Content-Type": "application/json" },
+        body: JSON.stringify({ base_revision: b, commands: [{ op: "set_pose", part: "koerper", kind: "print", pose: { rotation: [0, 0, 90], translation: [0, 0, 0] } }] }) }), r0);
+      await waitRevChange(pe, r0);
+      await pe.waitForSelector("[data-testid=slice-stale]", { timeout: 15000 });
+      assert(!(await pe.$("[data-testid=slice-result]")), "nach Drehen darf kein altes Ergebnis erscheinen");
+      return { layers, support_off: supp.slice(0, 80), support_on: supp2.slice(0, 80), overlay_meshes: ov };
+    });
+
     await test("START", "Startseite listet zuletzt geöffnete Projekte, Öffnen per Klick, Hinweis bei Cloud-Ordner", async () => {
       fs.mkdirSync(path.join(TMP, "OneDrive - Firma"), { recursive: true });
       const dirF = init(path.join("OneDrive - Firma", "Halter"), "plate");

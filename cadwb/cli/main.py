@@ -261,7 +261,7 @@ def proposals() -> None:
 
 
 @app.command()
-def init(template: str = typer.Option("empty", help="empty, plate oder enclosure"),
+def init(template: str = typer.Option("empty", help="empty, plate, enclosure oder pruefkoerper"),
          directory: Optional[Path] = typer.Argument(None, help="Neuer Projektordner (Standard: aktuelles Verzeichnis)")) -> None:
     """Neues Projekt mit Vorlage anlegen. Vorhandene Dateien werden nie überschrieben."""
     from ..service.project import create_project

@@ -22,6 +22,7 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<En
 
 export const api = {
   get: <T = any>(p: string) => call<T>("GET", p).then((e) => e.data),
+  getEnv: <T = any>(p: string) => call<T>("GET", p),
   post: <T = any>(p: string, b: unknown = {}) => call<T>("POST", p, b).then((e) => e.data),
   postEnv: <T = any>(p: string, b: unknown = {}) => call<T>("POST", p, b),
 };

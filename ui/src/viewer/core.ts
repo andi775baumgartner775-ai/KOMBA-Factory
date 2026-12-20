@@ -37,6 +37,10 @@ export interface ViewOptions {
   parts: PartView[];
 }
 
+/** Schnellprüfung je Teil: Kategorie -> Dreiecksindizes (base64 uint32) der Anzeige-Vernetzung. */
+export type PrintOverlay = Record<string, Record<string, string>>;
+export interface LayerData { index: number; z: number | null; height: number | null; segments: Record<string, string> }
+
 export interface Section { enabled: boolean; axis: "X" | "Y" | "Z"; offset: number; flip: boolean }
 
 interface PartObj {
@@ -246,7 +250,8 @@ export class ViewerCore {
         const mat = po.mesh.material as THREE.MeshStandardMaterial;
         mat.color.set(pv.color);
         mat.emissive.set(opt.highlight.has(pv.id) ? 0x7a5500 : 0x000000);
-        po.group.visible = !opt.hidden.has(pv.id);
+        po.group.userData.kfHidden = opt.hidden.has(pv.id);
+        po.group.visible = !opt.hidden.has(pv.id) && !this.layerGroup;
       }
     }
     for (const [id, po] of [...this.parts]) if (!keep.has(id)) { this.removePart(po); this.parts.delete(id); }
@@ -295,7 +300,81 @@ export class ViewerCore {
     po.vertWorld = vo;
   }
 
+
+  /** Prüf-Overlay: markierte Dreiecke je Kategorie, deckungsgleich auf der Teilvernetzung (gleiches Netz). */
+  setPrintOverlay(data: PrintOverlay | null, colors: Record<string, number>, visible: Set<string>) {
+    for (const po of this.parts.values()) {
+      for (const o of [...po.group.children]) if (o.userData.kfOverlay) { po.group.remove(o); (o as THREE.Mesh).geometry.dispose(); ((o as THREE.Mesh).material as THREE.Material).dispose(); }
+    }
+    if (data) {
+      for (const [pid, cats] of Object.entries(data)) {
+        const po = this.parts.get(pid);
+        if (!po) continue;
+        const base = po.mesh.geometry.getIndex()!.array as Uint32Array;
+        const pos = (po.mesh.geometry.getAttribute("position") as THREE.BufferAttribute).array as Float32Array;
+        for (const [cat, b] of Object.entries(cats)) {
+          if (!visible.has(cat) || colors[cat] == null) continue;
+          const tris = b64(b, Uint32Array) as Uint32Array;
+          if (!tris.length) continue;
+          const idx = new Uint32Array(tris.length * 3);
+          for (let i = 0; i < tris.length; i++) { const t = tris[i] * 3; idx[i * 3] = base[t]; idx[i * 3 + 1] = base[t + 1]; idx[i * 3 + 2] = base[t + 2]; }
+          const g = new THREE.BufferGeometry();
+          g.setAttribute("position", new THREE.BufferAttribute(pos.slice(), 3));
+          g.setIndex(new THREE.BufferAttribute(idx, 1));
+          const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: colors[cat], transparent: true, opacity: 0.6, side: THREE.DoubleSide,
+            polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, depthWrite: false }));
+          m.userData.kfOverlay = cat;
+          m.raycast = () => undefined; // Overlay ist nicht auswählbar
+          po.group.add(m);
+        }
+      }
+    }
+    this.requestRender();
+  }
+
+  private layerGroup: THREE.Group | null = null;
+  private layerBox: THREE.Box3 | null = null;
+
+  /** Schichtansicht: Bahnen einer Engine-Schicht in Plattenkoordinaten, Teile ausgeblendet. null beendet. */
+  setLayerView(layer: LayerData | null, colors: Record<string, number>, visible: Set<string>, bed: number[][] | null, fit = false) {
+    if (this.layerGroup) {
+      this.scene.remove(this.layerGroup);
+      this.layerGroup.traverse((o) => { const l = o as THREE.LineSegments; if (l.geometry) { l.geometry.dispose(); (l.material as THREE.Material).dispose(); } });
+      this.layerGroup = null;
+    }
+    for (const po of this.parts.values()) po.group.visible = po.group.userData.kfHidden ? false : !layer;
+    if (!layer) { this.layerBox = null; this.requestRender(); return; }
+    const g = new THREE.Group();
+    const z = layer.z ?? 0;
+    const box = new THREE.Box3();
+    for (const [feat, b] of Object.entries(layer.segments)) {
+      if (!visible.has(feat)) continue;
+      const xy = b64(b, Float32Array) as Float32Array;
+      const p = new Float32Array((xy.length / 2) * 3);
+      for (let i = 0, j = 0; i < xy.length; i += 2, j += 3) { p[j] = xy[i]; p[j + 1] = xy[i + 1]; p[j + 2] = z; }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute("position", new THREE.BufferAttribute(p, 3));
+      geo.computeBoundingBox();
+      box.union(geo.boundingBox!);
+      g.add(new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: colors[feat] ?? 0x888888 })));
+    }
+    if (bed && bed.length >= 3) {
+      const pts: number[] = [];
+      for (let i = 0; i < bed.length; i++) { const a = bed[i], c = bed[(i + 1) % bed.length]; pts.push(a[0], a[1], 0, c[0], c[1], 0); }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(pts), 3));
+      g.add(new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: this.selColor })));
+      if (box.isEmpty()) { geo.computeBoundingBox(); box.union(geo.boundingBox!); }
+    }
+    this.scene.add(g);
+    this.layerGroup = g;
+    this.layerBox = box.isEmpty() ? null : box;
+    if (fit) { this.fitAll(); }
+    this.requestRender();
+  }
+
   private removePart(po: PartObj) {
+    for (const o of [...po.group.children]) if (o.userData.kfOverlay) { (o as THREE.Mesh).geometry.dispose(); ((o as THREE.Mesh).material as THREE.Material).dispose(); }
     this.scene.remove(po.group);
     po.mesh.geometry.dispose();
     (po.mesh.material as THREE.Material).dispose();
@@ -304,6 +383,7 @@ export class ViewerCore {
   }
 
   bounds(onlyVisible = true): THREE.Box3 {
+    if (this.layerBox) return this.layerBox.clone();
     const b = new THREE.Box3();
     for (const po of this.parts.values()) {
       if (onlyVisible && !po.group.visible) continue;

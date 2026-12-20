@@ -5,6 +5,7 @@ import { ParamList, Properties, Report, Timeline, Tree, type Selection } from ".
 import { AddParamDialog, DuplicateDialog, EdgeOpDialog, ExtrudeDialog, HoleDialog, MoveDialog, PrimitiveDialog } from "./components/Tools";
 import { Errors, ExportDialog, NotesDialog, Palette, PinDialog, ProjectDialog, ProposalPanel, SettingsDialog, StartScreen, TestfitDialog, VariantDialog } from "./components/Project";
 import { fmt } from "./util";
+import { CHECK_COLORS, FEATURE_COLORS, PrintPanel, type PrintViewState } from "./components/Print";
 
 type DialogState =
   | null | { t: "project"; mode: "open" | "new"; template?: string } | { t: "primitive"; kind: "box" | "cylinder" }
@@ -46,6 +47,8 @@ export default function App() {
   const [propErrors, setPropErrors] = useState<ApiError[]>([]);
   const [ctx, setCtx] = useState<null | { x: number; y: number; pick: Pick | null }>(null);
   const [hover, setHover] = useState<Pick | null>(null);
+  const [rightTab, setRightTab] = useState<"props" | "print">("props");
+  const [printView, setPrintView] = useState<PrintViewState | null>(null);
   const viewerEl = useRef<HTMLDivElement>(null);
   const viewer = useRef<ViewerCore | null>(null);
   const seq = useRef({ build: 0, preview: 0, report: 0, diff: 0 });
@@ -201,6 +204,15 @@ export default function App() {
   }, [shown, mode, hidden, highlight, shownModel, activeProp, showAfter, propBuild]);
 
   useEffect(() => { viewer.current?.setSection(section); }, [section]);
+
+  // Drucken: Prüf-Overlay auf den angezeigten Teilen (nach jedem Neuaufbau erneut), Schichtansicht
+  useEffect(() => {
+    const v = viewer.current;
+    if (!v) return;
+    const pv = rightTab === "print" ? printView : null;
+    v.setPrintOverlay(pv?.overlay && mode === "print" && !previewBuild && !(activeProp && showAfter) ? pv.overlay : null, CHECK_COLORS, pv?.overlayCats ?? new Set());
+    v.setLayerView(pv?.layer ?? null, FEATURE_COLORS, pv?.layerFeatures ?? new Set(), pv?.bed ?? null, !!pv?.fitLayer);
+  }, [printView, rightTab, shown, mode, previewBuild, activeProp, showAfter]);
 
   useEffect(() => {
     const v = viewer.current;
@@ -425,6 +437,7 @@ export default function App() {
         <button data-testid="check" onClick={() => { setReportOpen(true); loadReport(); }}>Prüfen</button>
         <button data-testid="export" className="primary" onClick={() => setDialog({ t: "export" })}>Export</button>
         <button data-testid="testfit" onClick={() => setDialog({ t: "testfit" })}>Spiel testen</button>
+        <button data-testid="print" className={rightTab === "print" ? "on" : ""} onClick={() => { const on = rightTab !== "print"; setRightTab(on ? "print" : "props"); if (on) setMode("print"); }}>Drucken</button>
         <span className="grow" />
         <select data-testid="view-mode" value={mode} onChange={(e) => setMode(e.target.value as any)}><option value="assembly">Montagelage</option><option value="print">Drucklage</option></select>
         <button onClick={() => setDialog({ t: "palette" })} title="S">⌘ Befehle</button>
@@ -492,7 +505,12 @@ export default function App() {
           )}
         </div>
         <div className="right">
-          {model && <Properties model={model} build={shown} sel={sel} setSel={setSel} commit={commit} preview={preview} actions={actions}
+          <div className="panel-h tabsbar"><span className="tabs" style={{ marginLeft: 0 }}>
+            <button data-testid="tab-props" className={rightTab === "props" ? "on" : ""} onClick={() => setRightTab("props")}>Eigenschaften</button>
+            <button data-testid="tab-print" className={rightTab === "print" ? "on" : ""} onClick={() => { setRightTab("print"); setMode("print"); }}>Drucken</button>
+          </span></div>
+          {model && rightTab === "print" && <PrintPanel revision={revision} readOnly={!!srv?.project?.read_only} active onView={setPrintView} />}
+          {model && rightTab === "props" && <Properties model={model} build={shown} sel={sel} setSel={setSel} commit={commit} preview={preview} actions={actions}
             annotations={srv.annotations} pinStatus={pinStatus} updatePin={updateAnn} copyTask={copyTask} />}
           {srv?.project?.read_only && <div className="warnbox">Schreibgeschützt: {srv.project.read_only_reason}</div>}
         </div>

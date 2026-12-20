@@ -188,3 +188,10 @@ kbd { font: 11px var(--font-mono); background: var(--panel-2); border: 1px solid
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; }
 }
+.tabsbar { padding: 4px 6px; }
+.tabsbar .tabs button { font-size: 12px; padding: 1px 8px; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 10px; margin: 4px 0; }
+.legend label { display: inline-flex; align-items: center; gap: 4px; }
+.print table th { width: 96px; }
+.print details { margin-top: 4px; }
+.print summary { cursor: pointer; color: var(--muted); }
