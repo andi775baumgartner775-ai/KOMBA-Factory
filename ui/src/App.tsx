@@ -4,6 +4,7 @@ import { ViewerCore, type BuildData, type Pick, type Section } from "./viewer/co
 import { ParamList, Properties, Report, Timeline, Tree, type Selection } from "./components/Panels";
 import { AddParamDialog, DuplicateDialog, EdgeOpDialog, ExtrudeDialog, HoleDialog, MoveDialog, PrimitiveDialog } from "./components/Tools";
 import { ImportDialog, LibraryDialog } from "./components/Library";
+import { LearningDialog } from "./components/Learning";
 import { Errors, ExportDialog, NotesDialog, Palette, PinDialog, ProjectDialog, ProposalPanel, SettingsDialog, StartScreen, TestfitDialog, VariantDialog, VersionsDialog } from "./components/Project";
 import { fmt } from "./util";
 import { SketchEditor } from "./components/Sketch";
@@ -15,7 +16,7 @@ import { CHECK_COLORS, FEATURE_COLORS, PrintPanel, type PrintViewState } from ".
 type DialogState =
   | null | { t: "project"; mode: "open" | "new"; template?: string } | { t: "primitive"; kind: "box" | "cylinder" }
   | { t: "extrude" } | { t: "hole" } | { t: "edgeop"; op: "fillet" | "chamfer"; part: string; selector: any } | { t: "move" }
-  | { t: "dup" } | { t: "param" } | { t: "export" } | { t: "testfit" } | { t: "settings" } | { t: "notes" } | { t: "variant" } | { t: "versions" } | { t: "library" } | { t: "import" }
+  | { t: "dup" } | { t: "param" } | { t: "export" } | { t: "testfit" } | { t: "settings" } | { t: "notes"; pick?: Pick } | { t: "learning" } | { t: "variant" } | { t: "versions" } | { t: "library" } | { t: "import" }
   | { t: "pin"; pick: Pick } | { t: "palette" } | { t: "help" }
   | { t: "sketch"; edit?: { part: string; feature: string } | null; pick?: Pick | null }
   | { t: "shell"; pick?: Pick | null } | { t: "pattern" } | { t: "mirror" } | { t: "sweep" } | { t: "loft" };
@@ -386,6 +387,7 @@ export default function App() {
     { id: "testfit", label: "Spiel testen (Prüfsatz)", run: () => setDialog({ t: "testfit" }), enabled: !!model },
     { id: "settings", label: "Druckraum und Mindestwand", run: () => setDialog({ t: "settings" }), enabled: !!model },
     { id: "notes", label: "Drucknotizen", run: () => setDialog({ t: "notes" }), enabled: !!model },
+    { id: "learning", label: "Kalibrieren und Lernen: Kalibrierkörper, Messreihen, Korrekturvorschläge", run: () => setDialog({ t: "learning" }), enabled: !!model },
     { id: "variant", label: "Als Variante speichern", run: () => setDialog({ t: "variant" }), enabled: !!model },
     { id: "versions", label: "Versionen vergleichen / Teil übernehmen", run: () => setDialog({ t: "versions" }), enabled: !!model },
     { id: "library", label: "Bibliothek: Normteil/Kaufteil einfügen, Bestand, Tausch", run: () => setDialog({ t: "library" }), enabled: !!model },
@@ -531,7 +533,7 @@ export default function App() {
           {ctx && (
             <div className="ctxmenu" style={{ left: ctx.x, top: ctx.y }} data-testid="ctxmenu" onMouseLeave={() => setCtx(null)}>
               {ctx.pick?.kind === "edge" && <><div onClick={() => { setCtx(null); actions.chamfer(); }}>Fase</div><div onClick={() => { setCtx(null); actions.fillet(); }}>Rundung</div></>}
-              {ctx.pick?.kind === "face" && <><div data-testid="ctx-sketch" onClick={() => { const pk = ctx.pick; setCtx(null); setDialog({ t: "sketch", pick: pk }); }}>Skizze auf dieser Fläche</div><div data-testid="ctx-shell" onClick={() => { const pk = ctx.pick; setCtx(null); setDialog({ t: "shell", pick: pk }); }}>Wandung, diese Fläche offen</div><div onClick={() => { setCtx(null); actions.extrude(); }}>Extrusion von dieser Fläche</div><div onClick={() => { setCtx(null); actions.hole(); }}>Bohrung hier</div><div onClick={() => { setCtx(null); setDialog({ t: "pin", pick: ctx.pick! }); }}>Pin hier setzen</div></>}
+              {ctx.pick?.kind === "face" && <><div data-testid="ctx-sketch" onClick={() => { const pk = ctx.pick; setCtx(null); setDialog({ t: "sketch", pick: pk }); }}>Skizze auf dieser Fläche</div><div data-testid="ctx-shell" onClick={() => { const pk = ctx.pick; setCtx(null); setDialog({ t: "shell", pick: pk }); }}>Wandung, diese Fläche offen</div><div onClick={() => { setCtx(null); actions.extrude(); }}>Extrusion von dieser Fläche</div><div onClick={() => { setCtx(null); actions.hole(); }}>Bohrung hier</div><div onClick={() => { setCtx(null); setDialog({ t: "pin", pick: ctx.pick! }); }}>Pin hier setzen</div><div data-testid="ctx-note" onClick={() => { const pk = ctx.pick!; setCtx(null); setDialog({ t: "notes", pick: pk }); }}>Drucknotiz zu dieser Stelle</div></>}
               {ctx.pick && <><div onClick={() => { setCtx(null); setSel({ part: ctx.pick!.part }); setDialog({ t: "move" }); }}>Teil verschieben</div><div onClick={() => { setCtx(null); isolate(ctx.pick!.part); }}>Isolieren</div><div onClick={() => { setCtx(null); toggleHidden(ctx.pick!.part); }}>Ausblenden</div></>}
               <div onClick={() => { setCtx(null); viewer.current?.fitAll(); }}>Alles einpassen</div>
               <div onClick={() => { setCtx(null); setDialog({ t: "palette" }); }}>Befehle… (S)</div>
@@ -598,7 +600,9 @@ export default function App() {
       {dialog?.t === "export" && <ExportDialog model={model} report={report} onClose={() => setDialog(null)} onDone={() => undefined} />}
       {dialog?.t === "testfit" && <TestfitDialog onClose={() => setDialog(null)} />}
       {dialog?.t === "settings" && <SettingsDialog model={model} commit={commit} onClose={() => setDialog(null)} />}
-      {dialog?.t === "notes" && <NotesDialog annotations={srv.annotations} revision={revision ?? ""} update={updateAnn} onClose={() => setDialog(null)} />}
+      {dialog?.t === "notes" && <NotesDialog annotations={srv.annotations} revision={revision ?? ""} update={updateAnn} onClose={() => setDialog(null)} refresh={refresh}
+        at={dialog.pick ? { part: dialog.pick.part, point: dialog.pick.localPoint } : undefined} />}
+      {dialog?.t === "learning" && <LearningDialog onClose={() => setDialog(null)} />}
       {dialog?.t === "variant" && <VariantDialog onClose={() => setDialog(null)} />}
       {dialog?.t === "versions" && <VersionsDialog commit={commit} onClose={() => setDialog(null)} />}
       {dialog?.t === "library" && model && <LibraryDialog model={model} selectedPart={sel.part} commit={commit} onClose={() => setDialog(null)} />}

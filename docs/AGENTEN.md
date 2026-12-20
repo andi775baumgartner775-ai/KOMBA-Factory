@@ -101,3 +101,14 @@ reagiert der Agent mit `kontext` und einem neuen Vorschlag.
 
 Neue Befehle im Modell: `set_assembly_item`, `remove_assembly_item`, `set_joint_value`, `update_part.library`,
 Feature `import`. Unbekannte Herstellerwerte werden nie geschätzt: ohne Messwert antwortet der Dienst mit `VALUE_UNKNOWN`.
+
+## Kalibrieren und Lernen (Etappe F)
+
+| Endpunkt | Agent | Zweck |
+|---|---|---|
+| `GET /api/learning`, `GET /api/learning/analyze?ids=` | lesen | Messreihen und Korrekturvorschläge mit Datenbasis |
+| `POST /api/learning/series`, `/api/learning/delete` | **nur App** | Messreihe speichern/löschen |
+| `POST /api/calibration` | ja | Kalibrierkörper nach `exports/kalibrierung` (STL + Manifest mit Sollwerten) |
+| `POST /api/notes/photo`, `GET /api/notes/photo` | **nur App** | Foto an Drucknotiz |
+
+Korrekturvorschläge ändern nie ein Profil oder das Modell; Übernahme ist immer eine bewusste Parameteränderung.

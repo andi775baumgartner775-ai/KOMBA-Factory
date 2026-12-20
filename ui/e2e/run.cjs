@@ -1115,6 +1115,58 @@ async function clickWorld(page, p, opts = {}) { const s = await screen(page, p);
       await p.close();
     });
 
+    await test("F-LERN", "Kalibrierkörper, Messreihe aus Sollwerten, Korrekturvorschlag mit Datenbasis, Notiz mit Fehlschlag/Stelle/Foto", async () => {
+      const dirF = init("Lernen", "empty");
+      const p = await open(browser, await start(dirF));
+      const palette = async (q) => { await p.keyboard.press("s"); await p.fill("[data-testid=palette] input", q); await p.keyboard.press("Enter"); };
+      await palette("Kalibrieren und Lernen");
+      await p.waitForSelector("[data-testid=dlg-learning]");
+      await p.click("[data-testid=lern-cal]");
+      await p.waitForSelector("[data-testid=lern-cal-done]", { timeout: 60000 });
+      assert(fs.existsSync(path.join(dirF, "exports", "kalibrierung", "kal_bruecke.stl")), "Kalibrierkörper exportiert");
+      await p.click("[data-testid=lern-from-cal-mass]");
+      for (const [k, v] of [["name", "A1 Achsen"], ["maschine", "Bambu A1"], ["profil", "0.20mm Standard"], ["material", "PLA Basic"], ["charge", "L-7"]]) await p.fill(`[data-testid=lern-${k}]`, v);
+      const rows = await p.$$("[data-testid^=lern-ist-]");
+      assert(rows.length === 12, `Messstellen aus Kalibrierkörper ${rows.length}`);
+      // Reihenfolge: x40, x20, x10, y40, y20, z5, z10, z20, Bohrung 3, 5, 8, 10
+      const ist = [39.8, 19.9, 9.95, 39.8, 19.9, 5, 10, 20, 2.8, 4.8, 7.8, 9.8];
+      for (let i = 0; i < ist.length; i++) await p.fill(`[data-testid=lern-ist-${i}]`, String(ist[i]));
+      await p.click("[data-testid=lern-save]");
+      await p.waitForSelector("[data-testid=lern-result]", { timeout: 30000 });
+      const txt = await p.textContent("[data-testid=lern-result]");
+      assert(txt.includes("Bohrungen werden im Mittel 0.200 mm zu klein") && txt.includes("Skalierung"), txt);
+      assert(txt.includes("ändern kein Profil"), "Hinweis keine automatische Übernahme");
+      const reihen = await p.evaluate(() => fetch("/api/learning", { headers: { "X-CAD-UI": "1" } }).then((r) => r.json()).then((j) => j.data.reihen));
+      assert(reihen.length === 1 && reihen[0].projekt === "Lernen" && reihen[0].charge === "L-7" && reihen[0].datum, JSON.stringify(reihen[0]).slice(0, 200));
+      await p.screenshot({ path: path.join(__dirname, "lernen.png") });
+      await p.keyboard.press("Escape");
+      // Notiz an Stelle mit Fehlschlag und Foto
+      const api = (cmds) => p.evaluate(async (c) => {
+        const st = await fetch("/api/state", { headers: { "X-CAD-UI": "1" } }).then((r) => r.json());
+        return fetch("/api/commands", { method: "POST", headers: { "X-CAD-UI": "1", "Content-Type": "application/json" }, body: JSON.stringify({ base_revision: st.revision, summary: "Teil", commands: c }) }).then((r) => r.json());
+      }, cmds);
+      assert((await api([{ op: "add_part", part: { id: "teil", label: "Teil", features: [{ id: "b", op: "box", size: [40, 30, 10] }] } }])).ok, "Teil");
+      await p.reload(); await p.waitForFunction(() => [...(window.__cad?.viewer?.parts?.values() ?? [])].some((x) => x.id === "teil"), null, { timeout: 30000 });
+      await p.click("[data-testid=view-top]"); await p.waitForTimeout(400);
+      const s0 = await screen(p, [20, 15, 10]);
+      await p.mouse.click(s0.x, s0.y, { button: "right" });
+      await p.click("[data-testid=ctx-note]");
+      await p.waitForSelector("[data-testid=note-at-new]");
+      await p.fill("[data-testid=note-result]", "Ecke hat sich gelöst");
+      await p.check("[data-testid=note-failed]");
+      await p.click("[data-testid=note-add]");
+      await p.waitForSelector("[data-testid=note-at]");
+      const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+      const fp = path.join(TMP, "ecke.png"); fs.writeFileSync(fp, png);
+      await p.setInputFiles("[data-testid^=note-photo-note-]", fp);
+      await p.waitForSelector("[data-testid=note-photo]", { timeout: 15000 });
+      await p.waitForFunction(() => { const i = document.querySelector("[data-testid=note-photo]"); return i && i.complete && i.naturalWidth === 1; }, null, { timeout: 10000 });
+      const ann = JSON.parse(fs.readFileSync(path.join(dirF, "annotations.json"), "utf8"));
+      const n = ann.print_notes[0];
+      assert(n.failed && n.at.part === "teil" && Math.abs(n.at.point[2] - 10) < 1e-6 && n.photos.length === 1, JSON.stringify(n));
+      await p.close();
+    });
+
     await test("B-UI", "Geisto mit echtem lokalem Modell: Bitte -> Vorschlag -> Vergleich -> Annahme durch den Menschen -> Undo", async () => {
       const dirG = init("G Geisto", "enclosure");
       const pg = await open(browser, await start(dirG));

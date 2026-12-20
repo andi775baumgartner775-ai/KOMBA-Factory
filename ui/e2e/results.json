@@ -1,8 +1,8 @@
 [
  {
-  "id": "C-LIB",
-  "name": "Bibliothek suchen, Werte/Status, Einfügen mit Messwerten, Bestand, Motortausch, Import STL/DXF, Bild kalibrieren",
+  "id": "F-LERN",
+  "name": "Kalibrierkörper, Messreihe aus Sollwerten, Korrekturvorschlag mit Datenbasis, Notiz mit Fehlschlag/Stelle/Foto",
   "status": "pass",
-  "ms": 17367
+  "ms": 27210
  }
 ]

@@ -158,12 +158,12 @@ Pfade in „Nachweis“ sind relativ zum Entwicklungsordner `KOMBA Factory Entwi
 
 | ID | Akzeptanzkriterium | Status | Test | Ergebnis / Nachweis | Risiko |
 |---|---|---|---|---|---|
-| F-01 | Kalibrierkörper Achse, Passung, Presssitz, Überhang, Brücke | teil | v1 Spieltest | weitere fehlen | |
+| F-01 | Kalibrierkörper Achse, Passung, Presssitz, Überhang, Brücke | bestanden | `test_calibration_bodies_have_measured_targets`, `test_a12_testfit`, e2e F-LERN | Kalibrierkörper: Achsmaß-Treppe (X/Y/Z), Bohrungslehre, Presssitz Stift+Platte (Übermaß 0,05–0,20), Überhangrampen 30–70°, Brückenreihe 10–50 mm, plus Spieltest; Manifest mit Soll je Messstelle | Abmessungen geprüft, physischer Druck nicht |
 | F-02 | Spieltest 4 Ringe 0,15–0,30 erhalten | bestanden | `test_a12_testfit` | | |
-| F-03 | Messreihen mit Soll/Ist, Richtung, Material, Charge, Maschine, Düse, Profil, Datum, Anzahl | offen | | | |
-| F-04 | Notizen/Fotos an Revision und Stelle, Fehlschläge bleiben | teil | v1 Drucknotizen | Fotos/Stelle fehlen | |
-| F-05 | Korrekturvorschlag mit Datenbasis, keine automatische Profiländerung | offen | | | |
-| F-06 | Zwei widersprüchliche Profile, getrennte Messreihen | offen | | | |
+| F-03 | Messreihen mit Soll/Ist, Richtung, Material, Charge, Maschine, Düse, Profil, Datum, Anzahl | bestanden | `test_series_validation_and_context`, e2e F-LERN | Messreihen mit Soll/Ist, Richtung, Material, Charge, Maschine, Düse, Profil, Datum, Anzahl; Projekt/Revision automatisch; Vorlage aus Kalibrierkörper |  |
+| F-04 | Notizen/Fotos an Revision und Stelle, Fehlschläge bleiben | bestanden | `test_service_learning_rights_and_note_photo`, e2e F-LERN | Drucknotiz an Revision und Stelle (Rechtsklick am Teil), Fehlschlag markiert und bleibt, Fotos (PNG/JPEG/WebP, Inhalt geprüft) unter notizen/ |  |
+| F-05 | Korrekturvorschlag mit Datenbasis, keine automatische Profiländerung | bestanden | `test_correction_proposal_with_basis_and_uncertainty`, e2e F-LERN | Vorschläge mit Datenbasis (Reihen, Anzahl, Chargen, Zeitraum), Streuung; zu wenig Daten oder Abweichung in der Streuung → kein Vorschlag; Passung/Presssitz/Überhang/Brücke; nie automatische Profiländerung |  |
+| F-06 | Zwei widersprüchliche Profile, getrennte Messreihen | bestanden | `test_contradicting_profiles_are_never_averaged` | Gruppen je Maschine/Düse/Profil/Material, entgegengesetzte Abweichungen als Widerspruch gemeldet, nie gemittelt |  |
 | F-07 | Export STL je Teil, STEP-Baugruppe, STEP je Teil, 3MF, Stückliste, Prüfmanifest | bestanden | `test_export_3mf_and_bom_roundtrip` | STL je Teil, STEP-Baugruppe, STEP je Teil, 3MF, Stückliste, Manifest · M |  |
 | F-08 | Unabhängiges Zurücklesen und Vergleich | bestanden | ebd. | 3MF unabhängig per Zip/XML zurückgelesen: Einheit, geschlossen, Maße ±0,05 mm; CSV zurückgelesen · M |  |
 | F-09 | Bambu Studio als geprüfter Übergabeweg | bestanden | `test_bambu_studio_reads_exported_3mf` | Bambu Studio liest teile.3mf: Namen, 80×50×25 und 80×50×5 mm exakt · M | GUI-Import nicht separat geprüft |

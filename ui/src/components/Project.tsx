@@ -253,19 +253,38 @@ export function SettingsDialog(props: { model: any; commit: Commit; onClose: () 
   );
 }
 
-export function NotesDialog(props: { annotations: any; revision: string; update: (b: any) => Promise<void>; onClose: () => void }) {
+export function NotesDialog(props: { annotations: any; revision: string; update: (b: any) => Promise<void>; onClose: () => void; at?: { part: string; point: number[] }; refresh?: () => Promise<void> | void }) {
   const [n, setN] = useState({ test_value: "", printer: "", nozzle: "", material: "", layer_height: "", result: "" });
+  const [failed, setFailed] = useState(false);
+  const [errors, setErrors] = useState<ApiError[]>([]);
+  const [big, setBig] = useState<string | null>(null);
+  const photo = (note: string, f: File) => {
+    const rd = new FileReader();
+    rd.onload = async () => {
+      setErrors([]);
+      try { await api.post("/api/notes/photo", { note, name: f.name, data: String(rd.result).split(",")[1] ?? "" }); await props.refresh?.(); }
+      catch (e) { if (e instanceof ApiFailure) setErrors(e.errors); }
+    };
+    rd.readAsDataURL(f);
+  };
   const labels: Record<string, string> = { test_value: "Testwert", printer: "Drucker", nozzle: "Düse", material: "Material", layer_height: "Schichthöhe", result: "Ergebnis" };
   return (
     <Dialog title="Drucknotizen" onClose={props.onClose} testid="dlg-notes" wide footer={<button className="primary" onClick={props.onClose}>Schließen</button>}>
-      <table className="small"><thead><tr><th>Revision</th>{Object.values(labels).map((l) => <th key={l}>{l}</th>)}<th /></tr></thead>
+      <table className="small"><thead><tr><th>Revision</th>{Object.values(labels).map((l) => <th key={l}>{l}</th>)}<th>Fotos</th><th /></tr></thead>
         <tbody>{props.annotations.print_notes.map((x: any) => (
-          <tr key={x.id}><td>{x.revision}</td>{Object.keys(labels).map((k) => <td key={k}>{x[k]}</td>)}<td><button className="mini" onClick={() => props.update({ action: "remove_note", id: x.id })}>×</button></td></tr>
+          <tr key={x.id} className={x.failed ? "note-failed" : ""} data-testid={`note-row-${x.id}`}><td>{x.revision}{x.failed && <span className="chip bad" title="Fehlschlag bleibt dokumentiert">Fehlschlag</span>}{x.at && <div className="muted small" data-testid="note-at">{x.at.part} @ {x.at.point.map((v: number) => v.toFixed(1)).join(", ")}</div>}</td>{Object.keys(labels).map((k) => <td key={k}>{x[k]}</td>)}
+            <td>{(x.photos ?? []).map((f: string) => <img key={f} src={`/api/notes/photo?file=${encodeURIComponent(f)}`} className="note-thumb" alt="Foto" data-testid="note-photo" onClick={() => setBig(f)} />)}
+              <label className="mini btn-like" title="Foto anhängen">📷<input type="file" accept="image/png,image/jpeg,image/webp" style={{ display: "none" }} data-testid={`note-photo-${x.id}`} onChange={(e) => { const f = e.target.files?.[0]; if (f) photo(x.id, f); e.target.value = ""; }} /></label></td>
+            <td><button className="mini" onClick={() => props.update({ action: "remove_note", id: x.id })}>×</button></td></tr>
         ))}</tbody></table>
       <div className="notes-form">
         {Object.entries(labels).map(([k, l]) => <label key={k}>{l}<input data-testid={`note-${k}`} value={(n as any)[k]} onChange={(e) => setN({ ...n, [k]: e.target.value })} /></label>)}
-        <button className="primary" data-testid="note-add" onClick={async () => { await props.update({ action: "add_note", note: n }); setN({ test_value: "", printer: "", nozzle: "", material: "", layer_height: "", result: "" }); }}>Notiz zu {props.revision} speichern</button>
+        <label><input type="checkbox" data-testid="note-failed" checked={failed} onChange={(e) => setFailed(e.target.checked)} /> Fehlschlag</label>
+        {props.at && <span className="muted small" data-testid="note-at-new">Stelle: {props.at.part} @ {props.at.point.map((v) => v.toFixed(1)).join(", ")}</span>}
+        <button className="primary" data-testid="note-add" onClick={async () => { await props.update({ action: "add_note", note: { ...n, failed, at: props.at } }); setN({ test_value: "", printer: "", nozzle: "", material: "", layer_height: "", result: "" }); setFailed(false); }}>Notiz zu {props.revision} speichern</button>
       </div>
+      {big && <div className="note-big" onClick={() => setBig(null)}><img src={`/api/notes/photo?file=${encodeURIComponent(big)}`} alt="Foto groß" /></div>}
+      <Errors errors={errors} />
       <p className="muted small">Notizen ändern das Modell nicht. Ein bewährtes Spiel übernehmen Sie nur als explizite Parameteränderung.</p>
     </Dialog>
   );

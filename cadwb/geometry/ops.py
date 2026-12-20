@@ -283,12 +283,17 @@ def op_kinematics(model_data: dict[str, Any], drive: dict[str, float]) -> dict[s
             "matrices": {k: v.round(12).tolist() for k, v in mats.items()}}
 
 
+def op_calibration(out_dir: str, revision: str, root: str | None = None) -> dict[str, Any]:
+    from .calibration import export_calibration
+    return export_calibration(Path(out_dir), revision, root=Path(root) if root else None)
+
+
 def op_import_probe(data: bytes, fmt: str) -> dict[str, Any]:
     from .importers import probe
     return probe(data, fmt)
 
 
-OPS = {"import_probe": op_import_probe, "motion": op_motion, "kinematics": op_kinematics, "build": op_build, "report": op_report, "metrics": op_metrics, "export": op_export, "testfit": op_testfit,
+OPS = {"calibration": op_calibration, "import_probe": op_import_probe, "motion": op_motion, "kinematics": op_kinematics, "build": op_build, "report": op_report, "metrics": op_metrics, "export": op_export, "testfit": op_testfit,
        "selector": op_selector, "sketch_refs": op_sketch_refs, "measure": op_measure, "pins": op_pins, "printcheck": op_printcheck, "print_stl": op_print_stl, "ping": op_ping, "sleep": op_sleep}
 
 

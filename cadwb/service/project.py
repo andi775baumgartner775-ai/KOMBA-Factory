@@ -545,6 +545,47 @@ class Project:
                 _remove_if_empty(out)
                 raise
 
+    def calibration(self) -> dict[str, Any]:
+        from ..geometry.calibration import CAL_FILES
+        with self._mutex:
+            out = prepare_output_dir(self.root, self.root / "exports" / "kalibrierung", ["manifest.json", *CAL_FILES])
+            try:
+                return self.engine.call("calibration", timeout=120, out_dir=str(out), revision=self.revision or "", root=str(self.root))
+            except BaseException:
+                _remove_if_empty(out)
+                raise
+
+    def store_photo(self, note: str, name: str, data: bytes) -> str:
+        """Foto zu einer Drucknotiz unter notizen/ ablegen (PNG/JPEG/WebP, max. 10 MB)."""
+        self._require_writable()
+        kinds = {b"\x89PNG\r\n\x1a\n": "png", b"\xff\xd8\xff": "jpg", b"RIFF": "webp"}
+        ext = next((e for m, e in kinds.items() if data.startswith(m)), None)
+        if ext is None or (ext == "webp" and data[8:12] != b"WEBP"):
+            raise CadError("IMPORT_FORMAT", "Foto muss PNG, JPEG oder WebP sein")
+        if len(data) > 10 * 2**20:
+            raise CadError("TOO_LARGE", "Foto größer als 10 MB")
+        if not any(n["id"] == note for n in self.annotations().get("print_notes", [])):
+            raise CadError("NOT_FOUND", "Notiz nicht gefunden")
+        d = self.root / "notizen"
+        if d.exists() and (d.is_symlink() or not d.is_dir()):
+            raise CadError("PATH_INVALID", "notizen ist kein normaler Ordner")
+        d.mkdir(exist_ok=True)
+        k = 1
+        while (d / f"{note}-{k}.{ext}").exists():
+            k += 1
+        target = d / f"{note}-{k}.{ext}"
+        check_within(self.root, target)
+        from ..core.jsonio import atomic_write_bytes
+        atomic_write_bytes(target, data)
+        rel = f"notizen/{target.name}"
+
+        def mutate(a: dict[str, Any]) -> None:
+            for n in a["print_notes"]:
+                if n["id"] == note:
+                    n.setdefault("photos", []).append(rel)
+        self.update_annotations(mutate)
+        return rel
+
     def list_versions(self) -> dict[str, Any]:
         """Vergleichsquellen: gesicherte Stände im Verlauf und Projektordner daneben (z. B. Varianten)."""
         h = self.history_info()

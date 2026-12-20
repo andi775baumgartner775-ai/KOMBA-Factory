@@ -33,7 +33,7 @@ from ..ai.assistant import DEFAULT_ENDPOINT, AssistantJobs, list_models
 STATIC_DIR = Path(__file__).parent / "static"
 MAX_BODY = 2 * 1024 * 1024
 MAX_UPLOAD = 96 * 1024 * 1024  # Base64-Datei bis 64 MB, nur für Importe (nur Oberfläche)
-UPLOAD_PATHS = {"/api/import", "/api/import/probe", "/api/library/import"}
+UPLOAD_PATHS = {"/api/import", "/api/import/probe", "/api/library/import", "/api/notes/photo"}
 
 
 class State:
@@ -744,10 +744,18 @@ def create_app(state: State) -> FastAPI:
                     a["pins"] = [x for x in a["pins"] if x["id"] != b["id"]]
                 elif action == "add_note":
                     n = b["note"]
-                    a["print_notes"].append({
-                        "id": "note-" + secrets.token_hex(3), "revision": p.revision,
-                        **{k: str(n.get(k, ""))[:200] for k in ("test_value", "printer", "nozzle", "material", "layer_height", "result")},
-                        "created": _dt.datetime.now().isoformat(timespec="seconds")})
+                    note = {"id": "note-" + secrets.token_hex(3), "revision": p.revision,
+                            **{k: str(n.get(k, ""))[:200] for k in ("test_value", "printer", "nozzle", "material", "layer_height", "result")},
+                            "created": _dt.datetime.now().isoformat(timespec="seconds")}
+                    if n.get("failed"):
+                        note["failed"] = True  # Fehlschläge bleiben sichtbar
+                    at = n.get("at")
+                    if at:  # Stelle am Teil (wie ein Pin)
+                        if not isinstance(at, dict) or not isinstance(at.get("point"), list) or len(at["point"]) != 3:
+                            raise CadError("SCHEMA_INVALID", "Stelle braucht part und point [x,y,z]")
+                        p.require_model().part(str(at.get("part", "")))
+                        note["at"] = {"part": str(at["part"]), "point": [float(x) for x in at["point"]]}
+                    a["print_notes"].append(note)
                 elif action == "remove_note":
                     a["print_notes"] = [x for x in a["print_notes"] if x["id"] != b["id"]]
                 elif action == "set_favorites":
@@ -782,6 +790,74 @@ def create_app(state: State) -> FastAPI:
             res = state.require_project().export(b.get("parts"), fm, bool(b.get("step_per_part")), bool(b.get("confirm")))
             return res, res.get("warnings", [])
         return handle(request, fn)
+
+    # ------------------------------------------------------------ Etappe F: Kalibrieren, Messreihen, Fotos
+    def _lern() -> Any:
+        from ..learning.store import Lernen
+        return Lernen.default()
+
+    @app.post("/api/calibration")
+    def post_calibration(request: Request) -> JSONResponse:
+        return handle(request, lambda: state.require_project().calibration())
+
+    @app.get("/api/learning")
+    def get_learning(request: Request) -> JSONResponse:
+        from ..learning.store import ARTEN, ERGEBNISSE
+        return handle(request, lambda: {"reihen": _lern().list(), "arten": ARTEN, "ergebnisse": ERGEBNISSE})
+
+    @app.get("/api/learning/analyze")
+    def get_learning_analyze(request: Request, ids: str = "") -> JSONResponse:
+        return handle(request, lambda: _lern().analyze([x for x in ids.split(",") if x] or None))
+
+    @app.post("/api/learning/series")
+    async def post_learning_series(request: Request) -> JSONResponse:
+        b = await _safe_body(request)
+        if isinstance(b, JSONResponse):
+            return b
+        def fn() -> Any:
+            raw = dict(b.get("reihe") or {})
+            p = state.project
+            if p is not None and not raw.get("projekt"):
+                raw["projekt"], raw["revision"] = p.root.name, p.revision or ""
+            return _lern().save(raw, b.get("id") or None)
+        return handle(request, fn, ui_only=True)
+
+    @app.post("/api/learning/delete")
+    async def post_learning_delete(request: Request) -> JSONResponse:
+        b = await _safe_body(request)
+        if isinstance(b, JSONResponse):
+            return b
+        return handle(request, lambda: _lern().delete(str(b.get("id", ""))), ui_only=True)
+
+    @app.post("/api/notes/photo")
+    async def post_note_photo(request: Request) -> JSONResponse:
+        if getattr(request.state, "role", None) != "ui":
+            return handle(request, lambda: None, ui_only=True)
+        b = await _safe_body(request, limit=16 * 1024 * 1024)
+        if isinstance(b, JSONResponse):
+            return b
+        def fn() -> Any:
+            import base64
+            try:
+                data = base64.b64decode(str(b.get("data", "")), validate=True)
+            except Exception:  # noqa: BLE001
+                raise CadError("SCHEMA_INVALID", "Foto ist kein gültiges Base64") from None
+            return {"file": state.require_project().store_photo(str(b.get("note", "")), str(b.get("name", "")), data)}
+        return handle(request, fn, ui_only=True)
+
+    @app.get("/api/notes/photo")
+    def get_note_photo(request: Request, file: str) -> Any:
+        if getattr(request.state, "role", None) != "ui":
+            return handle(request, lambda: None, ui_only=True)
+        import re as _re
+        from fastapi.responses import FileResponse
+        p = state.project
+        if p is None or not _re.fullmatch(r"notizen/note-[0-9a-f]{6}-\d{1,4}\.(png|jpg|webp)", file):
+            return JSONResponse(envelope(errors=[{"code": "NOT_FOUND", "path": "", "message": "Foto nicht gefunden"}]), 404)
+        f = p.root / file
+        if not f.is_file() or f.is_symlink():
+            return JSONResponse(envelope(errors=[{"code": "NOT_FOUND", "path": "", "message": "Foto nicht gefunden"}]), 404)
+        return FileResponse(str(f), media_type={"png": "image/png", "jpg": "image/jpeg", "webp": "image/webp"}[file.rsplit(".", 1)[1]])
 
     @app.post("/api/testfit")
     def post_testfit(request: Request) -> JSONResponse:
