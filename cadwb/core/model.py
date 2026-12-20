@@ -510,9 +510,11 @@ class Coupling(Strict):
 
 
 class Spring(Strict):
-    """Lineare Feder an einem Lineargelenk: F = k * (Wert - frei). Nur für prismatic."""
-    k: Number = Field(description="Federrate N/mm")
-    free: Number = Field(default=0.0, description="Gelenkwert bei entspannter Feder (mm)")
+    """Lineare Feder: Lineargelenk F = k · (Wert − frei) [k in N/mm]; Drehgelenk (Drehfeder) M = k · (Winkel − frei)
+    [k in N·mm/°]. Ideal-linear, ohne Reibung und Dämpfung."""
+    k: Number = Field(description="Federrate: N/mm (Lineargelenk) bzw. N·mm/° (Drehgelenk)")
+    free: Number = Field(default=0.0, description="Gelenkwert bei entspannter Feder (mm bzw. °)")
+    source: str = Field(default="", max_length=200, description="Herkunft der Federrate (Datenblatt, Messung)")
 
 
 class Joint(Strict):
@@ -537,8 +539,6 @@ class Joint(Strict):
             raise ValueError("Anschlag min ist größer als max")
         if self.type == "fixed" and (self.coupled or self.spring):
             raise ValueError("Starres Gelenk kann nicht gekoppelt sein oder eine Feder haben")
-        if self.spring and self.type != "prismatic":
-            raise ValueError("Feder nur an Lineargelenken (prismatic)")
         if self.coupled and self.coupled.joint == self.id:
             raise ValueError("Gelenk kann nicht mit sich selbst gekoppelt sein")
         return self

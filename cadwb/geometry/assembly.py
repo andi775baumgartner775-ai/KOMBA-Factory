@@ -175,6 +175,54 @@ def _distance(a: Any, b: Any) -> tuple[float, list[float], list[float]]:
     return float(d), [p1.X, p1.Y, p1.Z], [p2.X, p2.Y, p2.Z]
 
 
+LOAD_MODEL = ("Quasistatisch, starre Teile, ideale Gelenke und Kopplungen (Prinzip der virtuellen Arbeit): "
+              "Last am Antrieb = Σ Federlast · dq_Feder/dq_Antrieb")
+LOAD_LIMITS = ["Reibung, Verschleiß, Spiel und Wirkungsgrad: offen (nicht berechnet) – reale Antriebslast ist höher",
+               "Trägheit und Dynamik (Beschleunigung, Stoß): nicht berechnet",
+               "Kontaktkräfte zwischen Teilen und Anschläge: nicht berechnet",
+               "Federn ideal-linear ohne Vorspannungs-/Blockgrenzen außer den eingegebenen Werten",
+               "Festigkeit und Schichthaftung der Teile: offen"]
+
+
+def drive_loads(model: Model, drive: Joint, frames: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """D-08: Feder-Lasten aller mitbewegten Gelenke und die daraus folgende Last am Antrieb je Stellung.
+
+    Arbeit je Feder: Lineargelenk F[N] · dx[mm], Drehgelenk M[N·mm] · dθ[rad]. Übersetzungen gehen über die
+    tatsächlich berechneten Gelenkwerte ein (numerische Ableitung über die Stellungen), Kopplungsketten eingeschlossen."""
+    springs = [x for x in model.assembly.joints if x.spring is not None]
+    fwd = [f for f in frames if f["phase"] == "hin"]
+    if not springs or len(fwd) < 2:
+        return None
+    rad = math.pi / 180.0
+    inputs = [{"joint": s.id, "type": s.type, "k": s.spring.k, "unit_k": "N/mm" if s.type == "prismatic" else "N·mm/°",
+               "free": s.spring.free, "source": s.spring.source or "nicht angegeben"} for s in springs]
+    rows = []
+    for i, f in enumerate(fwd):
+        a, b = fwd[max(i - 1, 0)], fwd[min(i + 1, len(fwd) - 1)]
+        dq = b["q"] - a["q"]
+        per = {}
+        total = 0.0
+        for s in springs:
+            v = f["values"].get(s.id)
+            if v is None:
+                continue
+            load = s.spring.k * (v - s.spring.free)          # N bzw. N·mm
+            per[s.id] = round(load, 6)
+            dv = (b["values"].get(s.id, v) - a["values"].get(s.id, v)) / dq if dq else 0.0   # Gelenkeinheit je Antriebseinheit
+            work_per_drive = load * dv * (rad if s.type == "revolute" else 1.0)            # N·mm je mm bzw. je °
+            total += work_per_drive / (rad if drive.type == "revolute" else 1.0)            # → N bzw. N·mm
+        rows.append({"index": f["index"], "q": f["q"], "springs": per, "drive": round(total, 6)})
+    peak = max(rows, key=lambda r: abs(r["drive"]))
+    return {"model": LOAD_MODEL, "limits": LOAD_LIMITS, "inputs": inputs, "unit_drive": "N" if drive.type == "prismatic" else "N·mm",
+            "frames": rows, "peak": {"q": peak["q"], "drive": peak["drive"]},
+            "message": f"Größte Last am Antrieb {mo_unit(drive)}: {abs(peak['drive']):.3g} "
+                       f"{'N' if drive.type == 'prismatic' else 'N·mm'} bei {peak['q']:g} – ohne Reibung (offen)"}
+
+
+def mo_unit(j: Joint) -> str:
+    return f"„{j.label or j.id}“"
+
+
 def analyze_motion(model: Model, env: Env, mb: Any, motion_id: str, steps: int | None = None) -> dict[str, Any]:
     """Abstand und Kollision über den Bewegungsweg inkl. Grenzlagen und Rückhub.
 
@@ -262,6 +310,7 @@ def analyze_motion(model: Model, env: Env, mb: Any, motion_id: str, steps: int |
     force = None
     if j.spring:
         force = [{"index": f["index"], "q": f["q"], "force": round(j.spring.k * (f["q"] - j.spring.free), 6)} for f in frames]
+    loads = drive_loads(model, j, frames)
     return {
         "motion": mo.id, "joint": mo.joint, "unit": "°" if j.type == "revolute" else "mm", "moving": sorted(moving),
         "pairs": [list(p) for p in pairs], "frames": frames,
@@ -270,7 +319,7 @@ def analyze_motion(model: Model, env: Env, mb: Any, motion_id: str, steps: int |
                                           "overlap": f["overlap"]} for f in coll],
         "first_collision": ({"index": coll[0]["index"], "q": coll[0]["q"], "phase": coll[0]["phase"], "pair": coll[0]["min_pair"],
                              "overlap": coll[0]["overlap"]} if coll else None),
-        "stop": first_stop, "spring_force": force, "duration": mo.duration,
+        "stop": first_stop, "spring_force": force, "loads": loads, "duration": mo.duration,
         "method": "OCCT BRepExtrema (kleinster Abstand) und Boolean-Schnitt (gemeinsames Volumen) je Stellung; "
                   f"{len(frames)} Stellungen inkl. Endlagen{' und Rückhub' if mo.return_stroke else ''}",
     }

@@ -59,8 +59,8 @@ def test_assembly_validation_errors():
     with pytest.raises(Exception, match="außerhalb der Anschläge"):
         parse_model(M([box("a", (1, 1, 1))], {"joints": [{"id": "j", "type": "revolute", "child": "a", "min": 0, "max": 90}],
                                               "motions": [{"id": "m", "joint": "j", "start": 0, "end": 120}]}))
-    with pytest.raises(Exception, match="Feder nur"):
-        parse_model(M([box("a", (1, 1, 1))], {"joints": [{"id": "j", "type": "revolute", "child": "a", "spring": {"k": 1}}]}))
+    with pytest.raises(Exception, match="Starres Gelenk"):  # Drehfedern sind seit D-08 erlaubt, starre Gelenke nie
+        parse_model(M([box("a", (1, 1, 1))], {"joints": [{"id": "j", "type": "fixed", "child": "a", "spring": {"k": 1}}]}))
 
 
 # ---------------------------------------------------------------- D-02 Gelenke, Kopplung, Anschläge
@@ -295,3 +295,80 @@ def test_print_analyses_carry_instance_and_print_transform():
         assert [f["id"] for f in r["files"]] == ["lasche"]
         r = op_print_stl(d, out_dir=t, parts=None)
         assert {f["id"]: f["instance"] for f in r["files"]} == {"lasche": None, "i1": "i1"} and r["revision"]
+
+
+def test_drive_load_reference_cases_rack_pinion_and_lever():
+    """D-08: Lastabschätzung am Antrieb gegen bekannte Referenzfälle, mit Eingaben und Modellgrenzen."""
+    r = 10.0
+    ratio = 2 * math.pi * r / 360  # mm Zahnstangenweg je Grad Ritzel
+    d = M([box("gestell", (100, 60, 2), at=(-50, -40, -4)), box("ritzel", (4, 4, 4), at=(-2, -2, 0)),
+           box("zahnstange", (20, 4, 4), at=(-10, 20, 0))],
+          {"joints": [{"id": "dreh", "type": "revolute", "parent": "gestell", "child": "ritzel", "axis": "Z", "min": 0, "max": 180},
+                      {"id": "schub", "type": "prismatic", "parent": "gestell", "child": "zahnstange", "axis": "X",
+                       "coupled": {"joint": "dreh", "ratio": ratio}, "spring": {"k": 0.5, "free": 0, "source": "Datenblatt D-1"}}],
+           "motions": [{"id": "m", "joint": "dreh", "start": 0, "end": 90, "steps": 9, "pairs": [["zahnstange", "gestell"]]}]})
+    res = op_motion(d, "m")
+    L = res["loads"]
+    assert L["unit_drive"] == "N·mm" and "Reibung" in " ".join(L["limits"]) and L["inputs"][0]["source"] == "Datenblatt D-1"
+    for f in L["frames"]:
+        x = ratio * f["q"]
+        assert f["springs"]["schub"] == pytest.approx(0.5 * x, rel=1e-6)
+        assert f["drive"] == pytest.approx(0.5 * x * r, rel=1e-6)  # Referenz: M = F · r
+    assert L["peak"]["drive"] == pytest.approx(0.5 * ratio * 90 * r, rel=1e-6)  # 78,54 N·mm
+    # Hebel: Drehfeder am Abtrieb, Übersetzung 2 → Moment am Antrieb = 2 · M_Abtrieb
+    d2 = M([box("basis", (10, 10, 2), at=(-5, -5, -4)), box("hebel", (20, 2, 2), at=(0, -1, 0)), box("abtrieb", (2, 20, 2), at=(30, 0, 0))],
+           {"joints": [{"id": "an", "type": "revolute", "parent": "basis", "child": "hebel", "axis": "Z", "min": -90, "max": 90},
+                       {"id": "ab", "type": "revolute", "parent": "basis", "child": "abtrieb", "origin": [31, 0, 0], "axis": "Z",
+                        "coupled": {"joint": "an", "ratio": 2}, "spring": {"k": 1.0, "free": 0}}],
+            "motions": [{"id": "m", "joint": "an", "start": 0, "end": 20, "steps": 4, "pairs": [["hebel", "basis"]]}]})
+    L2 = op_motion(d2, "m")["loads"]
+    for f in L2["frames"]:
+        assert f["springs"]["ab"] == pytest.approx(2 * f["q"], abs=1e-9)        # M_ab = k · θ_ab = 1 · 2θ
+        assert f["drive"] == pytest.approx(4 * f["q"], rel=1e-6, abs=1e-9)      # M_an = 2 · M_ab
+    assert L2["inputs"][0]["unit_k"] == "N·mm/°" and L2["inputs"][0]["source"] == "nicht angegeben"
+    # ohne Feder: keine Lastangabe (nichts geraten)
+    d2["assembly"]["joints"][1].pop("spring")
+    assert op_motion(d2, "m")["loads"] is None
+
+
+def test_access_envelopes_screwdriver_plug_cable_and_maintenance():
+    """D-07: Schraubendreherzugang, Steckraum, Kabelweg und Wartungszugang über definierte Hüllkörper."""
+    from cadwb.geometry.ops import op_access
+    # Boden mit Schraube bei (20,10), Deckel darüber mit Bohrung? Nein: Deckel (Überstand) verdeckt die Schraube.
+    d = M([box("boden", (60, 40, 4)), box("wand", (4, 40, 30), at=(56, 0, 4)), box("deckel", (30, 40, 3), at=(30, 0, 34)),
+           box("stecker_buchse", (2, 12, 10), at=(54, 14, 10))])
+    sd = {"kind": "schraubendreher", "start": [20, 20, 4], "direction": [0, 0, 1], "target": "boden"}
+    r = op_access(d, sd)
+    assert r["status"] == "frei" and r["parts"][-1]["id"] == "boden" and r["parts"][-1]["status"] == "ziel"
+    assert r["envelope"]["params"]["shaft_d"] == 5.0 and r["mesh"]["positions"] and "Montagelage" in r["method"]
+    sd2 = {**sd, "start": [40, 20, 4]}                      # unter dem Deckel: Griff/Schaft stoßen an
+    r2 = op_access(d, sd2)
+    assert r2["status"] == "blockiert" and r2["worst"]["id"] == "deckel" and r2["worst"]["overlap"] > 0
+    # Schaft neben der Wand (Wand ab x = 56): Ø5 bei x = 52 → 1,5 mm Luft (knapp bei 3 mm), Ø10 → überdeckt
+    dw = M([box("boden", (60, 40, 4)), box("wand", (4, 40, 30), at=(56, 0, 4))])
+    r3 = op_access(dw, {"kind": "schraubendreher", "start": [52, 20, 4], "direction": [0, 0, 1], "target": "boden", "clearance": 3})
+    assert r3["status"] == "knapp" and r3["worst"]["id"] == "wand" and r3["worst"]["distance"] == pytest.approx(1.5, abs=1e-3)
+    r4 = op_access(dw, {"kind": "schraubendreher", "start": [52, 20, 4], "direction": [0, 0, 1], "target": "boden",
+                        "params": {"shaft_d": 10}})
+    assert r4["status"] == "blockiert" and r4["worst"]["overlap"] > 0
+    r5 = op_access(dw, {"kind": "schraubendreher", "start": [30, 20, 4], "direction": [0, 0, 1], "target": "boden", "clearance": 3})
+    assert r5["status"] == "frei"
+    # Stecker durch die Wand nach außen (+X) – Buchse ist Ziel, Wand ist im Weg
+    st = op_access(d, {"kind": "stecker", "start": [56, 20, 15], "direction": [1, 0, 0], "target": "stecker_buchse"})
+    assert st["status"] == "blockiert" and st["worst"]["id"] == "wand"
+    st2 = op_access(d, {"kind": "stecker", "start": [56, 20, 15], "direction": [-1, 0, 0], "target": "stecker_buchse",
+                        "ignore": ["wand"], "params": {"l": 20, "cable_l": 20}})
+    assert st2["status"] == "frei" and "wand" not in [x["id"] for x in st2["parts"]]
+    # Kabelweg über dem Boden mit Knick; durch den Deckel → blockiert
+    k = op_access(d, {"kind": "kabel", "path": [[5, 5, 10], [5, 35, 10], [25, 35, 10]], "params": {"d": 6}})
+    assert k["status"] == "frei" and k["envelope"]["length"] == pytest.approx(50) and k["envelope"]["bends_deg"] == [90.0]
+    k2 = op_access(d, {"kind": "kabel", "path": [[5, 20, 10], [40, 20, 35]], "params": {"d": 6}})
+    assert k2["status"] == "blockiert" and k2["worst"]["id"] == "deckel"
+    w = op_access(d, {"kind": "wartung", "start": [15, 20, 5], "direction": [0, 0, 1], "params": {"w": 20, "h": 20, "l": 100}})
+    assert w["status"] == "frei"
+    with pytest.raises(CadError):
+        op_access(d, {"kind": "bohrmaschine", "start": [0, 0, 0], "direction": [0, 0, 1]})
+    with pytest.raises(CadError):
+        op_access(d, {**sd, "direction": [0, 0, 0]})
+    with pytest.raises(CadError):
+        op_access(d, {**sd, "target": "gibtsnicht"})

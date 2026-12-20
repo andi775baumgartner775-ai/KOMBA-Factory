@@ -383,6 +383,12 @@ def op_islands(model_data: dict[str, Any], layer_z: list[float] | None = None, f
     return find_islands(model, mb, _TESS, layer_z, first_layer, layer_height)
 
 
+def op_access(model_data: dict[str, Any], spec: dict[str, Any]) -> dict[str, Any]:
+    from .access import check_access
+    model, mb = _get(model_data)
+    return check_access(model, mb, spec)
+
+
 def op_print_stl(model_data: dict[str, Any], out_dir: str, parts: list[str] | None = None) -> dict[str, Any]:
     from .printcheck import write_print_stls
     model, mb = _get(model_data)
@@ -517,7 +523,8 @@ def op_probe(model_data: dict[str, Any], motion: str, q: float, phase: str | Non
     return export_probe(Path(out_dir), revision, bodies, info, root=Path(root) if root else None)
 
 
-OPS = {"finding": op_finding, "probe": op_probe, "islands": op_islands, "split_plan": op_split_plan, "orientations": op_orientations, "ref_candidates": op_ref_candidates, "calibration": op_calibration, "import_probe": op_import_probe, "motion": op_motion, "kinematics": op_kinematics, "build": op_build, "report": op_report, "metrics": op_metrics, "export": op_export, "testfit": op_testfit,
+OPS = {
+    "access": op_access, "finding": op_finding, "probe": op_probe, "islands": op_islands, "split_plan": op_split_plan, "orientations": op_orientations, "ref_candidates": op_ref_candidates, "calibration": op_calibration, "import_probe": op_import_probe, "motion": op_motion, "kinematics": op_kinematics, "build": op_build, "report": op_report, "metrics": op_metrics, "export": op_export, "testfit": op_testfit,
        "selector": op_selector, "sketch_refs": op_sketch_refs, "measure": op_measure, "pins": op_pins, "printcheck": op_printcheck, "print_stl": op_print_stl, "ping": op_ping, "sleep": op_sleep}
 
 

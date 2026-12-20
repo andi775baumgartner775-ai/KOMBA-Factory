@@ -527,3 +527,20 @@ def test_agent_rights_are_bound_to_one_project(svc, tmp_path):
     b = TestClient(c.app, base_url=BASE, headers={"X-CAD-Token": st.cli_token})
     s = b.get("/api/state").json()
     assert s["ok"] and st.cli_token != old and s["data"]["model"]["parts"][0]["id"] == "plate"
+
+
+def test_access_checks_saved_by_human_run_by_anyone(svc):
+    """D-07: Zugangsprüfungen speichert nur der Mensch; prüfen dürfen auch Agenten (reine Analyse)."""
+    st, c = svc
+    agent = TestClient(c.app, base_url=BASE, headers={"X-CAD-Token": st.cli_token})
+    spec = {"kind": "schraubendreher", "start": [40, 25, 2], "direction": [0, 0, 1], "target": "case", "ignore": ["lid"]}
+    assert agent.post("/api/access", json={"action": "save", "spec": spec}).status_code == 403
+    r = c.post("/api/access", json={"action": "save", "label": "Bodenschraube", "spec": spec}).json()
+    assert r["ok"], r
+    cid = r["data"]["item"]["id"]
+    res = agent.post("/api/access/check", json={"id": cid}).json()
+    assert res["ok"] and res["data"]["status"] == "frei" and res["revision"] == st.project.revision
+    assert [x["id"] for x in agent.get("/api/access").json()["data"]["checks"]] == [cid]
+    bad = c.post("/api/access", json={"action": "save", "spec": {"kind": "x"}}).json()
+    assert not bad["ok"] and len(c.get("/api/access").json()["data"]["checks"]) == 1
+    assert c.post("/api/access", json={"action": "remove", "id": cid}).json()["data"]["checks"] == []

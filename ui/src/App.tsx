@@ -746,7 +746,8 @@ export default function App() {
             <button data-testid="tab-asm" className={rightTab === "asm" ? "on" : ""} onClick={() => { setRightTab("asm"); setMode("assembly"); }}>Bewegung</button>
             <button data-testid="tab-geisto" className={rightTab === "geisto" ? "on" : ""} onClick={() => setRightTab("geisto")}>Geisto</button>
           </span></div>
-          {model && rightTab === "asm" && <AssemblyPanel model={model} build={shown} commit={commit} viewer={viewer.current} onAssemblyMode={() => setMode("assembly")} />}
+          {model && rightTab === "asm" && <AssemblyPanel model={model} build={shown} commit={commit} viewer={viewer.current} onAssemblyMode={() => setMode("assembly")}
+            pick={mode === "assembly" && sel.part && sel.entity?.point && sel.entity?.normal ? { part: sel.part, point: sel.entity.point, normal: sel.entity.normal } : null} readOnly={!!srv?.project?.read_only} />}
           {model && rightTab === "geisto" && <GeistoPanel model={model} mode={geistoMode} setMode={setGeistoMode} quick={quick}
             context={{ part: sel.part, feature: sel.feature, entity: sel.entity ? `${sel.entity.kind === "face" ? "Fläche" : sel.entity.kind === "edge" ? "Kante" : "Ecke"} #${sel.entity.index}` : undefined, extra: sel.extra?.length ?? 0, pin: sel.pin }}
             onShowProposal={(id) => { setActiveProp(id); setShowAfter(true); refresh(); }} />}

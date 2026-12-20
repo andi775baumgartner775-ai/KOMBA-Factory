@@ -1,28 +1,11 @@
 [
  {
-  "id": "E-01-UI",
-  "name": "Profilwerte: Gruppen sichtbar, Schichthöhe überschreiben, ungültig abgewiesen, Zurücksetzen auf Profilwert",
+  "id": "D-07-UI",
+  "name": "Zugang: Schraubendreher zur Bodenschraube blockiert durch Deckel, Hüllkörper sichtbar, gespeichert und erneut geprüft",
   "status": "pass",
-  "ms": 18628,
+  "ms": 18634,
   "detail": {
-   "gruppen": [
-    "Schicht",
-    "Wände",
-    "Füllung",
-    "Material",
-    "Kühlung",
-    "Brücken",
-    "Support"
-   ]
-  }
- },
- {
-  "id": "C-06-UI",
-  "name": "Eigenes Filamentprofil importieren, erscheint als (eigen) in der Auswahl, Ersetzen nur bewusst",
-  "status": "pass",
-  "ms": 14835,
-  "detail": {
-   "ok": true
+   "ergebnis": "Schraubendreherzugang blockiert durch lid"
   }
  }
 ]

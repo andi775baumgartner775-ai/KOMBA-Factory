@@ -70,7 +70,7 @@ def _now() -> str:
 
 
 def empty_annotations() -> dict[str, Any]:
-    return {"schema_version": 1, "revision": 0, "pins": [], "print_notes": [], "favorites": [], "findings": []}
+    return {"schema_version": 1, "revision": 0, "pins": [], "print_notes": [], "favorites": [], "findings": [], "access": []}
 
 
 class Project:

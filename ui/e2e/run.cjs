@@ -2206,6 +2206,33 @@ async function clickWorld(page, p, opts = {}) { const s = await screen(page, p);
       return { ok: true };
     });
 
+    await test("D-07-UI", "Zugang: Schraubendreher zur Bodenschraube blockiert durch Deckel, Hüllkörper sichtbar, gespeichert und erneut geprüft", async () => {
+      const dirZ = init("Zugang", "enclosure");
+      const pz = await open(browser, await start(dirZ));
+      await pz.waitForFunction(() => window.__cad?.viewer?.parts?.size > 0, null, { timeout: 30000 });
+      await pz.click("[data-testid=tab-asm]");
+      await pz.waitForSelector("[data-testid=access-panel]");
+      const setV = async (sel, v) => { await pz.fill(sel, String(v)); await pz.press(sel, "Enter"); };
+      await setV("[data-testid=access-start-x]", 40); await setV("[data-testid=access-start-y]", 25); await setV("[data-testid=access-start-z]", 2);
+      await pz.selectOption("[data-testid=access-target]", "case");
+      await pz.click("[data-testid=access-run]");
+      await pz.waitForSelector("[data-testid=access-status]", { timeout: 30000 });
+      const t = await pz.textContent("[data-testid=access-status]");
+      assert(/blockiert/.test(t) && /lid/.test(t), t);
+      assert(await pz.evaluate(() => window.__cad.viewer.scene.children.some((g) => g.children?.some((c) => c.userData?.kfGhost))), "Hüllkörper im Viewer");
+      await pz.click("[data-testid=view-iso]");
+      await pz.waitForTimeout(400);
+      await pz.screenshot({ path: path.join(__dirname, "zugang.png") });
+      await pz.fill("[data-testid=access-label]", "Bodenschraube");
+      await pz.click("[data-testid=access-save]");
+      await pz.waitForSelector("[data-testid^=access-zug-]", { timeout: 15000 });
+      const a = JSON.parse(fs.readFileSync(path.join(dirZ, "annotations.json"), "utf8"));
+      assert(a.access.length === 1 && a.access[0].label === "Bodenschraube" && a.access[0].spec.kind === "schraubendreher", JSON.stringify(a.access));
+      await pz.click(`[data-testid=access-run-${a.access[0].id}]`);
+      await pz.waitForFunction(() => /blockiert/.test(document.querySelector("[data-testid=access-status]")?.textContent ?? ""));
+      return { ergebnis: t.trim() };
+    });
+
     await test("B-UI", "Geisto mit echtem lokalem Modell: Bitte -> Vorschlag -> Vergleich -> Annahme durch den Menschen -> Undo", async () => {
       const dirG = init("G Geisto", "enclosure");
       const pg = await open(browser, await start(dirG));

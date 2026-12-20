@@ -332,6 +332,24 @@ export class ViewerCore {
   }
   private markerGroup = new THREE.Group();
   /** Abstandsmarker: Linie zwischen zwei nächstgelegenen Punkten (Welt), rot bei Kollision. */
+  private ghostGroup = new THREE.Group();
+  /** D-07: Hüllkörper halbtransparent (Weltlage); null entfernt ihn. */
+  setGhost(mesh: { positions: string; normals: string; indices: string } | null, bad = false) {
+    for (const c of [...this.ghostGroup.children]) { this.ghostGroup.remove(c); (c as THREE.Mesh).geometry.dispose(); ((c as THREE.Mesh).material as THREE.Material).dispose(); }
+    if (!this.ghostGroup.parent) this.scene.add(this.ghostGroup);
+    if (mesh) {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute("position", new THREE.BufferAttribute(b64(mesh.positions, Float32Array), 3));
+      geo.setAttribute("normal", new THREE.BufferAttribute(b64(mesh.normals, Float32Array), 3));
+      geo.setIndex(new THREE.BufferAttribute(b64(mesh.indices, Uint32Array), 1));
+      const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: bad ? 0xd9534f : 0x2f9e6e, transparent: true, opacity: 0.35, depthWrite: false }));
+      m.userData.kfGhost = true;
+      m.renderOrder = 5;
+      this.ghostGroup.add(m);
+    }
+    this.requestRender();
+  }
+
   setMarker(p1: number[] | null, p2?: number[], bad = false) {
     this.markerGroup.clear();
     if (!this.markerGroup.parent) this.scene.add(this.markerGroup);

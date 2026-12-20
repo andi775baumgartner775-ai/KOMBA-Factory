@@ -862,6 +862,65 @@ def create_app(state: State) -> FastAPI:
         p.update_annotations(mutate)
         return out
 
+    # ------------------------------------------------------------ D-07 Zugang über Hüllkörper
+    @app.get("/api/access")
+    def get_access(request: Request) -> JSONResponse:
+        """Gespeicherte Zugangsprüfungen (Definitionen; Ergebnisse gehören zur Revision und werden neu gerechnet)."""
+        return handle(request, lambda: {"checks": state.require_project().annotations().get("access", [])})
+
+    @app.post("/api/access/check")
+    async def access_check(request: Request) -> JSONResponse:
+        """Hüllkörper prüfen – reine Analyse, auch für Agenten. Ändert nichts."""
+        b = await _safe_body(request)
+        if isinstance(b, JSONResponse):
+            return b
+
+        def fn() -> Any:
+            p = state.require_project()
+            spec = b.get("spec")
+            if spec is None and b.get("id"):
+                spec = next((x["spec"] for x in p.annotations().get("access", []) if x["id"] == b["id"]), None)
+                if spec is None:
+                    raise CadError("NOT_FOUND", "Zugangsprüfung nicht gefunden", ids=[str(b["id"])])
+            if not isinstance(spec, dict):
+                raise CadError("SCHEMA_INVALID", "spec: Objekt erwartet")
+            return state.engine.call("access", model_data=dump_model(p.require_model()), spec=spec)
+        return handle(request, fn)
+
+    @app.post("/api/access")
+    async def access_save(request: Request) -> JSONResponse:
+        b = await _safe_body(request)
+        if isinstance(b, JSONResponse):
+            return b
+
+        def fn() -> Any:
+            p = state.require_project()
+            action = b.get("action")
+            out: dict[str, Any] = {}
+            spec = b.get("spec")
+            if action == "save":
+                if not isinstance(spec, dict) or spec.get("kind") is None:
+                    raise CadError("SCHEMA_INVALID", "spec mit kind erwartet")
+                state.engine.call("access", model_data=dump_model(p.require_model()), spec=spec)  # nur gültige speichern
+
+            def mutate(a: dict[str, Any]) -> None:
+                lst = a.setdefault("access", [])
+                if action == "save":
+                    item = {"id": "zug-" + secrets.token_hex(3), "label": str(b.get("label") or spec["kind"])[:120], "spec": spec,
+                            "created": _dt.datetime.now().isoformat(timespec="seconds"), "revision": p.revision}
+                    lst.append(item)
+                    out["item"] = item
+                elif action == "remove":
+                    n = len(lst)
+                    a["access"] = [x for x in lst if x["id"] != b.get("id")]
+                    if len(a["access"]) == n:
+                        raise CadError("NOT_FOUND", "Zugangsprüfung nicht gefunden")
+                else:
+                    raise CadError("SCHEMA_INVALID", "action: save oder remove")
+            p.update_annotations(mutate)
+            return {**out, "checks": p.annotations().get("access", [])}
+        return handle(request, fn, ui_only=True)
+
     @app.get("/api/findings")
     def get_findings(request: Request) -> JSONResponse:
         """Befunde lesen (auch für Agenten: nur lesen)."""

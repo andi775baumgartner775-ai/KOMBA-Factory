@@ -4,14 +4,15 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { api, ApiFailure, type ApiError } from "../api";
 import { NumField, Row, Vec3Field } from "./Fields";
 import { Errors } from "./Project";
-import { newId } from "../util";
+import { fmt, newId } from "../util";
 import type { ViewerCore } from "../viewer/core";
 
 type Commit = (cmds: any[], summary: string) => Promise<boolean>;
 const AXES = ["X", "Y", "Z", "-X", "-Y", "-Z"];
 const TYPE_DE: Record<string, string> = { fixed: "starr", revolute: "Dreh", prismatic: "Linear" };
 
-export function AssemblyPanel(props: { model: any; build: any; commit: Commit; viewer: ViewerCore | null; onAssemblyMode: () => void }) {
+export function AssemblyPanel(props: { model: any; build: any; commit: Commit; viewer: ViewerCore | null; onAssemblyMode: () => void;
+  pick?: { part: string; point: number[]; normal: number[] } | null; readOnly?: boolean }) {
   const a = props.model.assembly ?? {};
   const joints: any[] = a.joints ?? [], motions: any[] = a.motions ?? [], instances: any[] = a.instances ?? [], groups: any[] = a.groups ?? [];
   const placeable = [...props.model.parts.map((p: any) => p.id), ...instances.map((i: any) => i.id)];
@@ -89,7 +90,7 @@ export function AssemblyPanel(props: { model: any; build: any; commit: Commit; v
         const cur = drive[j.id] ?? props.build?.joints?.[j.id] ?? 0;
         return (
           <div key={j.id} className="asm-item" data-testid={`joint-${j.id}`}>
-            <div><b>{j.label ?? j.id}</b> <span className="muted">{TYPE_DE[j.type]} · {j.parent ?? "Welt"} → {j.child} · Achse {j.axis ?? "Z"}{j.min != null || j.max != null ? ` · Anschläge ${j.min ?? "–"} … ${j.max ?? "–"}` : ""}{j.coupled ? ` · gekoppelt an ${j.coupled.joint} ×${j.coupled.ratio ?? 1}` : ""}{j.spring ? ` · Feder ${j.spring.k} N/mm` : ""}</span>
+            <div><b>{j.label ?? j.id}</b> <span className="muted">{TYPE_DE[j.type]} · {j.parent ?? "Welt"} → {j.child} · Achse {j.axis ?? "Z"}{j.min != null || j.max != null ? ` · Anschläge ${j.min ?? "–"} … ${j.max ?? "–"}` : ""}{j.coupled ? ` · gekoppelt an ${j.coupled.joint} ×${j.coupled.ratio ?? 1}` : ""}{j.spring ? ` · Feder ${j.spring.k} ${j.type === "revolute" ? "N·mm/°" : "N/mm"}` : ""}</span>
               <button className="mini" onClick={() => remove("joint", j.id)} aria-label="Gelenk entfernen">✕</button></div>
             {drivable && <div className="asm-drive">
               <input type="range" min={lo} max={hi} step={(hi - lo) / 200} value={cur} data-testid={`joint-slider-${j.id}`} onChange={(e) => setDrive({ ...drive, [j.id]: Number(e.target.value) })} />
@@ -136,7 +137,8 @@ export function AssemblyPanel(props: { model: any; build: any; commit: Commit; v
         {f && <div className="small" data-testid="motion-frame">Stellung {frame + 1}/{frames.length} · {f.phase} · {res.joint} = <b>{f.q} {res.unit}</b> · kleinster Abstand <b data-testid="motion-dist">{f.min_distance.toFixed(3)} mm</b> ({f.min_pair.join(" ↔ ")})
           {f.collision && <span className="bad" data-testid="motion-collision"> · Kollision {f.overlap != null ? `${f.overlap.toFixed(3)} mm³` : ""}</span>}
           {f.stops?.length > 0 && <span className="bad"> · {f.stops[0].message}</span>}
-          {res.spring_force && <span> · Federkraft {res.spring_force[frame].force.toFixed(2)} N</span>}</div>}
+          {res.spring_force && <span> · Federlast {res.spring_force[frame].force.toFixed(2)} {res.unit === "°" ? "N·mm" : "N"}</span>}
+          {(() => { const lf = res.loads?.frames?.find((x: any) => x.index === f.index); return lf ? <span data-testid="motion-drive-load"> · Last am Antrieb <b>{fmt(lf.drive, 2)} {res.loads.unit_drive}</b></span> : null; })()}</div>}
         <div className="asm-summary small">
           {res.first_collision ? <div className="bad" data-testid="motion-first-collision">Erste Kollision bei {res.first_collision.q} {res.unit} ({res.first_collision.phase}): {res.first_collision.pair.join(" ↔ ")} – <button className="linkbtn" onClick={() => setFrame(res.first_collision.index)}>zeigen</button></div>
             : <div className="good" data-testid="motion-free">Keine Kollision über den ganzen Weg{res.frames.some((x: any) => x.phase === "zurück") ? " inkl. Rückhub" : ""}.</div>}
@@ -145,12 +147,18 @@ export function AssemblyPanel(props: { model: any; build: any; commit: Commit; v
           {res.stop && <div className="bad">Anschlag: {res.stop.message}</div>}
           <div className="muted">Bewegt: {res.moving.join(", ")} · Paare: {res.pairs.map((p: string[]) => p.join("↔")).join(", ")}</div>
           {res.contact_pairs?.length > 0 && <div className="muted" data-testid="motion-contact">In Dauerberührung (Gleitkontakt, nicht in der Kurve): {res.contact_pairs.map((p: string[]) => p.join("↔")).join(", ")}</div>}
+          {res.loads && <details className="loads" data-testid="motion-loads"><summary>{res.loads.message}</summary>
+            <div>Modell: {res.loads.model}</div>
+            <div>Eingaben: {res.loads.inputs.map((i: any) => `${i.joint}: k = ${fmt(i.k, 3)} ${i.unit_k}, entspannt bei ${fmt(i.free, 2)} (Quelle: ${i.source})`).join(" · ")}</div>
+            <div className="warn">Modellgrenzen:<ul>{res.loads.limits.map((l: string) => <li key={l}>{l}</li>)}</ul></div>
+          </details>}
           <div className="muted">{res.method}. Gültig für die Geometrie dieser Revision.</div>
         </div>
       </div>}
       {res && f && <FindingNew res={res} frame={f} onDone={() => setFindKey(findKey + 1)} />}
       <Findings key={findKey} />
       <Errors errors={errors} />
+      <AccessPanel model={props.model} viewer={props.viewer} pick={props.pick} readOnly={props.readOnly} />
     </div>
   );
 }
@@ -192,6 +200,8 @@ function AsmForm(props: { kind: "joint" | "instance" | "group" | "motion"; model
   const [mn, setMn] = useState(-90), [mx, setMx] = useState(90);
   const [cpl, setCpl] = useState(""), [ratio, setRatio] = useState(1);
   const [k, setK] = useState(0);
+  const [springFree, setSpringFree] = useState(0);
+  const [springSrc, setSpringSrc] = useState("");
   const [part, setPart] = useState(parts[0]?.id ?? "");
   const [tr, setTr] = useState([0, 0, 0]);
   const [rot, setRot] = useState([0, 0, 0]);
@@ -209,7 +219,7 @@ function AsmForm(props: { kind: "joint" | "instance" | "group" | "motion"; model
       if (parent) item.parent = parent;
       if (lim && type !== "fixed") { item.min = mn; item.max = mx; }
       if (cpl && type !== "fixed") item.coupled = { joint: cpl, ratio };
-      if (k > 0 && type === "prismatic") item.spring = { k, free: 0 };
+      if (k > 0 && (type === "prismatic" || type === "revolute")) item.spring = { k, free: springFree, ...(springSrc.trim() ? { source: springSrc.trim() } : {}) };
     } else if (kind === "instance") item = { id, part, pose: { translation: tr, rotation: rot }, ...(ownPrint ? { print_pose: { rotation: prot } } : {}) };
     else if (kind === "group") item = { id, label, members, pose: { translation: tr, rotation: rot } };
     else item = { id, joint: mj, start: ms, end: me, steps, return_stroke: ret };
@@ -229,7 +239,12 @@ function AsmForm(props: { kind: "joint" | "instance" | "group" | "motion"; model
           {lim && <><Row label="min"><NumField value={mn} onCommit={setMn} testid="asm-min" /></Row><Row label="max"><NumField value={mx} onCommit={setMx} testid="asm-max" /></Row></>}
           <Row label="Gekoppelt an"><select value={cpl} onChange={(e) => setCpl(e.target.value)}><option value="">— nicht gekoppelt —</option>{joints.filter((j) => j.type !== "fixed").map((j) => <option key={j.id}>{j.id}</option>)}</select></Row>
           {cpl && <Row label="Übersetzung" hint="Wert = Übersetzung × Wert des anderen Gelenks"><NumField value={ratio} onCommit={setRatio} /></Row>}
-          {type === "prismatic" && <Row label="Federrate" hint="0 = keine Feder; F = k · Weg"><NumField value={k} onCommit={setK} min={0} unit="N/mm" /></Row>}
+          {(type === "prismatic" || type === "revolute") && <>
+            <Row label={type === "revolute" ? "Drehfeder" : "Federrate"} hint={type === "revolute" ? "0 = keine Feder; M = k · (Winkel − frei)" : "0 = keine Feder; F = k · (Weg − frei)"}>
+              <NumField value={k} onCommit={setK} min={0} unit={type === "revolute" ? "N·mm/°" : "N/mm"} testid="asm-spring-k" /></Row>
+            {k > 0 && <Row label="Entspannt bei"><NumField value={springFree} onCommit={setSpringFree} unit={type === "revolute" ? "°" : "mm"} testid="asm-spring-free" /></Row>}
+            {k > 0 && <Row label="Herkunft" hint="Datenblatt, Messung – wird bei der Lastabschätzung angezeigt"><input value={springSrc} data-testid="asm-spring-src" onChange={(e) => setSpringSrc(e.target.value)} placeholder="z. B. Datenblatt, gemessen" /></Row>}
+          </>}
         </>}
       </>}
       {props.kind === "instance" && <Row label="Teil"><select value={part} onChange={(e) => setPart(e.target.value)} data-testid="asm-inst-part">{parts.map((p: any) => <option key={p.id} value={p.id}>{p.label}</option>)}</select></Row>}
@@ -327,6 +342,88 @@ function FindingCard(props: { f: any; act: (b: any) => Promise<void> }) {
         <span className="row"><input data-testid={`finding-cause-${f.id}`} value={cause} onChange={(e) => setCause(e.target.value)} placeholder="Ursache / Begründung" aria-label="Ursache" />
           <button data-testid={`finding-confirm-${f.id}`} disabled={!ev.length || !cause.trim()} title="Nur mit Messwert oder Variantenvergleich als Beleg" onClick={() => props.act({ action: "confirm", cause, evidence: ev })}>Bestätigen</button>
           <button data-testid={`finding-refute-${f.id}`} disabled={!ev.length || !cause.trim()} onClick={() => props.act({ action: "refute", cause, evidence: ev })}>Verwerfen</button></span>
+      </div>}
+    </div>
+  );
+}
+
+
+const ACCESS_KINDS: Record<string, { label: string; params: [string, string][] }> = {
+  schraubendreher: { label: "Schraubendreher", params: [["shaft_d", "Schaft Ø"], ["shaft_l", "Schaftlänge"], ["handle_d", "Griff Ø"], ["handle_l", "Grifflänge"]] },
+  stecker: { label: "Stecker", params: [["w", "Breite"], ["h", "Höhe"], ["l", "Länge"], ["cable_d", "Kabel Ø"], ["cable_l", "Kabellänge"]] },
+  kabel: { label: "Kabelweg", params: [["d", "Kabel Ø"]] },
+  wartung: { label: "Wartung (Hand/Werkzeug)", params: [["w", "Breite"], ["h", "Höhe"], ["l", "Tiefe"]] },
+};
+const ACCESS_DEF: Record<string, Record<string, number>> = {
+  schraubendreher: { shaft_d: 5, shaft_l: 100, handle_d: 30, handle_l: 100 }, stecker: { w: 12, h: 8, l: 30, cable_d: 5, cable_l: 50 },
+  kabel: { d: 5 }, wartung: { w: 60, h: 30, l: 120 },
+};
+
+/** D-07: Zugang über definierte Hüllkörper (Schraubendreher, Stecker, Kabelweg, Wartung) in Montagelage prüfen. */
+export function AccessPanel(props: { model: any; viewer: ViewerCore | null; pick?: { part: string; point: number[]; normal: number[] } | null; readOnly?: boolean }) {
+  const [kind, setKind] = useState("schraubendreher");
+  const [params, setParams] = useState<Record<string, number>>(ACCESS_DEF.schraubendreher);
+  const [start, setStart] = useState([0, 0, 0]);
+  const [dir, setDir] = useState([0, 0, 1]);
+  const [path, setPath] = useState("0,0,10; 0,50,10");
+  const [target, setTarget] = useState("");
+  const [clear, setClear] = useState(1);
+  const [label, setLabel] = useState("");
+  const [res, setRes] = useState<any>(null);
+  const [saved, setSaved] = useState<any[]>([]);
+  const [errors, setErrors] = useState<ApiError[]>([]);
+  const ids = [...props.model.parts.map((p: any) => p.id), ...(props.model.assembly?.instances ?? []).map((i: any) => i.id)];
+  const load = () => api.get<any>("/api/access").then((r) => setSaved(r.checks ?? [])).catch(() => undefined);
+  useEffect(() => { load(); }, []);
+  useEffect(() => () => { props.viewer?.setGhost(null); props.viewer?.setMarker(null); }, [props.viewer]);
+  const spec = () => {
+    const s: any = { kind, params, clearance: clear, ...(target ? { target } : {}) };
+    if (kind === "kabel") s.path = path.split(";").map((x) => x.split(",").map((v) => Number(v.trim().replace(",", "."))));
+    else { s.start = start; s.direction = dir; }
+    return s;
+  };
+  const show = (r: any) => {
+    setRes(r);
+    props.viewer?.setGhost(r?.mesh ?? null, r?.status === "blockiert");
+    if (r?.worst) props.viewer?.setMarker(r.worst.p1, r.worst.p2, r.status !== "frei"); else props.viewer?.setMarker(null);
+  };
+  const run = async (body: any) => { setErrors([]); try { show(await api.post<any>("/api/access/check", body)); } catch (e) { if (e instanceof ApiFailure) setErrors(e.errors); } };
+  const save = async () => { setErrors([]); try { await api.post("/api/access", { action: "save", label: label || ACCESS_KINDS[kind].label, spec: spec() }); setLabel(""); await load(); } catch (e) { if (e instanceof ApiFailure) setErrors(e.errors); } };
+  const remove = async (id: string) => { try { await api.post("/api/access", { action: "remove", id }); await load(); } catch (e) { if (e instanceof ApiFailure) setErrors(e.errors); } };
+  return (
+    <div className="asm-section" data-testid="access-panel">
+      <div className="panel-h">Zugang prüfen (Hüllkörper)</div>
+      {saved.length > 0 && <div className="pad small">{saved.map((c) => <div key={c.id} className="asm-item" data-testid={`access-${c.id}`}>
+        <b>{c.label}</b> <span className="muted">{ACCESS_KINDS[c.spec.kind]?.label}</span>
+        <button className="mini" data-testid={`access-run-${c.id}`} onClick={() => run({ id: c.id })}>prüfen</button>
+        {!props.readOnly && <button className="mini" onClick={() => remove(c.id)}>entfernen</button>}</div>)}</div>}
+      <div className="row"><label>Art</label><select data-testid="access-kind" value={kind} onChange={(e) => { setKind(e.target.value); setParams(ACCESS_DEF[e.target.value]); }}>
+        {Object.entries(ACCESS_KINDS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select></div>
+      {kind === "kabel"
+        ? <Row label="Wegpunkte" hint="x,y,z; x,y,z; … in mm (Montagelage)"><input data-testid="access-path" value={path} onChange={(e) => setPath(e.target.value)} /></Row>
+        : <>
+          <Row label="Startpunkt"><Vec3Field value={start} onChange={setStart} testid="access-start" /></Row>
+          <Row label="Richtung"><Vec3Field value={dir} onChange={setDir} testid="access-dir" /></Row>
+          <div className="pad small"><button className="mini" data-testid="access-from-pick" disabled={!props.pick}
+            onClick={() => { if (props.pick) { setStart(props.pick.point.map((v) => Number(v.toFixed(3)))); setDir(props.pick.normal.map((v) => Number(v.toFixed(4)))); setTarget(props.pick.part); } }}>
+            Aus angeklickter Fläche übernehmen</button> {!props.pick && <span className="muted">Fläche im Modell (Montagelage) anklicken</span>}</div>
+        </>}
+      {ACCESS_KINDS[kind].params.map(([k, lab]) => <Row key={k} label={lab}><NumField value={params[k]} min={0.1} unit="mm" testid={`access-p-${k}`} onCommit={(v) => setParams({ ...params, [k]: v })} /></Row>)}
+      <Row label="Ziel (ausgenommen)"><select data-testid="access-target" value={target} onChange={(e) => setTarget(e.target.value)}><option value="">–</option>{ids.map((x: string) => <option key={x} value={x}>{x}</option>)}</select></Row>
+      <Row label="Luft mindestens"><NumField value={clear} min={0} unit="mm" testid="access-clear" onCommit={setClear} /></Row>
+      <div className="pad small">
+        <button className="primary" data-testid="access-run" onClick={() => run({ spec: spec() })}>Prüfen</button>{" "}
+        {!props.readOnly && <><input placeholder="Name zum Speichern" value={label} onChange={(e) => setLabel(e.target.value)} data-testid="access-label" style={{ width: 140 }} />
+          <button data-testid="access-save" onClick={save}>Speichern</button></>}
+        {res && <button className="mini" onClick={() => show(null)}>ausblenden</button>}
+      </div>
+      <Errors errors={errors} />
+      {res && <div className="pad small" data-testid="access-result">
+        <div className={res.status === "frei" ? "good" : "bad"} data-testid="access-status"><b>{res.message}</b></div>
+        <div className="muted">Hüllkörper {res.envelope.label}, {fmt(res.envelope.volume, 0)} mm³{res.envelope.length != null ? ` · Länge ${fmt(res.envelope.length, 1)} mm` : ""}{res.envelope.bends_deg?.length ? ` · Knicke ${res.envelope.bends_deg.map((b: number) => `${fmt(b, 0)}°`).join(", ")}` : ""} · Revision {res.revision}</div>
+        {res.parts.slice(0, 8).map((p: any) => <div key={p.id} data-testid={`access-part-${p.id}`} className={p.status === "blockiert" ? "bad" : p.status === "knapp" ? "warn" : ""}>
+          {p.id}: {p.status}{p.status === "blockiert" ? ` (Überdeckung ${fmt(p.overlap ?? 0, 2)} mm³)` : ` · ${fmt(p.distance, 2)} mm`}</div>)}
+        <details><summary>Modellgrenzen</summary><ul>{res.limits.map((l: string) => <li key={l}>{l}</li>)}</ul><div className="muted">{res.method}</div></details>
       </div>}
     </div>
   );
