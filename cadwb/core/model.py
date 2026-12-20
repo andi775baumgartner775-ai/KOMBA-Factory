@@ -209,10 +209,17 @@ SK_REF_RE = re.compile(r"^(origin|x_axis|y_axis|[a-z][a-z0-9_]{0,47}(\.(p1|p2|ce
 P2 = tuple[Number, Number]
 
 
+class SkSource(Strict):
+    """A-03: assoziative Projektion. Die Körperkante (Gerade oder Kreis) des Körpers vor dem Schritt, die `near`
+    (Weltpunkt bei der Auswahl) am nächsten liegt, wird bei jedem Aufbau neu in die Skizzenebene projiziert."""
+    near: tuple[Number, Number, Number]
+
+
 class _SkEntity(Strict):
     id: Id
     construction: StrictBool = Field(default=False, description="Hilfsgeometrie: nicht Teil des Profils")
     fixed: StrictBool = Field(default=False, description="Unbeweglich (z. B. projizierte Kante)")
+    source: SkSource | None = Field(default=None, description="Assoziativ projizierte Körperkante (nur Linie/Kreis)")
 
 
 class SkPoint(_SkEntity):
@@ -274,15 +281,30 @@ class FaceSelector(Strict):
 SK_AXIS_OF_BASE = {"XY": "Z", "XZ": "Y", "YZ": "X"}
 
 
+class TiltedFace(Strict):
+    """A-03: beliebig geneigte ebene Fläche. Gewählt wird die ebene Fläche des Körpers mit dieser (äußeren) Normale,
+    die `near` am nächsten liegt; Lage und Ausrichtung folgen der Fläche bei jedem Aufbau (assoziativ).
+    Skizzenachsen: u = Z × n (waagerecht), v = n × u; bei waagerechter Fläche u = X."""
+    normal: tuple[Number, Number, Number]
+    near: tuple[Number, Number, Number]
+
+
 class SketchPlane(Strict):
     """Skizzenebene. XY: u=X, v=Y; XZ: u=X, v=Z; YZ: u=Y, v=Z. 'offset' ist die Weltkoordinate entlang der
-    Normalenachse (Z, Y bzw. X). Mit 'face' wird die Lage aus einer Fläche des Körpers bestimmt (assoziativ)."""
+    Normalenachse (Z, Y bzw. X). Mit 'face' wird die Lage aus einer Fläche des Körpers bestimmt (assoziativ),
+    mit 'tilted' aus einer beliebig geneigten ebenen Fläche."""
     base: Literal["XY", "XZ", "YZ"] = "XY"
     offset: Expr = 0.0
     face: FaceSelector | None = None
+    tilted: TiltedFace | None = None
 
     @model_validator(mode="after")
     def _check(self) -> "SketchPlane":
+        if self.tilted is not None:
+            if self.face is not None or self.offset != 0.0:
+                raise ValueError("'tilted' schließt 'face' und 'offset' aus")
+            if sum(float(x) ** 2 for x in self.tilted.normal) < 1e-12:
+                raise ValueError("Flächennormale darf nicht null sein")
         if self.face is not None:
             if SK_AXIS_OF_BASE[self.base] != self.face.normal[1]:
                 raise ValueError(f"Ebene {self.base} passt nicht zur Flächennormale {self.face.normal}")

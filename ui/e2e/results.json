@@ -1,11 +1,13 @@
 [
  {
-  "id": "B-07-UI",
-  "name": "Spracheingabe: sichtbare Aufnahme, Offline-Erkennung, Korrektur, Übernahme in die Bitte an Geisto",
+  "id": "A-03-UI",
+  "name": "Skizze auf schräger Fläche und assoziativ projizierte Kreiskante",
   "status": "pass",
-  "ms": 19164,
+  "ms": 21148,
   "detail": {
-   "erkannt": "Mache die Band 2 mm dicke mache die Wand"
+   "v0": 23318.628331,
+   "v1": 23356.327442,
+   "v2": 23214.955773
   }
  }
 ]

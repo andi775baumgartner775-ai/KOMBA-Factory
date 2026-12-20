@@ -330,11 +330,12 @@ def _mode_of(op: str) -> str:
 
 
 def _sketch_step(f: Any, body: Any, env: Env, path: str, ids: list[str], pb: "PartBuild", sk: Any, key: str):
-    from .sketchgeo import resolve_plane
+    from .sketchgeo import project_sources, resolve_plane
     fr = resolve_plane(sk.plane, body, env.evaluate, path + "/plane", ids)
+    sk, projected = project_sources(sk, body, fr, path, ids)
     vals = dimension_values(sk, env.evaluate, path)
     solved = solve_sketch(sk, vals)
-    pb.sketches[key] = {"plane": fr.info(), **solved.to_dict()}
+    pb.sketches[key] = {"plane": fr.info(), **solved.to_dict(), **({"projected": projected} if projected else {})}
     if solved.status == "widersprüchlich":
         raise CadError("SKETCH_CONFLICT", f"Skizze in '{f.id}' ist widersprüchlich: keine Lösung für alle Bedingungen",
                        path=path, ids=ids + solved.conflicting[:6],

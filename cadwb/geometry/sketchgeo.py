@@ -31,21 +31,28 @@ class PlaneFrame:
     base: str
     offset: float
     out: float = 1.0  # Extrusionssinn von "normal": +1 = +Normalenachse; bei Flächen mit Normale −Achse: −1
+    axes: tuple[np.ndarray, np.ndarray, np.ndarray] | None = None  # A-03 geneigte Fläche: u, v, n (orthonormal)
 
     @property
     def u(self) -> np.ndarray:
+        if self.axes is not None:
+            return self.axes[0]
         e = np.zeros(3)
         e[BASE_AXES[self.base][0]] = 1
         return e
 
     @property
     def v(self) -> np.ndarray:
+        if self.axes is not None:
+            return self.axes[1]
         e = np.zeros(3)
         e[BASE_AXES[self.base][1]] = 1
         return e
 
     @property
     def n(self) -> np.ndarray:
+        if self.axes is not None:
+            return self.axes[2]
         e = np.zeros(3)
         e[BASE_AXES[self.base][2]] = 1
         return e
@@ -65,6 +72,8 @@ class PlaneFrame:
 
 def resolve_plane(plane: Any, body: Any, evaluate, path: str, ids: list[str]) -> PlaneFrame:
     """Ebene aus Grundebene + Versatz oder aus einer Fläche des bisherigen Körpers."""
+    if getattr(plane, "tilted", None) is not None:
+        return _tilted_frame(plane.tilted, body, path, ids)
     if plane.face is None:
         return PlaneFrame(plane.base, float(evaluate(plane.offset, path + "/offset")))
     if body is None:
@@ -94,6 +103,95 @@ def resolve_plane(plane: Any, body: Any, evaluate, path: str, ids: list[str]) ->
                        f"Keine ebene Fläche mit Normale {sel.normal} bei {'XYZ'[ax]} = {coord:g} mm am Körper",
                        path=path + "/face", ids=ids, hint="Fläche neu wählen oder Grundebene verwenden")
     return PlaneFrame(plane.base, coord, want)
+
+
+def tilted_axes(n: Any) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    n = np.asarray(n, dtype=float)
+    n = n / np.linalg.norm(n)
+    z = np.array([0.0, 0.0, 1.0])
+    u = np.cross(z, n)
+    if np.linalg.norm(u) < 1e-9:
+        u = np.array([1.0, 0.0, 0.0]) if n[2] > 0 else np.array([-1.0, 0.0, 0.0])
+    u = u / np.linalg.norm(u)
+    v = np.cross(n, u)
+    return u, v, n
+
+
+def _tilted_frame(t: Any, body: Any, path: str, ids: list[str]) -> PlaneFrame:
+    if body is None:
+        raise CadError("REFERENCE_UNRESOLVED", "Skizze auf einer Fläche braucht einen vorhandenen Körper", path=path, ids=ids)
+    want = np.asarray([float(x) for x in t.normal])
+    want = want / np.linalg.norm(want)
+    near = Vector(*[float(x) for x in t.near])
+    best = None
+    for f in body.faces():
+        if f.geom_type.name != "PLANE":
+            continue
+        nr = f.normal_at()
+        nv = np.array([nr.X, nr.Y, nr.Z])
+        if np.linalg.norm(nv - want) > 1e-6:
+            continue
+        d = float(f.distance_to(near))
+        if best is None or d < best[0]:
+            best = (d, f)
+    if best is None:
+        raise CadError("REFERENCE_UNRESOLVED",
+                       f"Keine ebene Fläche mit Normale ({', '.join(f'{x:.4g}' for x in want)}) am Körper",
+                       path=path + "/tilted", ids=ids, hint="Fläche neu wählen (Neigung geändert?) oder Grundebene verwenden")
+    c = best[1].center()
+    u, v, n = tilted_axes(want)
+    return PlaneFrame("FACE", float(np.dot([c.X, c.Y, c.Z], n)), 1.0, (u, v, n))
+
+
+def project_sources(sk: Any, body: Any, fr: PlaneFrame, path: str, ids: list[str]) -> tuple[Any, list[dict[str, Any]]]:
+    """A-03: Linien/Kreise mit `source` aus der nächstgelegenen Körperkante neu projizieren (assoziativ, unbeweglich)."""
+    if not any(getattr(e, "source", None) for e in sk.entities):
+        return sk, []
+    if body is None:
+        raise CadError("REFERENCE_UNRESOLVED", "Projektion braucht einen vorhandenen Körper", path=path, ids=ids)
+    from build123d import GeomType
+    edges = list(body.edges())
+    out_ents, report = [], []
+    for e in sk.entities:
+        src = getattr(e, "source", None)
+        if src is None:
+            out_ents.append(e)
+            continue
+        want = {"line": GeomType.LINE, "circle": GeomType.CIRCLE}.get(e.type)
+        if want is None:
+            raise CadError("SCHEMA_INVALID", f"Projektion nur für Linien und Kreise ('{e.id}')", path=path, ids=ids + [e.id])
+        near = Vector(*[float(x) for x in src.near])
+        best = None
+        for ed in edges:
+            if ed.geom_type != want:
+                continue
+            if want == GeomType.CIRCLE:
+                ax = ed.normal()
+                if abs(abs(float(np.dot([ax.X, ax.Y, ax.Z], fr.n))) - 1) > 1e-6:
+                    continue  # Kreis nicht parallel zur Ebene: Projektion wäre eine Ellipse
+            else:
+                d = ed.position_at(1) - ed.position_at(0)
+                dl = np.array([d.X, d.Y, d.Z])
+                if np.linalg.norm(dl - np.dot(dl, fr.n) * fr.n) < 1e-9:
+                    continue  # senkrecht zur Ebene: Projektion wäre ein Punkt
+            dist = float(ed.distance_to(near))
+            if best is None or dist < best[0]:
+                best = (dist, ed)
+        if best is None:
+            raise CadError("REFERENCE_UNRESOLVED", f"Projizierte Kante für '{e.id}' nicht mehr vorhanden", path=path + "/sketch",
+                           ids=ids + [e.id], hint="Projektion löschen und Kante neu wählen")
+        ed = best[1]
+        if want == GeomType.LINE:
+            a, b = ed.position_at(0), ed.position_at(1)
+            new = e.model_copy(update={"p1": tuple(round(x, 9) for x in fr.to_local([a.X, a.Y, a.Z])),
+                                       "p2": tuple(round(x, 9) for x in fr.to_local([b.X, b.Y, b.Z])), "fixed": True})
+        else:
+            c = ed.arc_center
+            new = e.model_copy(update={"center": tuple(round(x, 9) for x in fr.to_local([c.X, c.Y, c.Z])),
+                                       "r": round(float(ed.radius), 9), "fixed": True})
+        out_ents.append(new)
+        report.append({"id": e.id, "distance_to_near": round(best[0], 6)})
+    return sk.model_copy(update={"entities": out_ents}), report
 
 
 def _curves(entities: list[dict[str, Any]]) -> list[dict[str, Any]]:

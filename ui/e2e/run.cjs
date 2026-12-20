@@ -2393,6 +2393,68 @@ async function clickWorld(page, p, opts = {}) { const s = await screen(page, p);
       } finally { await sb.close(); }
     });
 
+    await test("A-03-UI", "Skizze auf schräger Fläche und assoziativ projizierte Kreiskante", async () => {
+      const dirP = init("Projektion", "empty");
+      const p = await open(browser, await start(dirP));
+      const api = (cmds) => p.evaluate(async (c) => {
+        const st = await fetch("/api/state", { headers: { "X-CAD-UI": "1" } }).then((r) => r.json());
+        return fetch("/api/commands", { method: "POST", headers: { "X-CAD-UI": "1", "Content-Type": "application/json" }, body: JSON.stringify({ base_revision: st.revision, summary: "Vorbereitung", commands: c }) }).then((r) => r.json());
+      }, cmds);
+      const r = await api([{ op: "add_parameter", id: "hx", parameter: { value: 10 } }, { op: "add_part", part: { id: "block", label: "Block", features: [
+        { id: "b", op: "box", size: [40, 30, 20] },
+        { id: "f", op: "chamfer", size: 6, edges: { type: "line", parallel: "Y", at: { x: "max", z: "max" } } },
+        { id: "h", op: "hole", diameter: 6, at: [{ ref: "hx" }, 15, 20], depth: 5 }] } }]);
+      assert(r.ok, JSON.stringify(r.errors));
+      await p.reload(); await p.waitForFunction(() => window.__cad?.viewer?.parts?.size > 0, null, { timeout: 30000 });
+      const vol = () => p.evaluate(async () => (await fetch("/api/build?quality=preview", { headers: { "X-CAD-UI": "1" } }).then((x) => x.json())).data.parts.block.metrics.volume);
+      const sk = async (x, y) => p.evaluate((pt) => window.__cad.sketch.screenOf(pt), [x, y]);
+      const clickSk = async (x, y) => { const s = await sk(x, y); await p.mouse.click(s.x, s.y); await p.waitForTimeout(120); };
+      const v0 = await vol();
+      // 1) schräge Fasenfläche: Rechtsklick → Skizze, Kreis r = 2 in der Flächenmitte, 3 mm heraus
+      await p.click("[data-testid=view-top]"); await p.waitForTimeout(400);
+      await clickWorld(p, [37, 15, 17], { button: "right" });
+      await p.click("[data-testid=ctx-sketch]");
+      await p.waitForSelector("[data-testid=sk-plane-face]");
+      const face = await p.textContent("[data-testid=sk-plane-face]");
+      assert(/Schräge Fläche/.test(face), face);
+      const s2 = Math.SQRT1_2, cu = 15, cv = -37 * s2 + 17 * s2;
+      await p.click("[data-testid=sk-tool-circle]");
+      await clickSk(cu, cv); await clickSk(cu + 2, cv);
+      await p.locator("[data-testid=sk-distance]").fill("3"); await p.locator("[data-testid=sk-distance]").press("Enter");
+      let old = await rev(p);
+      await p.click("[data-testid=sk-finish]");
+      await waitRevChange(p, old);
+      const v1 = await vol();
+      assert(Math.abs(v1 - v0 - Math.PI * 4 * 3) < 0.05, `Zapfen auf Fase ${v1 - v0}`);   // Kreis per Maus: ±Rasterfang
+      // 2) Deckfläche: Bohrungskante projizieren, 10 mm in den Körper schneiden
+      await clickWorld(p, [5, 5, 20], { button: "right" });
+      await p.click("[data-testid=ctx-sketch]");
+      await p.waitForSelector("[data-testid=sk-plane-face]");
+      await p.click("[data-testid=sk-tool-project]");
+      await p.waitForSelector("[data-testid=sk-projectable] circle");
+      const n = await p.evaluate(() => [...document.querySelectorAll("[data-testid=sk-projectable] circle")].findIndex((c) => Math.abs(Number(c.getAttribute("r")) - 3 * window.__cad.sketch.view.k) < 0.5));
+      assert(n >= 0, "Bohrungskreis projizierbar");
+      await p.locator("[data-testid=sk-projectable] circle").nth(n).dispatchEvent("pointerdown");
+      await p.selectOption("[data-testid=sk-mode]", "cut");
+      await p.selectOption("[data-testid=sk-direction]", "reverse");
+      await p.locator("[data-testid=sk-distance]").fill("10"); await p.locator("[data-testid=sk-distance]").press("Enter");
+      await p.screenshot({ path: path.join(__dirname, "projektion.png") });
+      old = await rev(p);
+      await p.click("[data-testid=sk-finish]");
+      await waitRevChange(p, old);
+      const v2 = await vol();
+      assert(Math.abs(v1 - v2 - Math.PI * 9 * 5) < 1e-3, `Bohrung vertieft ${v1 - v2}`);
+      const m = JSON.parse(fs.readFileSync(path.join(dirP, "model.json"), "utf8"));
+      const last = m.parts[0].features.at(-1);
+      assert(last.sketch.entities[0].source && last.sketch.entities[0].fixed, JSON.stringify(last.sketch.entities[0]));
+      // Bohrung verschieben: projizierter Kreis und Schnitt folgen (Volumen gleich, kein Fehler)
+      const r2 = await api([{ op: "set_parameter", id: "hx", value: 22 }]);
+      assert(r2.ok, JSON.stringify(r2.errors));
+      const b = await p.evaluate(async () => (await fetch("/api/build?quality=preview", { headers: { "X-CAD-UI": "1" } }).then((x) => x.json())).data.parts.block);
+      assert(b.ok !== false && Math.abs(b.metrics.volume - v2) < 1e-3, JSON.stringify(b.errors ?? b.metrics.volume));
+      return { v0, v1, v2 };
+    });
+
     await test("B-UI", "Geisto mit echtem lokalem Modell: Bitte -> Vorschlag -> Vergleich -> Annahme durch den Menschen -> Undo", async () => {
       const dirG = init("G Geisto", "enclosure");
       const pg = await open(browser, await start(dirG));

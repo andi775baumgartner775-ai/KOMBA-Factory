@@ -9,7 +9,7 @@ import type { Pick } from "../viewer/core";
 type Commit = (cmds: any[], summary: string) => Promise<boolean>;
 type Ent = any;
 type Con = { id: string; type: string; refs: string[]; value?: any; at?: [number, number] };
-type Tool = "select" | "line" | "rect" | "circle" | "arc" | "point";
+type Tool = "select" | "line" | "rect" | "circle" | "arc" | "point" | "project";
 type Kind = "pt" | "ln" | "cv";
 type P2 = [number, number];
 type Snap = { p: P2; ref: string | null; kind: "punkt" | "mitte" | "ursprung" | "körper" | "raster"; line?: string };
@@ -126,6 +126,12 @@ const rp = (p: P2): P2 => [round(p[0], 4), round(p[1], 4)];
 export function planeFromPick(pk: Pick, build: any): { plane: any; label: string } {
   const n = pk.localNormal;
   const ax = n.map(Math.abs).indexOf(Math.max(...n.map(Math.abs)));
+  if (Math.abs(n[ax]) < 0.99999) {
+    // A-03: geneigte ebene Fläche – Ebene folgt der Fläche (Normale + Punkt zur Auswahl)
+    const len = Math.hypot(...n);
+    return { plane: { tilted: { normal: n.map((x) => round(x / len, 9)), near: pk.localPoint.map((x) => round(x, 6)) } },
+      label: `Schräge Fläche (Normale ${n.map((x) => fmt(x / len, 3)).join(" / ")})` };
+  }
   const sign = n[ax] > 0 ? "+" : "-";
   const base = (["YZ", "XZ", "XY"] as const)[ax];
   const coord = pk.localPoint[ax];
@@ -503,7 +509,7 @@ export function SketchEditor(props: {
   // ---------------------------------------------------------------- Übernehmen
   const lines = ents.filter((e) => e.type === "line");
   const sketchData = () => ({ plane, entities: ents.map(cleanEnt), constraints: cons });
-  const blocked = solving || !res || res.status === "widersprüchlich" || !res.profiles?.length || (op === "revolve" && !axis) || (mode !== "new" && !part) || (mode === "new" && !editF && !!plane.face);
+  const blocked = solving || !res || res.status === "widersprüchlich" || !res.profiles?.length || (op === "revolve" && !axis) || (mode !== "new" && !part) || (mode === "new" && !editF && !!(plane.face || plane.tilted));
   const finish = async () => {
     const sk = sketchData();
     const prefix = mode === "new" && !editF ? "" : mode === "add" ? "add_" : mode === "cut" ? "cut_" : "";
@@ -565,6 +571,7 @@ export function SketchEditor(props: {
     return null;
   })();
   const toolHint: Record<Tool, string> = {
+    project: "Violett markierte Körperkante anklicken: sie wird assoziativ in die Ebene projiziert (folgt späteren Änderungen, unbeweglich).",
     select: "Klick wählt Punkte, Kurven, Ursprung oder Achsen (mehrfach). Punkte ziehen. Entf löscht gewählte Elemente.",
     line: chainFrom ? "Nächsten Punkt setzen. Rechtsklick oder Esc beendet die Linienkette." : "Startpunkt und Endpunkt klicken. Fast waagerecht/senkrecht wird automatisch gerade gestellt.",
     rect: "Zwei gegenüberliegende Ecken klicken.", circle: "Mittelpunkt, dann Punkt auf dem Umfang klicken.",
@@ -581,7 +588,7 @@ export function SketchEditor(props: {
         <div className="sketch-top">
           <b>{so ? `Skizze · ${so.title}` : editF ? `Skizze bearbeiten · ${editF.label ?? editF.id}` : "Neue Skizze"}</b>
           <span className="sketch-tools">
-            {([["select", "Auswahl", "A"], ["line", "Linie", "L"], ["rect", "Rechteck", "R"], ["circle", "Kreis", "K"], ["arc", "Bogen", "B"], ["point", "Punkt", ""]] as const).map(([t, l, k]) => (
+            {([["select", "Auswahl", "A"], ["line", "Linie", "L"], ["rect", "Rechteck", "R"], ["circle", "Kreis", "K"], ["arc", "Bogen", "B"], ["point", "Punkt", ""], ["project", "Kante projizieren", ""]] as const).map(([t, l, k]) => (
               <button key={t} data-testid={`sk-tool-${t}`} className={tool === t ? "on" : ""} title={k ? `Taste ${k}` : undefined} onClick={() => { setTool(t); setPending(null); setChainFrom(null); }}>{l}</button>
             ))}
             <label className="chk"><input type="checkbox" data-testid="sk-construction" checked={construction} onChange={(e) => setConstruction(e.target.checked)} /> Hilfsgeometrie</label>
@@ -609,7 +616,8 @@ export function SketchEditor(props: {
           <span className="grow" />
           <span className="sketch-plane">
             Ebene{" "}
-            {plane.face ? <span className="chip" data-testid="sk-plane-face" title="Folgt der Fläche, wenn sich der Körper ändert">Fläche {plane.face.normal} bei {plane.face.at === "max" ? "Maximum" : plane.face.at === "min" ? "Minimum" : fmt(plane.face.at)}<button className="mini" data-testid="sk-plane-base" onClick={() => setPlane({ base: plane.base, offset: 0 })} title="Grundebene verwenden">×</button></span>
+            {plane.tilted ? <span className="chip" data-testid="sk-plane-face" title="Folgt der geneigten Fläche, wenn sich der Körper ändert">Schräge Fläche ({plane.tilted.normal.map((x: number) => fmt(x, 3)).join(" / ")})<button className="mini" data-testid="sk-plane-base" onClick={() => setPlane({ base: "XY", offset: 0 })} title="Grundebene verwenden">×</button></span>
+              : plane.face ? <span className="chip" data-testid="sk-plane-face" title="Folgt der Fläche, wenn sich der Körper ändert">Fläche {plane.face.normal} bei {plane.face.at === "max" ? "Maximum" : plane.face.at === "min" ? "Minimum" : fmt(plane.face.at)}<button className="mini" data-testid="sk-plane-base" onClick={() => setPlane({ base: plane.base, offset: 0 })} title="Grundebene verwenden">×</button></span>
               : <>
                 <select data-testid="sk-plane" value={plane.base} onChange={(e) => setPlane({ ...plane, base: e.target.value })}><option value="XY">XY (oben)</option><option value="XZ">XZ (vorne)</option><option value="YZ">YZ (seitlich)</option></select>
                 <span title={`Versatz entlang ${{ XY: "Z", XZ: "Y", YZ: "X" }[plane.base as "XY"]}`}><NumField value={plane.offset ?? 0} width={56} unit="mm" onCommit={(v) => setPlane({ ...plane, offset: v })} testid="sk-offset" /></span>
@@ -650,6 +658,17 @@ export function SketchEditor(props: {
               <line className="sk-axis x" x1={0} x2={size.w} y1={o[1]} y2={o[1]} stroke={sel.includes("x_axis") ? "var(--accent)" : undefined} />
               <line className="sk-axis y" y1={0} y2={size.h} x1={o[0]} x2={o[0]} stroke={sel.includes("y_axis") ? "var(--accent)" : undefined} />
               <g className="sk-body">{(refs?.edges ?? []).map((ed: any, i: number) => <polyline key={i} points={ed.points.map((p: P2) => toScreen(p).join(",")).join(" ")} />)}</g>
+              {tool === "project" && <g className="sk-proj" data-testid="sk-projectable">{(refs?.projectable ?? []).map((pe: any, i: number) => {
+                const add = (ev: any) => {
+                  ev.stopPropagation();
+                  const id = freshId("pk", idsInUse());
+                  const g = pe.type === "line" ? { id, type: "line", p1: rp(pe.p1), p2: rp(pe.p2) } : { id, type: "circle", center: rp(pe.center), r: round(pe.r, 6) };
+                  addGeometry([{ ...g, fixed: true, ...(construction ? { construction: true } : {}), source: { near: pe.near } }], []);
+                };
+                if (pe.type === "line") { const a = toScreen(pe.p1), b = toScreen(pe.p2); return <line key={i} data-testid={`sk-proj-${i}`} x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} className={pe.in_plane ? "in" : ""} onPointerDown={add}><title>Kante projizieren (assoziativ)</title></line>; }
+                const c = toScreen(pe.center);
+                return <circle key={i} data-testid={`sk-proj-${i}`} cx={c[0]} cy={c[1]} r={pe.r * view.k} className={pe.in_plane ? "in" : ""} onPointerDown={add}><title>Kreiskante projizieren (assoziativ)</title></circle>;
+              })}</g>}
               <g className="sk-profile">{(res?.profiles ?? []).map((pr: any, i: number) => <path key={i} fillRule="evenodd" d={polyPath(pr.polygon) + pr.holes.map(polyPath).join("")} />)}</g>
               {ents.map((e) => e.type === "point" ? null : (
                 <path key={e.id} d={path(e)} className={"sk-ent" + (e.construction ? " cons" : "")} stroke={colorOf(e)} data-testid={`sk-ent-${e.id}`} />
@@ -721,7 +740,7 @@ export function SketchEditor(props: {
               </select>
             </Row>}
             {!editF && mode !== "new" && <Row label="Teil"><select data-testid="sk-part" value={part} onChange={(e) => setPart(e.target.value)}>{parts.map((p: any) => <option key={p.id} value={p.id}>{p.label} ({p.id})</option>)}</select></Row>}
-            {!editF && mode === "new" && plane.face && <div className="warnbox" data-testid="sk-face-new">Ein neues Teil hat noch keine Fläche: Grundebene wählen (× an der Fläche) oder mit einem Teil vereinigen.</div>}
+            {!editF && mode === "new" && (plane.face || plane.tilted) && <div className="warnbox" data-testid="sk-face-new">Ein neues Teil hat noch keine Fläche: Grundebene wählen (× an der Fläche) oder mit einem Teil vereinigen.</div>}
             {!editF && mode === "new" && <Row label="Bezeichnung"><input value={label} onChange={(e) => setLabel(e.target.value)} data-testid="sk-label" /></Row>}
             <Row label="Art">
               <select data-testid="sk-op" value={op} disabled={!!editF} onChange={(e) => setOp(e.target.value as any)}>
@@ -731,7 +750,7 @@ export function SketchEditor(props: {
             {op === "extrude" ? <>
               <Row label="Länge"><ExprField value={distance} resolved={typeof distance === "number" ? distance : undefined} params={params} testid="sk-distance" onChange={setDistance} /></Row>
               <Row label="Richtung"><select data-testid="sk-direction" value={direction} onChange={(e) => setDirection(e.target.value)}>
-                <option value="normal">{plane.face ? "Aus der Fläche heraus" : "Entlang der Normalen"}</option><option value="reverse">{plane.face ? "In den Körper hinein" : "Gegen die Normale"}</option><option value="symmetric">Symmetrisch (Gesamtlänge)</option>
+                <option value="normal">{plane.face || plane.tilted ? "Aus der Fläche heraus" : "Entlang der Normalen"}</option><option value="reverse">{plane.face || plane.tilted ? "In den Körper hinein" : "Gegen die Normale"}</option><option value="symmetric">Symmetrisch (Gesamtlänge)</option>
               </select></Row>
             </> : <>
               <Row label="Achse"><select data-testid="sk-axis" value={axis} onChange={(e) => setAxis(e.target.value)}><option value="">– Linie wählen –</option>{lines.map((l) => <option key={l.id} value={l.id}>{l.id}{l.construction ? " (Hilfslinie)" : ""}</option>)}</select></Row>
@@ -741,7 +760,7 @@ export function SketchEditor(props: {
             <div className="sk-finish">
               <button onClick={props.onClose}>Abbrechen</button>
               <button className="primary" data-testid="sk-finish" disabled={blocked} onClick={finish}
-                title={blocked ? (status === "widersprüchlich" ? "Skizze ist widersprüchlich" : !res?.profiles?.length ? "Kein geschlossenes Profil" : op === "revolve" && !axis ? "Drehachse wählen" : mode === "new" && plane.face ? "Ein neues Teil braucht eine Grundebene (XY, XZ, YZ)" : "") : ""}>
+                title={blocked ? (status === "widersprüchlich" ? "Skizze ist widersprüchlich" : !res?.profiles?.length ? "Kein geschlossenes Profil" : op === "revolve" && !axis ? "Drehachse wählen" : mode === "new" && (plane.face || plane.tilted) ? "Ein neues Teil braucht eine Grundebene (XY, XZ, YZ)" : "") : ""}>
                 {editF ? "Änderung übernehmen" : "Körper erzeugen"}</button>
             </div>
             </>}

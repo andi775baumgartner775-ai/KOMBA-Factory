@@ -4,6 +4,7 @@ Eingaben sind reine Daten (Modell-JSON), Ausgaben sind JSON-fähige Dicts.
 """
 from __future__ import annotations
 
+import math
 import json
 from pathlib import Path
 from typing import Any
@@ -141,7 +142,7 @@ def op_sketch_refs(model_data: dict[str, Any], part: str, plane: dict[str, Any],
             body = pb.solid
     pl = SketchPlane.model_validate(plane)
     fr = resolve_plane(pl, body, mb.env.evaluate, "plane", [part] if part else [])
-    edges, points = [], []
+    edges, points, projectable = [], [], []
     if body is not None:
         for e in body.edges():
             pts = [e.position_at(t) for t in np.linspace(0, 1, 2 if e.geom_type == GeomType.LINE else 25)]
@@ -152,13 +153,33 @@ def op_sketch_refs(model_data: dict[str, Any], part: str, plane: dict[str, Any],
             w = [v.X, v.Y, v.Z]
             if abs(float(np.dot(w, fr.n)) - fr.offset) < 1e-6:
                 points.append([round(c, 6) for c in fr.to_local(w)])
+        # A-03: projizierbare Kanten (Geraden nicht senkrecht zur Ebene, Kreise parallel zur Ebene) mit Weltpunkt für 'source'
+        for e in body.edges():
+            mid = e.position_at(0.5)
+            r6 = lambda w: [round(c, 6) for c in fr.to_local(w)]  # noqa: E731
+            if e.geom_type == GeomType.LINE:
+                a, b = e.position_at(0), e.position_at(1)
+                pa, pb2 = r6([a.X, a.Y, a.Z]), r6([b.X, b.Y, b.Z])
+                if math.hypot(pa[0] - pb2[0], pa[1] - pb2[1]) < 1e-6:
+                    continue
+                proj = {"type": "line", "p1": pa, "p2": pb2}
+            elif e.geom_type == GeomType.CIRCLE:
+                ax_ = e.normal()
+                if abs(abs(float(np.dot([ax_.X, ax_.Y, ax_.Z], fr.n))) - 1) > 1e-6:
+                    continue
+                c = e.arc_center
+                proj = {"type": "circle", "center": r6([c.X, c.Y, c.Z]), "r": round(float(e.radius), 6)}
+            else:
+                continue
+            on = all(abs(float(np.dot([q.X, q.Y, q.Z], fr.n)) - fr.offset) < 1e-6 for q in (e.position_at(0), mid, e.position_at(1)))
+            projectable.append({**proj, "near": [round(mid.X, 6), round(mid.Y, 6), round(mid.Z, 6)], "in_plane": on})
         lo, hi = _bbox(body)
         corners = [[x, y, z] for x in (lo[0], hi[0]) for y in (lo[1], hi[1]) for z in (lo[2], hi[2])]
         loc = np.array([fr.to_local(c) for c in corners])
         extent = {"min": loc.min(axis=0).round(6).tolist(), "max": loc.max(axis=0).round(6).tolist()}
     else:
         extent = None
-    return {"plane": fr.info(), "edges": edges, "points": points, "extent": extent}
+    return {"plane": fr.info(), "edges": edges, "points": points, "extent": extent, "projectable": projectable[:400]}
 
 
 def _world(mb: ModelBuild, part: str, mode: str) -> Any:

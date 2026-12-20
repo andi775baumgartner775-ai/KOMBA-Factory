@@ -397,3 +397,7 @@ kbd { font: 11px var(--font-mono); background: var(--panel-2); border: 1px solid
 @keyframes recblink { 50% { opacity: .3; } }
 .speech-level { display: inline-block; width: 60px; height: 6px; background: var(--line, #ddd); border-radius: 3px; overflow: hidden; }
 .speech-level > span { display: block; height: 100%; background: #d9534f; }
+
+.sk-proj line, .sk-proj circle { stroke: #7a5cc8; stroke-width: 6; stroke-opacity: .35; fill: none; cursor: copy; pointer-events: stroke; }
+.sk-proj .in { stroke-dasharray: none; }
+.sk-proj line:hover, .sk-proj circle:hover { stroke-opacity: .8; }

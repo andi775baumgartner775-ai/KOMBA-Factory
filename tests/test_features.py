@@ -1,6 +1,8 @@
 """A-07 bis A-11, A-16: Senkung, gekrümmte Kanten, Wandung, Muster, Spiegeln, Sweep, Loft, Unterdrücken, Rücksprung."""
 import math
 
+import numpy as np
+
 import pytest
 
 from cadwb.core.errors import CadError
@@ -337,3 +339,63 @@ def test_timeline_branches_create_switch_back_and_validate():
     from cadwb.geometry.build import resolve_part
     env = validate_semantics(m4)
     assert resolve_part(m4.parts[0], env) == resolve_part(apply_commands(m4, [{"op": "timeline_branch", "part": "t", "action": "rename", "label": "Haupt"}]).parts[0], env)
+
+
+# ---------------------------------------------------------------- A-03 geneigte Flächen, assoziative Projektion
+
+def _circle_sketch(c, r, plane, **extra):
+    return {"plane": plane, "entities": [{"id": "k", "type": "circle", "center": list(c), "r": r, **extra}]}
+
+
+def test_sketch_on_inclined_face_follows_face():
+    """Fase 45° an der oberen Kante x = max; Zapfen senkrecht auf der Fasenfläche, folgt einer größeren Fase."""
+    from cadwb.geometry.sketchgeo import tilted_axes
+    s2 = math.sqrt(0.5)
+    ch = {"id": "f", "op": "chamfer", "size": {"ref": "fase"}, "edges": {"type": "line", "parallel": "Y", "at": {"x": "max", "z": "max"}}}
+    near = [38, 15, 18]
+    u, v, n = tilted_axes([s2, 0, s2])
+
+    def boss(fase):
+        # Mitte der Fasenfläche in Skizzenkoordinaten (u = Z × n = +Y, v = n × u)
+        c = np.array([40 - fase / 2, 15, 20 - fase / 2])
+        return {"id": "z", "op": "add_extrude", "distance": 4,
+                "sketch": _circle_sketch((float(c @ u), float(c @ v)), 1.5, {"tilted": {"normal": [s2, 0, s2], "near": near}})}, c
+
+    for fase in (6, 8):
+        b, c = boss(fase)
+        pb = build([BOX, ch, b], {"fase": {"value": fase}})
+        assert pb.solid is not None, pb.error
+        v_ch = V_BOX - fase * fase / 2 * 30
+        assert pb.solid.volume == pytest.approx(v_ch + math.pi * 1.5 ** 2 * 4, rel=1e-6)
+        info = pb.sketches["z"]["plane"]
+        assert info["base"] == "FACE" and info["normal"] == pytest.approx([s2, 0, s2])
+        assert info["offset"] == pytest.approx(float(c @ n), abs=1e-9)         # Ebene liegt auf der (verschobenen) Fase
+        tip = c + 4 * n                                                           # Zapfen steht senkrecht auf der Fase
+        assert any(np.allclose([f.center().X, f.center().Y, f.center().Z], tip, atol=1e-6) for f in pb.solid.faces())
+    # Fläche verschwindet (keine Fase): klare Meldung
+    b, _ = boss(6)
+    pb = build([BOX, b])
+    assert pb.error[0]["code"] == "REFERENCE_UNRESOLVED" and "Normale" in pb.error[0]["message"]
+
+
+def test_projected_edge_is_associative():
+    """Kreiskante der Bohrung in die Deckflächen-Skizze projizieren; Bohrung wandert → Projektion folgt."""
+    hole = {"id": "h", "op": "hole", "diameter": 6, "at": [{"ref": "hx"}, 15, 20], "depth": 5}
+    sk = _circle_sketch((0, 0), 1, {"base": "XY", "face": {"normal": "+Z", "at": "max"}}, source={"near": [13, 15, 20]})
+    ring = {"id": "p", "op": "cut_extrude", "distance": 10, "direction": "reverse", "sketch": sk}
+    res = []
+    for hx in (10, 25):
+        pb = build([BOX, hole, ring], {"hx": {"value": hx}})
+        assert pb.solid is not None, pb.error
+        e = next(x for x in pb.sketches["p"]["entities"] if x["id"] == "k")
+        assert e["center"] == pytest.approx([hx, 15], abs=1e-6) and e["r"] == pytest.approx(3) and e["fixed"]
+        assert pb.sketches["p"]["projected"][0]["id"] == "k"
+        # projizierter Kreis vertieft die Bohrung auf 10 mm: Volumen und Lage folgen der Bohrung
+        assert pb.solid.volume == pytest.approx(V_BOX - math.pi * 9 * 10, rel=1e-6)
+        floor = [f for f in pb.solid.faces() if abs(f.center().Z - 10) < 1e-6 and f.geom_type.name == "PLANE" and abs(f.normal_at().Z) > 0.999]
+        assert floor and floor[0].center().X == pytest.approx(hx, abs=1e-6)
+        res.append(e["center"])
+    assert res[0] != res[1]
+    # Kante verschwindet: klare Meldung statt stiller Schnappschuss
+    pb = build([BOX, ring])
+    assert pb.error[0]["code"] == "REFERENCE_UNRESOLVED" and "Projizierte Kante" in pb.error[0]["message"]
