@@ -1,0 +1,171 @@
+..................F..................s......F.......FFF..F....F..        [100%]
+================================== FAILURES ===================================
+_________________ test_examples_are_valid_and_match_templates _________________
+
+    def test_examples_are_valid_and_match_templates():
+        enc = parse_model(loads_strict((EX / "enclosure" / "model.json").read_text("utf-8")))
+>       assert revision_of(enc) == revision_of(parse_model(TEMPLATES["enclosure"]()))
+E       AssertionError: assert 'rabf0f871b0359af7' == 'r51b0459c182427c2'
+E         
+E         - r51b0459c182427c2
+E         + rabf0f871b0359af7
+
+tests\test_examples.py:25: AssertionError
+_______________________ test_windows_path_length_guard ________________________
+
+make_project = <function make_project.<locals>._make at 0x0000014783D811C0>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x0000014782154AD0>
+
+    def test_windows_path_length_guard(make_project, monkeypatch):
+        """Zu lange Ausgabepfade (Windows MAX_PATH) werden vor dem Schreiben klar abgewiesen, nichts entsteht."""
+        from cadwb.core.errors import CadError
+        from cadwb.service import paths
+        p = make_project("plate")
+        monkeypatch.setenv("CADWB_CHECK_PATH_LENGTH", "1")
+        monkeypatch.setattr(paths, "WIN_MAX_PATH", len(str(p.root)) + 20)
+        with pytest.raises(CadError) as e:
+            p.export(None, ["stl", "step"], False, True)
+>       assert e.value.code == "INVALID_PATH" and "kuerzeren Ort" in e.value.issues[0].hint
+E       AssertionError: assert ('INVALID_PATH' == 'INVALID_PATH'
+E         
+E           INVALID_PATH and 'kuerzeren Ort' in 'Projektordner an einen kürzeren Ort verschieben, z. B. C:\\CAD\\<Projekt>')
+E        +  where 'Projektordner an einen kürzeren Ort verschieben, z. B. C:\\CAD\\<Projekt>' = Issue(code='INVALID_PATH', message='Ausgabepfad wäre 162 Zeichen lang (Windows-Grenze 128)', path='r7852c32945b980f9', ids=[], hint='Projektordner an einen kürzeren Ort verschieben, z. B. C:\\CAD\\<Projekt>').hint
+
+tests\test_geometry_project.py:414: AssertionError
+_________________ test_path_length_uses_real_names_and_suffix _________________
+
+make_project = <function make_project.<locals>._make at 0x0000014783D83880>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x0000014784552570>
+
+    def test_path_length_uses_real_names_and_suffix(make_project, monkeypatch):
+        """Grenze exakt mit tatsaechlichen Dateinamen, Temp-Namen und Suffix '-N'; nichts wird angelegt."""
+        from cadwb.service import paths
+        p = make_project("enclosure")
+        monkeypatch.setenv("CADWB_CHECK_PATH_LENGTH", "1")
+        names = export_file_names(["case", "lid"], ["stl", "step"], False)
+        first = len(str(paths.canonical(p.root / "exports").parent)) + len("/exports/") + len(p.revision) + 1 + \
+            max(len(n) + TMP_EXTRA for n in names)
+        monkeypatch.setattr(paths, "WIN_MAX_PATH", first - 1)
+        with pytest.raises(CadError) as e:
+            p.export(None, ["stl", "step"], False, True)
+>       assert e.value.code == "INVALID_PATH" and "kuerzeren Ort" in e.value.issues[0].hint
+E       AssertionError: assert ('INVALID_PATH' == 'INVALID_PATH'
+E         
+E           INVALID_PATH and 'kuerzeren Ort' in 'Projektordner an einen kürzeren Ort verschieben, z. B. C:\\CAD\\<Projekt>')
+E        +  where 'Projektordner an einen kürzeren Ort verschieben, z. B. C:\\CAD\\<Projekt>' = Issue(code='INVALID_PATH', message='Ausgabepfad wäre 162 Zeichen lang (Windows-Grenze 161)', path='r51b0459c182427c2', ids=[], hint='Projektordner an einen kürzeren Ort verschieben, z. B. C:\\CAD\\<Projekt>').hint
+
+tests\test_output_safety.py:218: AssertionError
+________________________ test_os_errors_are_classified ________________________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001478215B5C0>
+tmp_path = WindowsPath('C:/Users/andi7/AppData/Local/Temp/pytest-of-andi7/pytest-132/test_os_errors_are_classified0')
+
+    def test_os_errors_are_classified(monkeypatch, tmp_path):
+        monkeypatch.setenv("CADWB_CHECK_PATH_LENGTH", "1")
+        long_target = tmp_path / ("x" * 300)
+        assert os_error_to_cad(OSError(errno.ENAMETOOLONG, "zu lang"), tmp_path / "a", "t").code == "INVALID_PATH"
+        assert os_error_to_cad(FileNotFoundError(2, "fehlt"), long_target, "t").code == "INVALID_PATH"
+        e = os_error_to_cad(FileNotFoundError(2, "fehlt"), long_target, "t")
+>       assert "kuerzeren Ort" in e.issues[0].hint
+E       AssertionError: assert 'kuerzeren Ort' in 'Projektordner an einen kürzeren Ort verschieben, z. B. C:\\CAD\\<Projekt>'
+E        +  where 'Projektordner an einen kürzeren Ort verschieben, z. B. C:\\CAD\\<Projekt>' = Issue(code='INVALID_PATH', message='t: Pfad ist zu lang (392 Zeichen)', path='xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx...xxxxxxxxxxxxxxxxxxxxxxxxxxx', ids=[], hint='Projektordner an einen kürzeren Ort verschieben, z. B. C:\\CAD\\<Projekt>').hint
+
+tests\test_output_safety.py:236: AssertionError
+__________________ test_create_project_too_long_path_windows __________________
+
+tmp_path = WindowsPath('C:/Users/andi7/AppData/Local/Temp/pytest-of-andi7/pytest-132/test_create_project_too_long_p0')
+
+    @pytest.mark.skipif(sys.platform != "win32", reason="nur Windows ohne Langpfade")
+    def test_create_project_too_long_path_windows(tmp_path):
+        import winreg
+        try:
+            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SYSTEM\CurrentControlSet\Control\FileSystem") as k:
+                enabled = winreg.QueryValueEx(k, "LongPathsEnabled")[0]
+        except OSError:
+            enabled = 0
+        if enabled:
+            pytest.skip("Langpfade sind aktiviert")
+        target = tmp_path / ("x" * 120) / ("y" * 120)
+        with pytest.raises(CadError) as e:
+            create_project(target, "plate")
+>       assert e.value.code == "INVALID_PATH" and "kuerzeren Ort" in e.value.issues[0].hint
+E       AssertionError: assert ('INVALID_PATH' == 'INVALID_PATH'
+E         
+E           INVALID_PATH and 'kuerzeren Ort' in 'Projektordner an einen kürzeren Ort verschieben, z. B. C:\\CAD\\<Projekt>')
+E        +  where 'Projektordner an einen kürzeren Ort verschieben, z. B. C:\\CAD\\<Projekt>' = Issue(code='INVALID_PATH', message='Projektordner anlegen: Pfad ist zu lang (334 Zeichen)', path='yyyyyyyyyyyyyyyyyyyy...yyyyyyyyyyyyyyyyyyyyyyyyyyy', ids=[], hint='Projektordner an einen kürzeren Ort verschieben, z. B. C:\\CAD\\<Projekt>').hint
+
+tests\test_output_safety.py:255: AssertionError
+_______________________ test_changes_token_for_live_ui ________________________
+
+svc = (<cadwb.service.app.State object at 0x0000014783F3A2D0>, <starlette.testclient.TestClient object at 0x0000014783F286B0>)
+
+    def test_changes_token_for_live_ui(svc):
+        """0.1.1: /api/changes meldet neue Agentenvorschlaege und Pins ohne Geometrie; Revision nur bei Modellaenderung."""
+        st, c = svc
+        cli = TestClient(c.app, base_url=BASE, headers={"X-CAD-Token": st.cli_token})
+        s0 = c.get("/api/state").json()
+        t0 = c.get("/api/changes").json()["data"]
+>       assert t0 == s0["data"]["changes"] and t0["revision"] == s0["revision"]
+E       AssertionError: assert ({'revision': ...': None}, ...} == {'revision': ...0f65509277c3'}
+E         
+E         Omitting 3 identical items, use -vv to show
+E         Left contains 2 more items:
+E         {'print': None,
+E          'tasks': {'geisto': 'bereit',
+E                    'geisto_mode': None,
+E                    'slice': 'leer',
+E                    'slice_step': None}}
+E         Use -v to get more diff)
+
+tests\test_service.py:85: AssertionError
+_______________________ test_launcher_and_cli_roundtrip _______________________
+
+tmp_path = WindowsPath('C:/Users/andi7/AppData/Local/Temp/pytest-of-andi7/pytest-132/test_launcher_and_cli_roundtri0')
+
+    def test_launcher_and_cli_roundtrip(tmp_path):
+        """Echter Start des Dienstes, CLI findet die Instanz ueber die Laufzeitdatei, Beenden schliesst alles."""
+        env = dict(os.environ)
+        root = create_project(tmp_path / "Start Test", "plate")
+        proc = subprocess.Popen([sys.executable, "-m", "cadwb.service.launcher", str(root), "--no-browser", "--print-url"],
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env)
+        try:
+            url = proc.stdout.readline().strip()
+            assert url.startswith("http://127.0.0.1:")
+            out = subprocess.run([sys.executable, "-m", "cadwb.cli.main", "--json", "-C", str(root), "context"],
+                                 capture_output=True, text=True, env=env, timeout=120)
+            assert out.returncode == 0, out.stderr
+            assert "Verbunden mit laufender App" in out.stderr
+            d = json.loads(out.stdout)
+            assert d["ok"] and d["data"]["parts"][0]["id"] == "plate"
+            # Systemproxy (Firmennetz) darf den Loopback-Aufruf samt CLI-Schluessel nie umleiten
+            penv = {k: v for k, v in env.items() if k.lower() != "no_proxy"}
+            penv.update({"HTTP_PROXY": "http://127.0.0.1:9", "http_proxy": "http://127.0.0.1:9"})
+            out = subprocess.run([sys.executable, "-m", "cadwb.cli.main", "--json", "-C", str(root), "context"],
+                                 capture_output=True, text=True, env=penv, timeout=120)
+            assert out.returncode == 0 and "Verbunden mit laufender App" in out.stderr, out.stdout + out.stderr
+            # Sperre wird von der App gehalten
+            from cadwb.core.errors import CadError
+            from cadwb.service.project import Project
+            from cadwb.service.worker import InProcessEngine
+            with pytest.raises(CadError):
+                Project(root, InProcessEngine())
+            # Zweiter Start fuer dasselbe Projekt: keine zweite Schreibinstanz, Hinweis auf die laufende App
+            second = subprocess.run([sys.executable, "-m", "cadwb.service.launcher", str(root), "--no-browser"],
+                                    capture_output=True, text=True, env=env, timeout=120)
+>           assert second.returncode == 0 and "bereits geoeffnet" in second.stdout, second.stderr
+E           AssertionError: 
+E           assert (0 == 0 and 'bereits geoeffnet' in 'Projekt ist bereits geÃ¶ffnet: http://127.0.0.1:59644\n')
+E            +  where 0 = CompletedProcess(args=['C:\\Users\\andi7\\Desktop\\KOMBA FACTORY\\KOMBA Factory Entwicklung\\.venv\\Scripts\\python.ex...tart Test', '--no-browser'], returncode=0, stdout='Projekt ist bereits geÃ¶ffnet: http://127.0.0.1:59644\n', stderr='').returncode
+E            +  and   'Projekt ist bereits geÃ¶ffnet: http://127.0.0.1:59644\n' = CompletedProcess(args=['C:\\Users\\andi7\\Desktop\\KOMBA FACTORY\\KOMBA Factory Entwicklung\\.venv\\Scripts\\python.ex...tart Test', '--no-browser'], returncode=0, stdout='Projekt ist bereits geÃ¶ffnet: http://127.0.0.1:59644\n', stderr='').stdout
+
+tests\test_service.py:221: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_examples.py::test_examples_are_valid_and_match_templates - ...
+FAILED tests/test_geometry_project.py::test_windows_path_length_guard - Asser...
+FAILED tests/test_output_safety.py::test_path_length_uses_real_names_and_suffix
+FAILED tests/test_output_safety.py::test_os_errors_are_classified - Assertion...
+FAILED tests/test_output_safety.py::test_create_project_too_long_path_windows
+FAILED tests/test_service.py::test_changes_token_for_live_ui - AssertionError...
+FAILED tests/test_service.py::test_launcher_and_cli_roundtrip - AssertionError: 
+SKIPPED [1] tests\test_geometry_project.py:338: Symlinks nicht verfuegbar
+7 failed, 57 passed, 1 skipped in 88.46s (0:01:28)
