@@ -1,14 +1,26 @@
 [
  {
-  "id": "E-UI",
-  "name": "Drucken: Profil wählen, Schnellprüfung mit Overlay, echte Schichtberechnung, Schichtansicht, Veraltung nach Drehen",
+  "id": "A04",
+  "name": "Deckel pinnen, Spiel 0,25 vorschlagen, prüfen, verwerfen",
   "status": "pass",
-  "ms": 26276,
+  "ms": 7737,
   "detail": {
-   "layers": 100,
-   "support_off": "Prognose: nötig laut Schnellprüfung · Tatsächlich: keine",
-   "support_on": "Prognose: nötig laut Schnellprüfung · Tatsächlich: erzeugt ab z = 0,2 mm",
-   "overlay_meshes": 5
+   "rim_new": [
+    75.5,
+    45.5
+   ],
+   "proposal": "p-20261220-161604-885f"
+  }
+ },
+ {
+  "id": "B-18",
+  "name": "Abnahme B: Pin + Strg-Auswahl + Leertaste an Geisto (lokales Ersatzmodell) und externer CLI-Agent am selben Pin; Mensch ändert Maß -> beide veraltet; neuer Vorschlag angenommen + Undo; Autonom: Konflikt vorab, zwei Varianten, Vergleich",
+  "status": "pass",
+  "ms": 26249,
+  "detail": {
+   "varianten": " Variante A: Außenmaß vergrößernVariante B: Wand dünnerinner_w76 → 8076 → 80rim_in_w72,4 → 76,472,4 → 76,4rim_out_w75,6 → 79,675,6 → 79,6width80 → 8480 → 82inner_d–51 → 53rim_in_d–47,4 → 49,4rim_off–2",
+   "ergebnis": "Ergebnis (Bewertung der App, nicht des Modells): nicht belegt",
+   "modellaufrufe": 10
   }
  }
 ]

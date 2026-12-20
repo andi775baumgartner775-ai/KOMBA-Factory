@@ -112,6 +112,8 @@ def diff(old: Model, new: Model, b_old: dict[str, Any], b_new: dict[str, Any], r
             e["volume_new"] = bb["metrics"]["volume"]
         if "volume_old" in e and "volume_new" in e:
             e["volume_delta"] = round(e["volume_new"] - e["volume_old"], 6)
+        if "size_old" in e and "size_new" in e:
+            e["size_delta"] = [round(b_ - a_, 6) for a_, b_ in zip(e["size_old"], e["size_new"])]
         if "assembly_metrics" in ba and "assembly_metrics" in bb:
             e["assembly_bbox_old"] = ba["assembly_metrics"]["bbox"]
             e["assembly_bbox_new"] = bb["assembly_metrics"]["bbox"]
@@ -124,6 +126,27 @@ def diff(old: Model, new: Model, b_old: dict[str, Any], b_new: dict[str, Any], r
         for c in r_new["checks"]:
             if c["status"] in ("warn", "fail", "error") and old_status.get(c["id"]) != c["status"]:
                 new_warn.append({"id": c["id"], "status": c["status"], "message": c.get("message", "")})
+    # B-15: Anforderungen und Prüfstatus vorher/nachher (beide Richtungen, nicht nur neue Warnungen)
+    co = {c["id"]: c for c in (r_old or {}).get("checks", [])}
+    cn = {c["id"]: c for c in (r_new or {}).get("checks", [])}
+    rank = {"pass": 0, "unknown": 1, "warn": 2, "fail": 3, "error": 4}
+    reqs = []
+    for rid in [x for x in co if x.startswith("req.")] + [x for x in cn if x.startswith("req.") and x not in co]:
+        a_, b_ = co.get(rid), cn.get(rid)
+        reqs.append({"id": rid[4:], "label": (b_ or a_ or {}).get("label"), "limit": (b_ or a_ or {}).get("limit"),
+                     "hard": (b_ or a_ or {}).get("hard"),
+                     "old_value": (a_ or {}).get("value"), "new_value": (b_ or {}).get("value"),
+                     "old_status": (a_ or {}).get("status"), "new_status": (b_ or {}).get("status")})
+    changed_checks = []
+    if r_old is not None and r_new is not None:
+        for cid in list(co) + [x for x in cn if x not in co]:
+            a_, b_ = co.get(cid), cn.get(cid)
+            sa, sb = (a_ or {}).get("status"), (b_ or {}).get("status")
+            if sa != sb:
+                trend = ("neu" if a_ is None else "entfallen" if b_ is None
+                         else "verbessert" if rank.get(sb, 9) < rank.get(sa, 9) else "verschlechtert")
+                changed_checks.append({"id": cid, "label": (b_ or a_ or {}).get("label") or cid, "old": sa, "new": sb, "trend": trend,
+                                       "message": (b_ or {}).get("message", "")})
     locks_old = {k: (v.locked, v.min, v.max) for k, v in old.parameters.items()}
     locks_new = {k: (v.locked, v.min, v.max) for k, v in new.parameters.items()}
     locks_unchanged = all(locks_new.get(k) == v for k, v in locks_old.items())
@@ -144,6 +167,9 @@ def diff(old: Model, new: Model, b_old: dict[str, Any], b_new: dict[str, Any], r
         "requirements_unchanged": [r.model_dump() for r in old.requirements] == [r.model_dump() for r in new.requirements],
         "settings_unchanged": dump_model(old).get("settings") == dump_model(new).get("settings"),
         "check_summary_new": (r_new or {}).get("summary"),
+        "check_summary_old": (r_old or {}).get("summary"),
+        "requirements": reqs, "checks_changed": changed_checks,
+        "checks_available": r_old is not None and r_new is not None,
         "note": "Vergleich über Parameter, Außenmaße und Volumen. Keine volumetrische Differenzbildung.",
     }
 

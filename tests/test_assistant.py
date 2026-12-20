@@ -309,3 +309,28 @@ def test_stale_proposal_rebuild_keeps_user_change_and_agent_rights(tmp_path, wor
         assert m["parameters"]["width"]["value"] == 90 and m["parameters"]["depth"]["value"] == 60
     finally:
         st.project.close()
+
+
+def test_diff_shows_requirements_checks_and_size_deltas(tmp_path, worker, fake_llm):
+    """B-15: Vorher/Nachher mit Maßdifferenzen je Achse, Teil hinzu, Anforderungen alt/neu, Prüfstatus in beide Richtungen."""
+    st, c, agent = _svc(tmp_path, worker, fake_llm)
+    try:
+        rev = agent.get("/api/context").json()["data"]["revision"]
+        body = {"base_revision": rev, "summary": "breiter, Rand zu hoch, Halter neu", "commands": [
+            {"op": "set_parameter", "id": "width", "value": 90},
+            {"op": "set_parameter", "id": "rim_h", "value": 30},
+            {"op": "add_part", "part": {"id": "halter", "label": "Halter", "features": [{"id": "b", "op": "box", "size": [10, 10, 5]}]}}]}
+        pr = agent.post("/api/proposals", json=body).json()
+        assert pr["ok"], pr
+        d = c.get(f"/api/diff?proposal={pr['data']['id']}").json()["data"]
+        parts = {p["id"]: p for p in d["parts"]}
+        assert parts["case"]["size_delta"] == [10, 0, 0] and parts["halter"]["change"] == "added"
+        reqs = {r["id"]: r for r in d["requirements"]}
+        assert reqs["rim_inner_positive"]["old_value"] == pytest.approx(72.4) and reqs["rim_inner_positive"]["new_value"] == pytest.approx(82.4)
+        rf = reqs["rim_fits_height"]
+        assert rf["old_status"] == "pass" and rf["new_status"] in ("fail", "warn")
+        ch = {x["id"]: x for x in d["checks_changed"]}
+        assert ch["req.rim_fits_height"]["trend"] == "verschlechtert" and d["checks_available"]
+        assert d["check_summary_old"]["pass"] > d["check_summary_new"]["pass"]
+    finally:
+        st.project.close()

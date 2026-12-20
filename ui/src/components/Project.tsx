@@ -247,8 +247,19 @@ export function ProposalPanel(props: {
           <div className="small">Ursprung: {d.proposal.origin} · Basis {d.proposal.base_revision} → {d.proposal.result_revision}</div>
           {d.parameters.length > 0 && <table className="small"><thead><tr><th>Parameter</th><th>alt</th><th>neu</th></tr></thead>
             <tbody>{d.parameters.map((p: any) => <tr key={p.id} data-testid={`diff-param-${p.id}`}><td>{p.id}{p.derived ? " (abgel.)" : ""}</td><td>{fmt(p.old)}</td><td><b>{fmt(p.new)}</b></td></tr>)}</tbody></table>}
-          <table className="small"><thead><tr><th>Teil</th><th>Änderung</th><th>Außenmaß neu</th><th>ΔV mm³</th></tr></thead>
-            <tbody>{d.parts.map((p: any) => <tr key={p.id} data-testid={`diff-part-${p.id}`}><td>{p.id}</td><td>{({ unchanged: "unverändert", geometry: "Geometrie", definition: "Definition", added: "neu", removed: "entfernt" } as any)[p.change]}</td><td>{p.size_new?.map((x: number) => fmt(x)).join(" × ")}</td><td>{p.volume_delta != null ? fmt(p.volume_delta, 2) : ""}</td></tr>)}</tbody></table>
+          <table className="small"><thead><tr><th>Teil</th><th>Änderung</th><th>Außenmaß neu (Δ)</th><th>ΔV mm³</th></tr></thead>
+            <tbody>{d.parts.map((p: any) => <tr key={p.id} data-testid={`diff-part-${p.id}`} className={p.change === "added" ? "ok" : p.change === "removed" ? "bad" : ""}>
+              <td>{p.change === "added" ? "＋ " : p.change === "removed" ? "− " : ""}{p.id}</td>
+              <td>{({ unchanged: "unverändert", geometry: "Geometrie", definition: "Definition", added: "neu", removed: "entfernt" } as any)[p.change]}</td>
+              <td>{(p.size_new ?? p.size_old)?.map((x: number, i: number) => <span key={i}>{i ? " × " : ""}{fmt(x)}{p.size_delta && Math.abs(p.size_delta[i]) > 1e-6 ? <b className="delta"> ({p.size_delta[i] > 0 ? "+" : ""}{fmt(p.size_delta[i])})</b> : null}</span>)}</td>
+              <td>{p.volume_delta != null ? fmt(p.volume_delta, 2) : ""}</td></tr>)}</tbody></table>
+          {d.requirements?.length > 0 && <table className="small" data-testid="diff-reqs"><thead><tr><th>Anforderung</th><th>vorher</th><th>nachher</th></tr></thead>
+            <tbody>{d.requirements.map((r: any) => <tr key={r.id} data-testid={`diff-req-${r.id}`}><td title={r.limit}>{r.label}{r.hard ? "" : " (weich)"}</td>
+              <td className={r.old_status === "pass" ? "" : "bad"}>{r.old_value != null ? fmt(r.old_value) : "–"} {r.old_status === "pass" ? "✓" : r.old_status ?? ""}</td>
+              <td className={r.new_status === "pass" ? "" : "bad"}><b>{r.new_value != null ? fmt(r.new_value) : "–"}</b> {r.new_status === "pass" ? "✓" : r.new_status ?? ""}</td></tr>)}</tbody></table>}
+          {d.checks_available ? <div className="small" data-testid="diff-checks">Prüfstatus: {d.check_summary_old?.pass ?? 0} → {d.check_summary_new?.pass ?? 0} bestanden
+            {d.checks_changed?.length ? <ul>{d.checks_changed.map((c: any) => <li key={c.id} className={c.trend === "verschlechtert" || (c.trend === "neu" && c.new !== "pass") ? "bad" : ""} data-testid={`diff-check-${c.id}`}>{c.label}: {c.old ?? "–"} → {c.new ?? "–"} ({c.trend})</li>)}</ul> : " · keine Statusänderung"}</div>
+            : <div className="small muted">Prüfstatus vorher/nachher nicht belegt (Bericht nicht verfügbar).</div>}
           {d.features.length > 0 && <div className="small">Features: {d.features.map((f: any) => `${f.part}/${f.feature} (${f.change})`).join(", ")}</div>}
           <div className="small">{d.locks_unchanged && d.requirements_unchanged && d.settings_unchanged ? "Sperren, Anforderungen und Einstellungen unverändert" : <span className="bad">Sperren/Anforderungen verändert!</span>}{d.locked_parameters.length ? ` (gesperrt: ${d.locked_parameters.join(", ")})` : ""}</div>
           {d.new_warnings.length > 0 && <div className="warnbox">{d.new_warnings.map((w: any) => <div key={w.id}>{w.status}: {w.message || w.id}</div>)}</div>}
