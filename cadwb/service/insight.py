@@ -146,3 +146,79 @@ def diff(old: Model, new: Model, b_old: dict[str, Any], b_new: dict[str, Any], r
         "check_summary_new": (r_new or {}).get("summary"),
         "note": "Vergleich über Parameter, Außenmaße und Volumen. Keine volumetrische Differenzbildung.",
     }
+
+
+# ---------------------------------------------------------------- A-17 Teil aus anderer Version übernehmen
+
+def _refs(obj: Any, out: set[str]) -> set[str]:
+    if isinstance(obj, dict):
+        if len(obj) == 1 and "ref" in obj and isinstance(obj["ref"], str):
+            out.add(obj["ref"])
+        else:
+            for v in obj.values():
+                _refs(v, out)
+    elif isinstance(obj, list):
+        for v in obj:
+            _refs(v, out)
+    return out
+
+
+def adopt_plan(src: Model, cur: Model, part_id: str) -> dict[str, Any]:
+    """Befehle, um Teil `part_id` aus `src` in `cur` zu übernehmen, mit Abhängigkeitsprüfung.
+
+    Fehlende Parameter werden mit ihrer Definition aus `src` angelegt; vorhandene, abweichende Parameter
+    bleiben unverändert (Warnung), denn Werte und Sperren im aktuellen Stand haben Vorrang.
+    """
+    from ..core.errors import CadError
+    sp = next((p for p in src.parts if p.id == part_id), None)
+    if sp is None:
+        raise CadError("NOT_FOUND", f"Teil '{part_id}' existiert in der Vergleichsversion nicht", ids=[part_id])
+    sd = dump_model(src)
+    part = next(p for p in sd["parts"] if p["id"] == part_id)
+    need = _refs(part, set())
+    todo, seen = list(need), set()
+    while todo:  # abgeleitete Parameter ziehen ihre Quellen nach
+        pid = todo.pop()
+        if pid in seen:
+            continue
+        seen.add(pid)
+        sdef = sd["parameters"].get(pid)
+        if sdef and sdef.get("expr") is not None:
+            for r in _refs(sdef["expr"], set()):
+                if r not in seen:
+                    todo.append(r)
+    cd = dump_model(cur)
+    cmds: list[dict[str, Any]] = []
+    deps: list[dict[str, Any]] = []
+    order = [k for k in sd["parameters"] if k in seen]  # Reihenfolge der Quelle, Quellen vor Ableitungen
+    added = []
+    for pid in order:
+        sdef, cdef = sd["parameters"][pid], cd["parameters"].get(pid)
+        if cdef is None:
+            added.append(pid)
+            deps.append({"parameter": pid, "status": "fehlt", "action": "wird angelegt", "source": sdef})
+        elif sdef != cdef:
+            deps.append({"parameter": pid, "status": "abweichend", "action": "bleibt wie im aktuellen Stand",
+                         "source": sdef, "current": cdef})
+        else:
+            deps.append({"parameter": pid, "status": "gleich", "action": "keine"})
+    # Abgeleitete Parameter erst, wenn ihre Quellen existieren
+    pending = list(added)
+    while pending:
+        progressed = False
+        for pid in list(pending):
+            e = sd["parameters"][pid].get("expr")
+            if e is None or all(r in cd["parameters"] or r not in pending for r in _refs(e, set())):
+                cmds.append({"op": "add_parameter", "id": pid, "parameter": sd["parameters"][pid]})
+                pending.remove(pid)
+                progressed = True
+        if not progressed:
+            raise CadError("REF_CYCLE", "Parameter der Vergleichsversion bilden einen Zyklus", ids=pending)
+    exists = any(p.id == part_id for p in cur.parts)
+    if exists:
+        cmds.append({"op": "remove_part", "id": part_id})
+    cmds.append({"op": "add_part", "part": part})
+    cur_part = next((p for p in cd["parts"] if p["id"] == part_id), None)
+    return {"part": part_id, "replaces": exists, "unchanged": cur_part == part, "commands": cmds, "dependencies": deps,
+            "warnings": [f"Parameter '{d['parameter']}' weicht ab und bleibt wie im aktuellen Stand" for d in deps
+                         if d["status"] == "abweichend"]}

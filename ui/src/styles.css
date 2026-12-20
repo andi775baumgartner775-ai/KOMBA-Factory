@@ -250,3 +250,9 @@ kbd { font: 11px var(--font-mono); background: var(--panel-2); border: 1px solid
 .tl-marker { color: var(--accent); font-weight: 700; padding: 0 2px; }
 .chkgrid { display: flex; flex-wrap: wrap; gap: 4px 12px; }
 .chkgrid label { display: inline-flex; gap: 4px; align-items: center; }
+.failbanner { position: absolute; left: 12px; top: 12px; max-width: 60%; background: var(--bad-soft); color: var(--bad-ink); border: 1px solid var(--bad-line); border-radius: var(--radius-s); padding: 6px 10px; font-size: 12px; z-index: 5; }
+.tbl { border-collapse: collapse; width: 100%; font-size: 12px; margin: 6px 0; }
+.tbl th, .tbl td { text-align: left; padding: 3px 6px; border-bottom: 1px solid var(--line); }
+.explode { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; margin-left: 8px; }
+.explode input { width: 90px; }
+.explodehint { position: absolute; left: 50%; transform: translateX(-50%); bottom: 44px; font-size: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-s); padding: 3px 8px; }

@@ -3,7 +3,7 @@ import { api, ApiFailure, type ApiError } from "./api";
 import { ViewerCore, type BuildData, type Pick, type Section } from "./viewer/core";
 import { ParamList, Properties, Report, Timeline, Tree, type Selection } from "./components/Panels";
 import { AddParamDialog, DuplicateDialog, EdgeOpDialog, ExtrudeDialog, HoleDialog, MoveDialog, PrimitiveDialog } from "./components/Tools";
-import { Errors, ExportDialog, NotesDialog, Palette, PinDialog, ProjectDialog, ProposalPanel, SettingsDialog, StartScreen, TestfitDialog, VariantDialog } from "./components/Project";
+import { Errors, ExportDialog, NotesDialog, Palette, PinDialog, ProjectDialog, ProposalPanel, SettingsDialog, StartScreen, TestfitDialog, VariantDialog, VersionsDialog } from "./components/Project";
 import { fmt } from "./util";
 import { SketchEditor } from "./components/Sketch";
 import { MirrorDialog, PatternDialog, ShellDialog, SweepLoftDialog } from "./components/Features";
@@ -13,7 +13,7 @@ import { CHECK_COLORS, FEATURE_COLORS, PrintPanel, type PrintViewState } from ".
 type DialogState =
   | null | { t: "project"; mode: "open" | "new"; template?: string } | { t: "primitive"; kind: "box" | "cylinder" }
   | { t: "extrude" } | { t: "hole" } | { t: "edgeop"; op: "fillet" | "chamfer"; part: string; selector: any } | { t: "move" }
-  | { t: "dup" } | { t: "param" } | { t: "export" } | { t: "testfit" } | { t: "settings" } | { t: "notes" } | { t: "variant" }
+  | { t: "dup" } | { t: "param" } | { t: "export" } | { t: "testfit" } | { t: "settings" } | { t: "notes" } | { t: "variant" } | { t: "versions" }
   | { t: "pin"; pick: Pick } | { t: "palette" } | { t: "help" }
   | { t: "sketch"; edit?: { part: string; feature: string } | null; pick?: Pick | null }
   | { t: "shell"; pick?: Pick | null } | { t: "pattern" } | { t: "mirror" } | { t: "sweep" } | { t: "loft" };
@@ -179,6 +179,7 @@ export default function App() {
 
   const shown: BuildData | null = activeProp && showAfter && propBuild ? propBuild : previewBuild ?? build;
   const shownModel = useMemo(() => model, [model]);
+  const [explode, setExplode] = useState(0);
   const highlight = useMemo(() => {
     if (activeProp && showAfter && diff) return new Set<string>(diff.parts.filter((p: any) => p.change !== "unchanged").map((p: any) => p.id));
     return new Set<string>();
@@ -383,6 +384,7 @@ export default function App() {
     { id: "settings", label: "Druckraum und Mindestwand", run: () => setDialog({ t: "settings" }), enabled: !!model },
     { id: "notes", label: "Drucknotizen", run: () => setDialog({ t: "notes" }), enabled: !!model },
     { id: "variant", label: "Als Variante speichern", run: () => setDialog({ t: "variant" }), enabled: !!model },
+    { id: "versions", label: "Versionen vergleichen / Teil übernehmen", run: () => setDialog({ t: "versions" }), enabled: !!model },
     { id: "reload", label: "Externen Stand neu laden", run: async () => { try { const r = await api.post("/api/reload"); setInfo(r.changed ? "Externer Stand übernommen" : "Keine externe Änderung"); refresh(); } catch (e) { if (e instanceof ApiFailure) setErrors(e.errors); } } },
     { id: "screenshot", label: "Screenshot lokal speichern", run: saveScreenshot, enabled: !!model },
     { id: "fit", label: "Alles einpassen", run: () => viewer.current?.fitAll() },
@@ -489,7 +491,11 @@ export default function App() {
             {[["1", "front", "Vorne"], ["2", "back", "Hinten"], ["3", "left", "Links"], ["4", "right", "Rechts"], ["5", "top", "Oben"], ["6", "bottom", "Unten"], ["0", "iso", "Iso"]].map(([k, v, l]) =>
               <button key={v} data-testid={`view-${v}`} title={`Taste ${k}`} onClick={() => viewer.current?.setView(v)}>{l}</button>)}
             <button onClick={() => viewer.current?.fitAll()} title="Doppelklick mittlere Maustaste">Einpassen</button>
+            <label className="explode" title="Explosionsansicht: nur Darstellung, Maße zwischen Teilen gelten nicht">Explosion
+              <input type="range" min={0} max={2} step={0.05} value={explode} data-testid="explode"
+                onChange={(e) => { const f = Number(e.target.value); setExplode(f); viewer.current?.setExplode(f); }} /></label>
           </div>
+          {explode > 0 && <div className="explodehint" data-testid="explode-hint">Explosionsansicht {Math.round(explode * 100)} %: Abstände zwischen Teilen sind hier nicht maßgeblich.</div>}
           {section.enabled && (
             <div className="sectionbar" data-testid="sectionbar">
               Schnitt <select value={section.axis} onChange={(e) => setSection({ ...section, axis: e.target.value as any })}><option>X</option><option>Y</option><option>Z</option></select>
@@ -528,6 +534,16 @@ export default function App() {
             <div className="locwarn" data-testid="location-warning">
               {srv.project.location_warnings.map((w: string, i: number) => <div key={i}>{w}</div>)}
               <button className="mini" onClick={() => setLocDismissed(srv.project.path)}>ausblenden</button>
+            </div>
+          )}
+          {shown && Object.entries(shown.parts).some(([, pb]: any) => !pb.ok) && (
+            <div className="failbanner" data-testid="fail-banner">
+              {Object.entries(shown.parts).filter(([, pb]: any) => !pb.ok).map(([pid, pb]: any) => {
+                const lbl = shownModel?.parts.find((p: any) => p.id === pid)?.label ?? pid;
+                const e = pb.errors?.[0];
+                return <div key={pid}><b>{lbl}</b>: Schritt <button className="linkbtn" data-testid={`fail-step-${pid}`} onClick={() => setSel({ part: pid, feature: pb.failed_step })}>{pb.failed_step ?? "?"}</button> fehlgeschlagen{e ? ` (${e.code}: ${e.message})` : ""}.
+                  {pb.fallback_mesh ? <span className="muted"> Rot dargestellt: Zustand unmittelbar vor diesem Schritt.</span> : <span className="muted"> Kein Zwischenstand (Startkörper).</span>}</div>;
+              })}
             </div>
           )}
           {(errors.length > 0 || info) && (
@@ -575,6 +591,7 @@ export default function App() {
       {dialog?.t === "settings" && <SettingsDialog model={model} commit={commit} onClose={() => setDialog(null)} />}
       {dialog?.t === "notes" && <NotesDialog annotations={srv.annotations} revision={revision ?? ""} update={updateAnn} onClose={() => setDialog(null)} />}
       {dialog?.t === "variant" && <VariantDialog onClose={() => setDialog(null)} />}
+      {dialog?.t === "versions" && <VersionsDialog commit={commit} onClose={() => setDialog(null)} />}
       {dialog?.t === "pin" && <PinDialog onClose={() => setDialog(null)} onSave={async (c) => {
         const pk = dialog.pick;
         await updateAnn({ action: "add_pin", pin: { part: pk.part, point: pk.localPoint, normal: pk.localNormal, comment: c, camera: viewer.current?.cameraState() } });

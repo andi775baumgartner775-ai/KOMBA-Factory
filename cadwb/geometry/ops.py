@@ -64,6 +64,19 @@ def op_build(model_data: dict[str, Any], quality: str = "normal", mesh: bool = T
                     while len(_TESS) > 64:
                         _TESS.pop(next(iter(_TESS)))
                 entry["mesh"] = t
+        elif pb.steps and not pb.steps[-1].get("ok", True):
+            # A-13: Zustand unmittelbar vor dem fehlgeschlagenen Schritt zeigen (betroffene Geometrie)
+            failed = pb.steps[-1]["id"]
+            before = pb.bodies_before.get(failed)
+            entry["failed_step"] = failed
+            if before is not None and mesh:
+                tk = (pb.key + ":vor:" + failed, quality)
+                t = _TESS.get(tk)
+                if t is None:
+                    t = tessellate_solid(before, quality)
+                    _TESS[tk] = t
+                entry["fallback_mesh"] = t
+                entry["fallback_metrics"] = solid_metrics(before)
         parts[p.id] = entry
     return {"revision": mb.revision, "parts": parts, "errors": mb.errors,
             "parameters": {k: round(v, 9) for k, v in mb.env.values.items()}, "kernel": kernel_versions()}

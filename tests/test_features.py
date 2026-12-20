@@ -251,3 +251,17 @@ def test_new_features_via_commands_undo_and_agent_proposal(make_project):
                                                         "count": 3, "direction": "+X", "spacing": 8}}]}, origin="agent")
     assert p.revision == r0 and prop["id"].startswith("p-")
     assert bb.op == "box"
+
+
+# ---------------------------------------------------------------- A-13 betroffene Geometrie
+
+def test_failed_step_returns_state_before_failure():
+    from cadwb.geometry.ops import op_build
+    data = {"schema_version": 1, "units": "mm", "parameters": {}, "parts": [{"id": "t", "label": "T", "features": [
+        BOX, {"id": "h", "op": "hole", "diameter": 4, "at": [20, 15, 20], "through": True},
+        {"id": "f", "op": "fillet", "size": 30, "edges": {"parallel": "Z", "at": {"x": "min", "y": "min"}}}]}]}
+    r = op_build(data, "preview")
+    e = r["parts"]["t"]
+    assert not e["ok"] and e["failed_step"] == "f" and e["errors"][0]["code"] == "GEOMETRY_ERROR"
+    assert e["fallback_metrics"]["volume"] == pytest.approx(V_BOX - math.pi * 4 * 20, rel=1e-9)
+    assert e["fallback_mesh"]["indices"]

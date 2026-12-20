@@ -316,3 +316,55 @@ export function Palette(props: { commands: { id: string; label: string; key?: st
     </div>
   );
 }
+
+/** A-17: Stand aus Verlauf oder Nachbarprojekt vergleichen und einzelne Teile übernehmen (ein Undo-Schritt). */
+export function VersionsDialog(props: { commit: (cmds: any[], summary: string) => Promise<boolean>; onClose: () => void }) {
+  const [vers, setVers] = useState<any>(null);
+  const [source, setSource] = useState("");
+  const [diff, setDiff] = useState<any>(null);
+  const [plan, setPlan] = useState<any>(null);
+  const [errors, setErrors] = useState<ApiError[]>([]);
+  const fail = (e: unknown) => { if (e instanceof ApiFailure) setErrors(e.errors); };
+  useEffect(() => { api.get("/api/versions").then(setVers, fail); }, []);
+  const compare = async (s: string) => {
+    setSource(s); setDiff(null); setPlan(null); setErrors([]);
+    if (s) try { setDiff(await api.get(`/api/compare?source=${encodeURIComponent(s)}`)); } catch (e) { fail(e); }
+  };
+  const prepare = async (part: string) => {
+    setErrors([]);
+    try { setPlan(await api.get(`/api/adopt?source=${encodeURIComponent(source)}&part=${encodeURIComponent(part)}`)); } catch (e) { fail(e); }
+  };
+  const label = (h: any) => `${h.revision}${h.summary ? " · " + h.summary : ""}${h.time ? " · " + String(h.time).slice(0, 16).replace("T", " ") : ""}`;
+  const CH: Record<string, string> = { added: "nur aktuell", removed: "nur in Version", unchanged: "gleich", geometry: "Geometrie anders", definition: "Definition anders" };
+  return (
+    <Dialog title="Versionen vergleichen" onClose={props.onClose} testid="dlg-versions" wide
+      footer={plan ? <><button onClick={() => setPlan(null)}>Zurück</button><button className="primary" data-testid="adopt-ok" disabled={plan.unchanged}
+        onClick={async () => { if (await props.commit(plan.commands, `Teil ${plan.part} aus ${source} übernommen`)) { setPlan(null); compare(source); } }}>Übernehmen</button></>
+        : <button onClick={props.onClose}>Schließen</button>}>
+      <Row label="Vergleichen mit">
+        <select data-testid="versions-source" value={source} onChange={(e) => compare(e.target.value)}>
+          <option value="">— Stand wählen —</option>
+          {vers?.history?.length > 0 && <optgroup label="Verlauf dieses Projekts">{vers.history.map((h: any) => <option key={h.revision} value={h.revision}>{label(h)}</option>)}</optgroup>}
+          {vers?.siblings?.length > 0 && <optgroup label="Projekte daneben (Varianten)">{vers.siblings.map((s: string) => <option key={s} value={s}>{s}</option>)}</optgroup>}
+        </select>
+      </Row>
+      {diff && !plan && <>
+        <table className="tbl" data-testid="versions-table"><thead><tr><th>Teil</th><th>Unterschied</th><th>Volumen Version → aktuell</th><th></th></tr></thead><tbody>
+          {diff.parts.map((p: any) => <tr key={p.id} data-testid={`ver-row-${p.id}`}><td>{p.id}</td><td>{CH[p.change] ?? p.change}</td>
+            <td>{p.volume_old != null ? p.volume_old.toFixed(1) : "–"} → {p.volume_new != null ? p.volume_new.toFixed(1) : "–"}{p.volume_delta ? ` (${p.volume_delta > 0 ? "+" : ""}${p.volume_delta.toFixed(1)})` : ""} mm³</td>
+            <td>{p.change !== "added" && p.change !== "unchanged" && <button className="mini" data-testid={`ver-adopt-${p.id}`} onClick={() => prepare(p.id)}>Übernehmen…</button>}</td></tr>)}
+        </tbody></table>
+        {diff.parameters.length > 0 && <p className="small">Parameter: {diff.parameters.map((x: any) => `${x.id} ${x.old ?? "–"} → ${x.new ?? "–"}`).join(" · ")}</p>}
+        {diff.features.length > 0 && <p className="small muted">Schritte: {diff.features.map((x: any) => `${x.part}/${x.feature} (${x.change === "added" ? "neu" : x.change === "removed" ? "entfernt" : "geändert"})`).join(" · ")}</p>}
+      </>}
+      {plan && <div data-testid="adopt-plan">
+        <p>Teil <b>{plan.part}</b> wird {plan.replaces ? "durch den Stand aus der Version ersetzt" : "neu angelegt"}. Ein Schritt, rückgängig machbar.</p>
+        {plan.unchanged && <p className="muted">Das Teil ist bereits identisch.</p>}
+        {plan.dependencies.length > 0 && <table className="tbl"><thead><tr><th>Parameter</th><th>Prüfung</th><th>Aktion</th></tr></thead><tbody>
+          {plan.dependencies.map((d: any) => <tr key={d.parameter} data-testid={`adopt-dep-${d.parameter}`}><td>{d.parameter}</td><td>{d.status}</td><td>{d.action}</td></tr>)}</tbody></table>}
+        {plan.warnings.map((w: string, i: number) => <div key={i} className="warnbox">{w}</div>)}
+      </div>}
+      <Errors errors={errors} />
+    </Dialog>
+  );
+}

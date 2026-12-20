@@ -6,6 +6,7 @@ Nur die Rolle 'ui' darf Änderungen direkt übernehmen und Vorschläge annehmen.
 """
 from __future__ import annotations
 
+import re
 import json
 import datetime as _dt
 import os
@@ -334,6 +335,45 @@ def create_app(state: State) -> FastAPI:
                                                       "result_revision", "content_hash", "errors", "origin", "created")}
             d["commands"] = prop["commands"]
             return d
+        return handle(request, fn)
+
+    # ------------------------------------------------------------ A-17 Versionen vergleichen (nur lesen, alle Rollen)
+    @app.get("/api/versions")
+    def get_versions(request: Request) -> JSONResponse:
+        def fn() -> Any:
+            v = state.require_project().list_versions()
+            if getattr(request.state, "role", None) != "ui":
+                v["siblings"] = []  # Agenten lesen nur dieses Projekt
+            return v
+        return handle(request, fn)
+
+    def _version_source(request: Request, source: str) -> Model:
+        p = state.require_project()
+        if not re.fullmatch(r"r[0-9a-f]{16}", source) and getattr(request.state, "role", None) != "ui":
+            raise CadError("FORBIDDEN_FOR_AGENT", "Agenten dürfen nur Stände aus dem Verlauf dieses Projekts lesen")
+        return p.version_model(source)
+
+    @app.get("/api/compare")
+    def get_compare(request: Request, source: str) -> JSONResponse:
+        def fn() -> Any:
+            p = state.require_project()
+            old, cur = _version_source(request, source), p.require_model()
+            bo = state.engine.call("build", model_data=dump_model(old), mesh=False)
+            bn = state.engine.call("build", model_data=dump_model(cur), mesh=False)
+            d = insight.diff(old, cur, bo, bn, None, None)
+            d["source"] = source
+            return d
+        return handle(request, fn)
+
+    @app.get("/api/adopt")
+    def get_adopt(request: Request, source: str, part: str) -> JSONResponse:
+        """Liefert die Befehle zur Übernahme; angewendet wird nur über /api/commands (UI) oder als Vorschlag."""
+        def fn() -> Any:
+            p = state.require_project()
+            plan = insight.adopt_plan(_version_source(request, source), p.require_model(), part)
+            plan["source"] = source
+            plan["base_revision"] = p.revision
+            return plan
         return handle(request, fn)
 
     # ------------------------------------------------------------ Änderungen (nur UI)

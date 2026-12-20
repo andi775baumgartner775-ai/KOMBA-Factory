@@ -24,6 +24,7 @@ export interface PartBuild {
   ok: boolean; errors: any[]; steps: any[]; key: string;
   matrices: { assembly: number[][]; print: number[][] };
   metrics?: any; assembly_metrics?: any; print_metrics?: any; mesh?: MeshData; sketches?: Record<string, any>;
+  failed_step?: string; fallback_mesh?: MeshData; fallback_metrics?: any;
 }
 export interface BuildData { revision: string; parts: Record<string, PartBuild>; errors: any[]; parameters: Record<string, number> }
 
@@ -95,6 +96,10 @@ export class ViewerCore {
   private clip = new THREE.Plane(new THREE.Vector3(0, 0, -1), 0);
   private section: Section = { enabled: false, axis: "Z", offset: 0, flip: false };
   private gizmoScene = new THREE.Scene();
+  private cubeScene = new THREE.Scene();
+  private cubeCam = new THREE.OrthographicCamera(-1.6, 1.6, 1.6, -1.6, 0.1, 10);
+  private cubeMesh!: THREE.Mesh;
+  static readonly CUBE = 96;
   private gizmoCam = new THREE.OrthographicCamera(-1.6, 1.6, 1.6, -1.6, 0.1, 10);
   private firstFit = true;
   private hoverPending: { x: number; y: number } | null = null;
@@ -141,6 +146,22 @@ export class ViewerCore {
       this.gizmoScene.add(s);
     }
     this.gizmoCam.up.set(0, 0, 1);
+    // Ansichtswürfel oben rechts: Flächen, Kanten und Ecken anklickbar
+    const labels = ["Rechts", "Links", "Hinten", "Vorne", "Oben", "Unten"];
+    const mats = labels.map((t) => {
+      const c = document.createElement("canvas");
+      c.width = c.height = 128;
+      const ctx = c.getContext("2d")!;
+      ctx.fillStyle = "#eef0f3"; ctx.fillRect(0, 0, 128, 128);
+      ctx.strokeStyle = "#8a93a0"; ctx.lineWidth = 6; ctx.strokeRect(3, 3, 122, 122);
+      ctx.fillStyle = "#1d2430"; ctx.font = "bold 30px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(t, 64, 66);
+      return new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c) });
+    });
+    this.cubeMesh = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.6, 1.6), mats);
+    // ±Z-Flächen: Beschriftung lesbar ausrichten
+    this.cubeScene.add(this.cubeMesh);
+    this.cubeCam.up.set(0, 0, 1);
     this.bind();
     this.ro = new ResizeObserver(() => this.resize());
     this.ro.observe(container);
@@ -222,19 +243,56 @@ export class ViewerCore {
     r.autoClear = false;
     r.clearDepth();
     r.render(this.gizmoScene, this.gizmoCam);
+    // Ansichtswürfel oben rechts
+    const cs = ViewerCore.CUBE;
+    r.setScissor(w - cs - 8, h - cs - 8, cs, cs);
+    r.setViewport(w - cs - 8, h - cs - 8, cs, cs);
+    this.cubeCam.position.copy(new THREE.Vector3(0, 0, 1).applyQuaternion(this.camera.quaternion).multiplyScalar(4));
+    this.cubeCam.quaternion.copy(this.camera.quaternion);
+    r.clearDepth();
+    r.render(this.cubeScene, this.cubeCam);
     r.autoClear = true;
     r.setScissorTest(false);
   }
 
   // ------------------------------------------------------------ Daten
+  /** Explosionsansicht: 0 = aus; Teile rücken um Faktor × Abstand ihres Mittelpunkts vom Gesamtmittelpunkt aus. */
+  explode = 0;
+  private lastParts: [BuildData | null, ViewOptions] | null = null;
+  setExplode(f: number) {
+    this.explode = Math.max(0, Math.min(3, f));
+    if (this.lastParts) this.setParts(...this.lastParts);
+  }
+
   setParts(build: BuildData | null, opt: ViewOptions) {
+    this.lastParts = [build, opt];
     const keep = new Set<string>();
-    if (build) {
+    // Mittelpunkte (Welt) für die Explosionsansicht
+    const centers = new Map<string, THREE.Vector3>();
+    if (build && this.explode > 0) {
       for (const pv of opt.parts) {
         const pb = build.parts[pv.id];
-        if (!pb || !pb.ok || !pb.mesh) continue;
+        const bb = pb?.ok ? pb.metrics?.bbox : pb?.fallback_metrics?.bbox;
+        if (!bb || opt.hidden.has(pv.id)) continue;
+        const c = new THREE.Vector3((bb.min[0] + bb.max[0]) / 2, (bb.min[1] + bb.max[1]) / 2, (bb.min[2] + bb.max[2]) / 2);
+        centers.set(pv.id, c.applyMatrix4(mat4(opt.mode === "print" ? pb.matrices.print : pb.matrices.assembly)));
+      }
+    }
+    const all = new THREE.Vector3();
+    centers.forEach((c) => all.add(c));
+    if (centers.size) all.divideScalar(centers.size);
+    if (build) {
+      for (const pv of opt.parts) {
+        const raw = build.parts[pv.id];
+        if (!raw) continue;
+        // Fehlgeschlagenes Teil: Zustand vor dem fehlerhaften Schritt als markierte Geometrie (A-13)
+        const failed = !raw.ok && !!raw.fallback_mesh;
+        const pb: PartBuild = failed ? { ...raw, mesh: raw.fallback_mesh, key: raw.key + ":vor:" + raw.failed_step } : raw;
+        if (!pb.mesh || (!pb.ok && !failed)) continue;
         keep.add(pv.id);
         const m = mat4(opt.mode === "print" ? pb.matrices.print : pb.matrices.assembly);
+        const cc = centers.get(pv.id);
+        if (cc && centers.size > 1) m.premultiply(new THREE.Matrix4().makeTranslation(cc.clone().sub(all).multiplyScalar(this.explode)));
         let po = this.parts.get(pv.id);
         const reference = pv.role === "reference";
         if (!po || po.key !== pb.key || po.reference !== reference) {
@@ -248,8 +306,9 @@ export class ViewerCore {
         po.inv.copy(m).invert();
         this.computeWorld(po);
         const mat = po.mesh.material as THREE.MeshStandardMaterial;
-        mat.color.set(pv.color);
-        mat.emissive.set(opt.highlight.has(pv.id) ? 0x7a5500 : 0x000000);
+        mat.color.set(failed ? "#d9534f" : pv.color);
+        mat.emissive.set(failed ? 0x400000 : opt.highlight.has(pv.id) ? 0x7a5500 : 0x000000);
+        po.group.userData.kfFailed = failed;
         po.group.userData.kfHidden = opt.hidden.has(pv.id);
         po.group.visible = !opt.hidden.has(pv.id) && !this.layerGroup;
       }
@@ -410,6 +469,39 @@ export class ViewerCore {
     this.requestRender();
   }
 
+  /** Klick auf den Ansichtswürfel (Container-Koordinaten): liefert true, wenn getroffen. */
+  cubeClick(x: number, y: number): boolean {
+    const w = this.container.clientWidth, cs = ViewerCore.CUBE;
+    const x0 = w - cs - 8, y0 = 8;
+    if (x < x0 || x > x0 + cs || y < y0 || y > y0 + cs) return false;
+    const ndc = new THREE.Vector2(((x - x0) / cs) * 2 - 1, -(((y - y0) / cs) * 2 - 1));
+    this.cubeCam.position.copy(new THREE.Vector3(0, 0, 1).applyQuaternion(this.camera.quaternion).multiplyScalar(4));
+    this.cubeCam.quaternion.copy(this.camera.quaternion);
+    this.cubeCam.updateMatrixWorld(true);
+    const rc = new THREE.Raycaster();
+    rc.setFromCamera(ndc, this.cubeCam);
+    const hit = rc.intersectObject(this.cubeMesh)[0];
+    if (!hit) return true;
+    const p = hit.point.clone().divideScalar(0.8); // -1..1 je Achse
+    const d = new THREE.Vector3(...p.toArray().map((v) => (Math.abs(v) > 0.999 ? Math.sign(v) : Math.abs(v) > 0.55 ? Math.sign(v) : 0)) as [number, number, number]);
+    if (d.lengthSq() === 0) return true;
+    this.setViewDir(d.normalize());
+    return true;
+  }
+
+  /** Blickrichtung zur Kamera hin (Einheitsvektor), für Tests und Anzeige */
+  viewDir(): number[] { return new THREE.Vector3(0, 0, 1).applyQuaternion(this.camera.quaternion).toArray(); }
+
+  setViewDir(d: THREE.Vector3) {
+    const c = this.bounds().getCenter(new THREE.Vector3());
+    const up = Math.abs(d.z) > 0.999 ? new THREE.Vector3(0, d.z > 0 ? 1 : -1, 0) : new THREE.Vector3(0, 0, 1);
+    const dist = this.camera.position.distanceTo(this.pivot) || 200;
+    this.camera.position.copy(c).addScaledVector(d, dist);
+    this.camera.quaternion.setFromRotationMatrix(new THREE.Matrix4().lookAt(this.camera.position, c, up));
+    this.pivot.copy(c);
+    this.fitAll();
+  }
+
   setView(name: string) {
     const b = this.bounds();
     const c = b.getCenter(new THREE.Vector3());
@@ -465,6 +557,8 @@ export class ViewerCore {
         this.stats.interacting = true; this.stats.frames = 0; this.stats.t0 = performance.now();
         el.setPointerCapture(e.pointerId);
       } else if (e.button === 0) {
+        const rect = el.getBoundingClientRect();
+        if (this.cubeClick(e.clientX - rect.left, e.clientY - rect.top)) return;
         const pinHit = this.pickPin(e.clientX, e.clientY);
         if (pinHit) { this.cb.onPinClick(pinHit); return; }
         this.cb.onPick(this.pick(e.clientX, e.clientY), e);

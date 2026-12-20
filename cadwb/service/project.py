@@ -5,6 +5,7 @@ model.json ist die einzige maßgebliche Quelle. Alles unter .cad/ und build/ ist
 from __future__ import annotations
 
 import datetime as _dt
+import re
 import secrets
 import shutil
 import threading
@@ -535,6 +536,30 @@ class Project:
             except BaseException:
                 _remove_if_empty(out)
                 raise
+
+    def list_versions(self) -> dict[str, Any]:
+        """Vergleichsquellen: gesicherte Stände im Verlauf und Projektordner daneben (z. B. Varianten)."""
+        h = self.history_info()
+        sib = []
+        for d in sorted(self.root.parent.iterdir()) if self.root.parent.exists() else []:
+            if d.is_dir() and d != self.root and (d / "model.json").is_file():
+                sib.append(d.name)
+        return {"current": self.revision, "history": h["undo"] + h["redo"], "siblings": sib[:200]}
+
+    def version_model(self, source: str) -> Model:
+        """`r…` = Stand aus .cad/history, sonst Name eines Projektordners neben diesem (nur lesen)."""
+        if re.fullmatch(r"r[0-9a-f]{16}", source):
+            if source == self.revision:
+                return self.require_model()
+            f = self.history_dir / f"{source}.json"
+            if not f.exists():
+                raise CadError("NOT_FOUND", f"Stand {source} ist nicht mehr im Verlauf")
+            return parse_model(load_file(f))
+        check_filename(source)
+        f = self.root.parent / source / "model.json"
+        if not f.is_file():
+            raise CadError("NOT_FOUND", f"Kein Projekt '{source}' neben diesem Projekt")
+        return parse_model(load_file(f))
 
     def save_variant(self, name: str) -> dict[str, Any]:
         with self._mutex:

@@ -874,6 +874,55 @@ async function clickWorld(page, p, opts = {}) { const s = await screen(page, p);
       const lp = m.parts.find((x) => x.features[0].op === "loft");
       const vl = await volOf(lp.id);
       assert(near(vl, 20 / 3 * (400 + 64 + 160)), `Loft ${vl}`);
+      // A-13: fehlerhafter Schritt zeigt den Zustand davor rot + Banner
+      // Der Dienst lehnt neue Geometriefehler ab; ein fehlerhafter Stand entsteht nur durch externe Bearbeitung
+      const mfile = path.join(dirF, "model.json");
+      const before = fs.readFileSync(mfile, "utf8");
+      const mj = JSON.parse(before);
+      mj.parts.find((x) => x.id === "kasten").features.push({ id: "zu_gross", op: "fillet", size: 50, edges: { parallel: "Z", at: { x: "min", y: "min" } } });
+      fs.writeFileSync(mfile, JSON.stringify(mj, null, 2));
+      await p.evaluate(() => fetch("/api/reload", { method: "POST", headers: { "X-CAD-UI": "1" } }));
+      await p.waitForSelector("[data-testid=fail-step-kasten]", { timeout: 20000 });
+      const banner = await p.textContent("[data-testid=fail-banner]");
+      assert(banner.includes("zu_gross") && banner.includes("Zustand unmittelbar vor"), banner);
+      assert(await p.evaluate(() => [...window.__cad.viewer.parts.values()].some((po) => po.id === "kasten" && po.group.userData.kfFailed)), "rote Vorzustandsgeometrie");
+      await p.screenshot({ path: path.join(__dirname, "fehlgeometrie.png") });
+      fs.writeFileSync(mfile, before);
+      await p.evaluate(() => fetch("/api/reload", { method: "POST", headers: { "X-CAD-UI": "1" } }));
+      await p.waitForSelector("[data-testid=fail-banner]", { state: "detached", timeout: 20000 });
+      // A-17: Versionen vergleichen, Block aus erstem Stand übernehmen
+      await p.keyboard.press("Escape");
+      await p.keyboard.press("s"); await p.fill("[data-testid=palette] input", "Versionen"); await p.keyboard.press("Enter");
+      await p.waitForSelector("[data-testid=dlg-versions]");
+      const firstRev = await p.evaluate(async () => {
+        const v = (await fetch("/api/versions", { headers: { "X-CAD-UI": "1" } }).then((r) => r.json())).data;
+        const vs = v.history.filter((h) => h.summary === "Vorbereitung"); return vs[vs.length - 1]?.revision;
+      });
+      assert(firstRev, "erster Stand im Verlauf");
+      await p.selectOption("[data-testid=versions-source]", firstRev);
+      await p.waitForSelector("[data-testid=ver-adopt-block]");
+      await p.click("[data-testid=ver-adopt-block]"); await p.waitForSelector("[data-testid=adopt-plan]");
+      old = await rev(p); await p.click("[data-testid=adopt-ok]"); await waitRevChange(p, old);
+      assert(near(await volOf("block"), hole), "Teil aus Version übernommen");
+      await p.keyboard.press("Escape");
+      old = await rev(p); await p.click("[data-testid=undo]"); await waitRevChange(p, old);
+      assert(near(await volOf("block"), v1), "Undo der Übernahme");
+      // A-22: Ansichtswürfel (Ecke anklicken) und Explosionsansicht
+      await p.click("[data-testid=view-front]");
+      const vb = await p.$eval("[data-testid=viewer]", (e) => { const r = e.getBoundingClientRect(); return { x: r.right, y: r.top }; });
+      await p.mouse.click(vb.x - 8 - 48, vb.y + 8 + 48 - 20); // obere Kante der Vorne-Fläche -> Kante vorne/oben
+      const dirCam = await p.evaluate(() => window.__cad.viewer.viewDir());
+      assert(Math.abs(dirCam[0]) < 1e-6 && near(dirCam[1], -Math.SQRT1_2) && near(dirCam[2], Math.SQRT1_2), `Würfel ${dirCam}`);
+      const posOf = () => p.evaluate(() => [...window.__cad.viewer.parts.values()].find((po) => po.id === "block").group.matrix.elements.slice(12, 15));
+      const p0 = await posOf();
+      await p.fill("[data-testid=explode]", "1");
+      await p.waitForSelector("[data-testid=explode-hint]");
+      const p1 = await posOf();
+      assert(Math.hypot(p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]) > 5, `Explosion ${p0} -> ${p1}`);
+      await p.click("[data-testid=view-iso]");
+      await p.screenshot({ path: path.join(__dirname, "explosion.png") });
+      await p.fill("[data-testid=explode]", "0");
+      assert((await posOf()).every((v, i) => Math.abs(v - p0[i]) < 1e-9), "Explosion zurück");
       await p.screenshot({ path: path.join(__dirname, "schritte.png") });
       return { senkung: v0.toFixed(3), muster: v1.toFixed(3), spiegeln: v2.toFixed(3), wandung: vs.toFixed(3), loft: vl.toFixed(3) };
     });
