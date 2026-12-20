@@ -115,3 +115,42 @@ def _safe(fn, err):
         fn()
     except Exception as e:  # noqa: BLE001
         err.append(repr(e))
+
+
+@pytest.mark.skipif(os.name != "nt", reason="nur Windows")
+def test_offline_speech_recognition_and_ui_only(tmp_path, monkeypatch):
+    """B-07: Erkennung mit Windows Desktop Speech, offline; nur die Oberfläche darf Audio senden."""
+    import base64
+    import warnings
+    from pathlib import Path
+    from cadwb.service import speech
+    if not speech.available()["available"]:
+        pytest.skip("kein deutscher Offline-Erkenner installiert")
+    wav = (Path(__file__).parent / "data" / "sprache_wand.wav").read_bytes()
+    r = speech.transcribe(wav)
+    assert "Wand" in r["text"] and r["recognizer"].startswith("MS-1031") and r["culture"] == "de-DE"
+    with pytest.raises(Exception):
+        speech.transcribe(b"kein wav")
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        from fastapi.testclient import TestClient
+    from cadwb.service.app import State, create_app
+    from cadwb.service.project import create_project
+    from cadwb.service.worker import InProcessEngine
+    st = State(InProcessEngine(), 18772)
+    st.open_project(create_project(tmp_path / "Sp", "empty"))
+    base = "http://127.0.0.1:18772"
+    c = TestClient(create_app(st), base_url=base)
+    c.get(f"/launch?k={st.launch_key}", follow_redirects=False)
+    c.headers.update({"X-CAD-UI": "1"})
+    agent = TestClient(c.app, base_url=base, headers={"X-CAD-Token": st.cli_token})
+    try:
+        body = {"data": base64.b64encode(wav).decode()}
+        assert agent.post("/api/speech/transcribe", json=body).status_code == 403
+        assert agent.get("/api/speech").status_code == 403
+        j = c.post("/api/speech/transcribe", json=body).json()
+        assert j["ok"] and "Wand" in j["data"]["text"]
+        tmpdir = Path(__import__("tempfile").gettempdir())
+        assert not list(tmpdir.glob("kf-sprache-*.wav"))           # Aufnahme nach der Erkennung gelöscht
+    finally:
+        st.project.close()

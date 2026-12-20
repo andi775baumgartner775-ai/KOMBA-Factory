@@ -34,7 +34,7 @@ from ..ai.assistant import DEFAULT_ENDPOINT, AssistantJobs, list_models
 STATIC_DIR = Path(__file__).parent / "static"
 MAX_BODY = 2 * 1024 * 1024
 MAX_UPLOAD = 96 * 1024 * 1024  # Base64-Datei bis 64 MB, nur für Importe (nur Oberfläche)
-UPLOAD_PATHS = {"/api/import", "/api/import/probe", "/api/import/reconstruct", "/api/library/import", "/api/notes/photo"}
+UPLOAD_PATHS = {"/api/import", "/api/import/probe", "/api/import/reconstruct", "/api/speech/transcribe", "/api/library/import", "/api/notes/photo"}
 
 
 class State:
@@ -1295,6 +1295,31 @@ def create_app(state: State) -> FastAPI:
                 raise CadError("FORBIDDEN_FOR_AGENT", "Nur im Testmodus (CADWB_DEBUG=1)")
             state.engine.kill_for_test()
             return state.engine.status()
+        return handle(request, fn, ui_only=True)
+
+    # ------------------------------------------------------------ B-07 Spracheingabe (lokal)
+    @app.get("/api/speech")
+    def get_speech(request: Request) -> JSONResponse:
+        from . import speech
+        return handle(request, speech.available, ui_only=True)
+
+    @app.post("/api/speech/transcribe")
+    async def post_speech(request: Request) -> JSONResponse:
+        """Aufnahme (WAV, Base64) offline erkennen. Nur die Oberfläche; die Audiodatei wird danach gelöscht."""
+        if getattr(request.state, "role", None) != "ui":
+            return handle(request, lambda: None, ui_only=True)
+        b = await _safe_body(request, limit=24 * 1024 * 1024)
+        if isinstance(b, JSONResponse):
+            return b
+
+        def fn() -> Any:
+            import base64
+            from . import speech
+            try:
+                wav = base64.b64decode(str(b.get("data", "")), validate=True)
+            except Exception:  # noqa: BLE001
+                raise CadError("SCHEMA_INVALID", "Aufnahme ist kein gültiges Base64") from None
+            return speech.transcribe(wav, str(b.get("culture") or "de-DE"))
         return handle(request, fn, ui_only=True)
 
     # ------------------------------------------------------------ A-23 3D-Maus

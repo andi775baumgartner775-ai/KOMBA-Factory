@@ -2,6 +2,7 @@
 // Modi: Manuell (keine KI), Assistiert (Bitte mit Auswahl, Pins und Stelle unter dem Mauszeiger),
 // Autonom (Auftrag in eigener Arbeitskopie mit Grenzen, Pause, Abbruch, Varianten).
 // Ergebnis sind ausschließlich Vorschläge; die Annahme bleibt beim Menschen.
+import { SpeechInput } from "./Speech";
 import { useCallback, useEffect, useState } from "react";
 import { api, ApiFailure, type ApiError } from "../api";
 import { Errors } from "./Project";
@@ -179,6 +180,7 @@ export function GeistoPanel(props: { onShowProposal: (id: string) => void; model
             <div className="muted" data-testid="geisto-context">Kontext: {ctx.part ? <>Teil <b>{ctx.part}</b>{ctx.feature ? `, Schritt ${ctx.feature}` : ""}{ctx.entity ? `, ${ctx.entity}` : ""}{ctx.extra ? ` + ${ctx.extra} weitere (Strg+Klick)` : ""}</> : ctx.pin ? <>Pin {ctx.pin}</> : "keine Auswahl"} · Leertaste über dem Modell: Bitte genau an dieser Stelle</div>
             <textarea rows={4} data-testid="geisto-prompt" placeholder="z. B. Mach das Gehäuse 90 mm breit und prüfe den Deckel." value={prompt}
               onChange={(e) => setPrompt(e.target.value)} disabled={running} />
+            <SpeechInput disabled={running} onAccept={(t) => setPrompt((p) => (p.trim() ? p.trimEnd() + " " : "") + t)} />
             <div className="btnrow" style={{ padding: "6px 0" }}>
               <button className="primary" data-testid="geisto-start" disabled={!info?.reachable || running || !prompt.trim()} onClick={() => start({ prompt })}>Vorschlag erarbeiten</button>
             </div>

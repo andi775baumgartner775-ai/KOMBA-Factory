@@ -1,12 +1,11 @@
 [
  {
-  "id": "A-23-UI",
-  "name": "3D-Maus: Verbindung, Bewegung nur mit Fokus, Totzone, Invertierung, Einstellungen",
+  "id": "B-07-UI",
+  "name": "Spracheingabe: sichtbare Aufnahme, Offline-Erkennung, Korrektur, Übernahme in die Bitte an Geisto",
   "status": "pass",
-  "ms": 15407,
+  "ms": 19164,
   "detail": {
-   "dot1": -69.13007598266469,
-   "dot2": 77.56980539583466
+   "erkannt": "Mache die Band 2 mm dicke mache die Wand"
   }
  }
 ]

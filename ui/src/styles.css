@@ -51,6 +51,8 @@ button.primary:hover:not(:disabled) { background: var(--accent-hover); border-co
 button.danger { color: var(--bad); }
 button.on { background: var(--accent-soft); border-color: var(--accent); }
 button.mini { padding: 0 5px; font-size: 12px; border-color: transparent; background: transparent; }
+button.mini.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); padding: 1px 8px; }
+button.mini.primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
 input, select, textarea { font: inherit; border: 1px solid var(--line); border-radius: 3px; padding: 2px 5px; background: var(--panel); color: var(--text); }
 input:focus, select:focus, textarea:focus { border-color: var(--accent); outline: none; }
 /* DES-14: Tastaturfokus immer deutlich sichtbar, auch in Eingabefeldern */
@@ -387,3 +389,11 @@ kbd { font: 11px var(--font-mono); background: var(--panel-2); border: 1px solid
 
 .sm-bar { position: relative; height: 6px; background: var(--line, #ddd); border-radius: 3px; }
 .sm-bar > div { position: absolute; top: -2px; width: 4px; height: 10px; margin-left: -2px; background: var(--accent); border-radius: 2px; }
+
+.speech { padding: 4px 0; }
+.speech textarea { width: 100%; }
+.speech-rec { display: inline-flex; align-items: center; gap: 6px; color: var(--bad, #c0392b); font-weight: 600; }
+.rec-dot { width: 10px; height: 10px; border-radius: 50%; background: #d9534f; animation: recblink 1s infinite; }
+@keyframes recblink { 50% { opacity: .3; } }
+.speech-level { display: inline-block; width: 60px; height: 6px; background: var(--line, #ddd); border-radius: 3px; overflow: hidden; }
+.speech-level > span { display: block; height: 100%; background: #d9534f; }

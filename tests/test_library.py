@@ -365,7 +365,7 @@ def test_no_shell_and_no_dynamic_code_paths_in_program():
     import ast
     from pathlib import Path
     root = Path(__file__).resolve().parent.parent / "cadwb"
-    allowed = {("fab", "bambu.py"), ("service", "app.py")}
+    allowed = {("fab", "bambu.py"), ("service", "app.py"), ("service", "speech.py")}
     seen = set()
     for f in root.rglob("*.py"):
         tree = ast.parse(f.read_text(encoding="utf-8"))

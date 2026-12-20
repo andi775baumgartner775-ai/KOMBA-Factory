@@ -2359,6 +2359,40 @@ async function clickWorld(page, p, opts = {}) { const s = await screen(page, p);
       return { dot1, dot2 };
     });
 
+    await test("B-07-UI", "Spracheingabe: sichtbare Aufnahme, Offline-Erkennung, Korrektur, Übernahme in die Bitte an Geisto", async () => {
+      const wav = path.join(__dirname, "..", "..", "tests", "data", "sprache_wand.wav");
+      const sb = await pw.chromium.launch({ ...(process.env.PW_CHANNEL ? { channel: process.env.PW_CHANNEL } : {}),
+        args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader", "--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", `--use-file-for-fake-audio-capture=${wav}`] });
+      try {
+        const dirV = init("Sprache", "plate");
+        const url = await start(dirV);
+        const ctx = await sb.newContext({ viewport: { width: 1500, height: 900 }, permissions: ["microphone"] });
+        const p = await ctx.newPage();
+        await p.goto(url); await p.waitForSelector("[data-testid=revision]");
+        await p.click("[data-testid=tab-geisto]");
+        await p.click("[data-testid=geisto-mode-assistiert]");
+        await p.waitForSelector("[data-testid=speech-start]", { timeout: 30000 });
+        await p.click("[data-testid=speech-start]");
+        await p.waitForSelector("[data-testid=speech-recording]");
+        const recTxt = await p.textContent("[data-testid=speech-recording]");
+        assert(/Aufnahme läuft/.test(recTxt), recTxt);
+        await p.waitForTimeout(3500);
+        await p.screenshot({ path: path.join(__dirname, "sprache-aufnahme.png") });
+        await p.click("[data-testid=speech-stop]");
+        await p.waitForSelector("[data-testid=speech-check]", { timeout: 60000 });
+        const t = await p.inputValue("[data-testid=speech-text]");
+        assert(/Mache.*2 mm/i.test(t), `erkannt: ${t}`);
+        await p.fill("[data-testid=speech-text]", "Mache die Wand 2 mm dicker.");   // Korrektur durch den Menschen
+        await p.screenshot({ path: path.join(__dirname, "sprache-korrektur.png") });
+        await p.click("[data-testid=speech-accept]");
+        const pr = await p.inputValue("[data-testid=geisto-prompt]");
+        assert(pr === "Mache die Wand 2 mm dicker.", pr);
+        // Mikrofon ist nach der Aufnahme wieder frei (keine laufende Spur)
+        assert(!(await p.$("[data-testid=speech-recording]")), "Aufnahme beendet");
+        return { erkannt: t };
+      } finally { await sb.close(); }
+    });
+
     await test("B-UI", "Geisto mit echtem lokalem Modell: Bitte -> Vorschlag -> Vergleich -> Annahme durch den Menschen -> Undo", async () => {
       const dirG = init("G Geisto", "enclosure");
       const pg = await open(browser, await start(dirG));
