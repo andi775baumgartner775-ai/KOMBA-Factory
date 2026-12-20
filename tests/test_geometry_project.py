@@ -444,3 +444,30 @@ def test_replace_retries_on_transient_permission_error(tmp_path, monkeypatch):
         jsonio.atomic_write_text(target, "x")
     assert e.value.code == "WRITE_FAILED" and target.read_text(encoding="utf-8") == "neu"
     assert [f.name for f in tmp_path.iterdir()] == ["model.json"]
+
+
+def test_only_affected_parts_are_rebuilt_and_retessellated():
+    """ARCH-12: Ändert sich nur ein Teil (Deckeldicke), wird nur dieses neu gebaut; das Gehäuse kommt aus dem Cache."""
+    import copy
+    from cadwb.core.templates import enclosure
+    from cadwb.geometry import build as B
+    from cadwb.geometry.ops import _get
+    d0 = enclosure()
+    _, mb0 = _get(d0)
+    calls = []
+    orig = B.build_part
+    B.build_part = lambda p, env: (calls.append(p.id), orig(p, env))[1]
+    try:
+        d1 = copy.deepcopy(d0)
+        d1["parameters"]["lid_t"]["value"] = 3
+        _, mb1 = _get(d1)
+        assert calls == ["lid"], calls
+        assert mb1.parts["case"] is mb0.parts["case"] and mb1.parts["lid"] is not mb0.parts["lid"]
+        assert mb1.parts["case"].key == mb0.parts["case"].key  # gleicher Schlüssel → Tessellierung wird wiederverwendet
+        calls.clear()
+        d2 = copy.deepcopy(d0)
+        d2["parameters"]["width"]["value"] = 90  # wirkt auf beide Teile
+        _get(d2)
+        assert sorted(calls) == ["case", "lid"]
+    finally:
+        B.build_part = orig
