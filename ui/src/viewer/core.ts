@@ -104,7 +104,7 @@ export class ViewerCore {
   private gizmoCam = new THREE.OrthographicCamera(-1.6, 1.6, 1.6, -1.6, 0.1, 10);
   private firstFit = true;
   private hoverPending: { x: number; y: number } | null = null;
-  stats = { frames: 0, interacting: false, t0: 0, fps: 0, lastFrameMs: 0 };
+  stats = { frames: 0, interacting: false, t0: 0, fps: 0, lastFrameMs: 0, partsAt: 0, partsRev: "" as string | undefined };
   private ro: ResizeObserver;
 
   constructor(container: HTMLElement, cb: ViewerCallbacks) {
@@ -292,6 +292,7 @@ export class ViewerCore {
   }
 
   setParts(build: BuildData | null, opt: ViewOptions) {
+    this.stats.partsAt = performance.now(); this.stats.partsRev = (build as any)?.revision;  // Messpunkt: neue Geometrie übernommen
     this.lastParts = [build, opt];
     const keep = new Set<string>();
     // Mittelpunkte (Welt) für die Explosionsansicht

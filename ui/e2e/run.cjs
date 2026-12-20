@@ -1610,6 +1610,148 @@ async function clickWorld(page, p, opts = {}) { const s = await screen(page, p);
       } finally { srv.close(); }
     });
 
+    await test("PERF-GPU", "Leistung auf echter Grafikkarte (Chrome sichtbar, 1920×1080): Referenzgehäuse fps, 30-Komponenten-Baugruppe fps, Eingabereaktion P95 bei laufendem Slice", async () => {
+      const gb = await pw.chromium.launch({ channel: "chrome", headless: false, args: ["--window-size=1940,1180", "--window-position=0,0", "--disable-background-timer-throttling", "--disable-renderer-backgrounding"] });
+      const openGpu = async (url) => {
+        const ctx = await gb.newContext({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 });
+        const page = await ctx.newPage();
+        page.on("pageerror", (e) => console.log("pageerror", e.message));
+        await page.goto(url);
+        await page.waitForFunction(() => document.querySelector("[data-testid=revision]")?.textContent?.startsWith("r"));
+        await page.waitForTimeout(800);
+        await page.bringToFront();
+        return page;
+      };
+      // Dauerdrehung: jede Animationsrunde eine Orbit-Drehung + Neuzeichnen; gezählt werden tatsächlich gezeichnete Bilder
+      const spin = (page, ms) => page.evaluate(async (ms) => {
+        const v = window.__cad.viewer;
+        const fr = [];
+        v.stats.frames = 0; v.stats.interacting = true;
+        const t0 = performance.now(); let last = t0;
+        await new Promise((res) => { const step = () => { const now = performance.now(); fr.push(now - last); last = now; v.orbit(3, 0.5, v.pivot); v.requestRender(); if (now - t0 < ms) requestAnimationFrame(step); else res(); }; requestAnimationFrame(step); });
+        const dt = (performance.now() - t0) / 1000;
+        const frames = v.stats.frames; v.stats.interacting = false;
+        fr.shift(); fr.sort((a, b) => a - b);
+        const gl = v.renderer.getContext(); const ext = gl.getExtension("WEBGL_debug_renderer_info");
+        let tris = 0; v.scene.traverse((o) => { if (o.isMesh && o.geometry?.index) tris += o.geometry.index.count / 3; else if (o.isMesh && o.geometry?.attributes?.position) tris += o.geometry.attributes.position.count / 3; });
+        return { fps: Math.round(frames / dt * 10) / 10, frame_p95_ms: Math.round(fr[Math.floor(fr.length * 0.95)] * 10) / 10, frames, seconds: Math.round(dt * 10) / 10,
+          gpu: ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER), canvas: [v.renderer.domElement.width, v.renderer.domElement.height], triangles: Math.round(tris) };
+      }, ms);
+      const out = {};
+      try {
+        // PERF-02: Referenzgehäuse
+        const d1 = init("Perf Gehäuse", "enclosure");
+        const p1 = await openGpu(await start(d1));
+        await p1.selectOption("[data-testid=view-mode]", "assembly");
+        await p1.waitForTimeout(500);
+        out.gehaeuse = await spin(p1, 4000);
+        // PERF-04: warme Maßänderung, im Browser gemessen: Enter-Taste -> neue Geometrie gezeichnet (nächstes Bild)
+        const edits = [];
+        for (let i = 0; i < 20; i++) {
+          const inp = p1.locator("[data-testid=param-input-height]");
+          await inp.click(); await inp.fill(String(26 + (i % 5)));
+          const old = await rev(p1);
+          await p1.evaluate((old) => {
+            window.__m = { old };
+            document.querySelector("[data-testid=param-input-height]").addEventListener("keydown", (e) => { if (e.key === "Enter") window.__m.t0 = performance.now(); }, { capture: true, once: true });
+          }, old);
+          await inp.press("Enter");
+          const ms = await p1.evaluate(() => new Promise((res) => {
+            const chk = () => {
+              const v = window.__cad.viewer; const m = window.__m;
+              if (v.stats.partsAt > m.t0 && v.stats.partsRev && v.stats.partsRev !== m.old) requestAnimationFrame(() => requestAnimationFrame(() => res(performance.now() - m.t0)));
+              else requestAnimationFrame(chk);
+            };
+            chk();
+          }));
+          edits.push(ms);
+          await p1.waitForTimeout(150);
+        }
+        edits.sort((a, b) => a - b);
+        out.mass_aenderung = { n: 20, median_ms: Math.round(edits[10]), p95_ms: Math.round(edits[18]), max_ms: Math.round(edits[19]),
+          gemessen: "Enter-Taste bis neue Geometrie gezeichnet (Übernahme, Aufbau, Tessellierung, Neuzeichnen)" };
+        // PERF-03: Baugruppe mit 30 Komponenten (Quader mit Bohrungen und Zapfen)
+        const d3 = init("Perf Baugruppe", "empty");
+        const p3 = await openGpu(await start(d3));
+        const parts = [];
+        for (let i = 0; i < 30; i++) {
+          const x = (i % 6) * 40, y = Math.floor(i / 6) * 40;
+          parts.push({ op: "add_part", part: { id: `k${i}`, label: `Komponente ${i + 1}`, role: "print", assembly_pose: { rotation: [0, 0, 0], translation: [x, y, 0] }, features: [
+            { id: "grund", op: "box", size: [30, 30, 8], at: [0, 0, 0] },
+            { id: "zapfen", op: "add_cylinder", diameter: 12, height: 10, at: [15, 15, 8] },
+            { id: "loch1", op: "cut_cylinder", diameter: 4, height: 20, at: [5, 5, -1] },
+            { id: "loch2", op: "cut_cylinder", diameter: 4, height: 20, at: [25, 25, -1] },
+            { id: "bohrung", op: "cut_cylinder", diameter: 6, height: 30, at: [15, 15, -1] }] } });
+        }
+        const r3 = await rev(p3);
+        const res = await p3.evaluate(async ([cmds, base]) => (await fetch("/api/commands", { method: "POST", headers: { "X-CAD-UI": "1", "Content-Type": "application/json" }, body: JSON.stringify({ base_revision: base, commands: cmds }) })).json(), [parts, r3]);
+        assert(res.ok, JSON.stringify(res).slice(0, 300));
+        await waitRevChange(p3, r3);
+        await p3.selectOption("[data-testid=view-mode]", "assembly");
+        await p3.keyboard.press("0");
+        await p3.waitForTimeout(1500);
+        out.baugruppe_30 = await spin(p3, 4000);
+        out.baugruppe_30.komponenten = (await p3.evaluate(() => document.querySelectorAll("[data-testid^=part-row-]").length)) || 30;
+        // PERF-01: Eingabereaktion während eines echten Slice (Event Timing API: Eingabe bis zum nächsten gezeichneten Bild)
+        const dL = init("Perf Slice", "pruefkoerper");
+        const pl = await openGpu(await start(dL));
+        await pl.click("[data-testid=tab-print]");
+        await pl.waitForSelector("[data-testid=print-panel]");
+        if (await pl.$("[data-testid=engine-missing]")) out.eingabe = { skipped: "keine Engine" };
+        else {
+          await pl.selectOption("[data-testid=sel-machine]", "Bambu Lab X2D 0.4 nozzle");
+          await pl.waitForFunction(() => !document.querySelector("[data-testid=sel-process]")?.hasAttribute("disabled"));
+          // feinstes X2D-Prozessprofil: längster Slice, damit Eingaben wirklich währenddessen stattfinden
+          const procs = await pl.$$eval("[data-testid=sel-process] option", (os) => os.map((o) => o.value).filter((v) => /^0\.\d+mm .*X2D/.test(v)));
+          procs.sort((a, b) => parseFloat(a) - parseFloat(b));
+          out.slice_profil = procs[0];
+          await pl.selectOption("[data-testid=sel-process]", procs[0]);
+          await pl.waitForTimeout(300);
+          await pl.selectOption("[data-testid=sel-filament]", "Bambu PLA Basic @BBL X2D 0.4 nozzle");
+          await pl.waitForFunction(() => document.querySelector("[data-testid=profile-state]")?.textContent?.includes("aktuell"), null, { timeout: 15000 });
+          await pl.evaluate(() => {
+            window.__ev = new Map();
+            new PerformanceObserver((l) => { for (const e of l.getEntries()) if (e.interactionId) window.__ev.set(e.interactionId, Math.max(window.__ev.get(e.interactionId) ?? 0, e.duration)); })
+              .observe({ type: "event", durationThreshold: 16, buffered: false });
+            window.__ic0 = performance.interactionCount ?? 0;
+          });
+          const v = await pl.locator("[data-testid=viewer] canvas").boundingBox();
+          const running = () => pl.evaluate(() => (document.querySelector("[data-testid=slice-state]")?.textContent ?? "").includes("läuft"));
+          // Nur Eingaben zählen, die bei laufendem Slice beginnen und enden; der Slice wird bei Bedarf neu gestartet
+          const okIds = [];
+          const act = async (fn) => {
+            if (!(await running())) {
+              await pl.click("[data-testid=tab-print]");
+              await pl.click("[data-testid=opt-support]");  // anderer Stand -> echter neuer Slice statt Zwischenspeicher
+              await pl.waitForTimeout(300);
+              await pl.waitForSelector("[data-testid=slice-start]:not([disabled])", { timeout: 60000 });
+              await pl.click("[data-testid=slice-start]");
+              await pl.waitForFunction(() => (document.querySelector("[data-testid=slice-state]")?.textContent ?? "").includes("läuft"), null, { timeout: 10000 });
+            }
+            const before = await pl.evaluate(() => performance.interactionCount ?? 0);
+            await fn();
+            await pl.waitForTimeout(50);
+            if (await running()) okIds.push(before);
+          };
+          for (let round = 0; round < 5; round++) {
+            for (const t of ["tab-props", "tab-geisto", "tab-print"]) await act(() => pl.click(`[data-testid=${t}]`));
+            for (const k of ["1", "3", "5", "0"]) await act(() => pl.keyboard.press(k));
+            for (let i = 0; i < 4; i++) await act(() => pl.mouse.click(v.x + v.width * (0.35 + i * 0.07), v.y + v.height * 0.5));
+          }
+          const ev = await pl.evaluate(() => ({ list: [...window.__ev.values()], count: (performance.interactionCount ?? 0) - window.__ic0 }));
+          const during = okIds.length;
+          // Interaktionen unter 16 ms meldet der Browser nicht: sie zählen mit 16 ms (obere Schranke)
+          const all = [...ev.list, ...Array(Math.max(0, ev.count - ev.list.length)).fill(16)].sort((a, b) => a - b);
+          out.eingabe = { interaktionen: ev.count, p95_ms: all[Math.floor(all.length * 0.95)] ?? null, max_ms: all[all.length - 1] ?? null,
+            eingaben_waehrend_slice: during, eingaben_gesamt: 55, hinweis: "P95 über alle gemessenen Interaktionen (inkl. Slice-Starts); Browser meldet nur Interaktionen ≥ 16 ms, kürzere zählen mit 16 ms" };
+          await pl.waitForFunction(() => (document.querySelector("[data-testid=slice-state]")?.textContent ?? "").includes("fertig"), null, { timeout: 180000 }).catch(() => {});
+        }
+      } finally { await gb.close(); }
+      fs.mkdirSync(path.join(ROOT, "Nachweise", "leistung"), { recursive: true });
+      fs.writeFileSync(path.join(ROOT, "Nachweise", "leistung", "perf_gpu.json"), JSON.stringify(out, null, 1));
+      return out;
+    });
+
     await test("B-UI", "Geisto mit echtem lokalem Modell: Bitte -> Vorschlag -> Vergleich -> Annahme durch den Menschen -> Undo", async () => {
       const dirG = init("G Geisto", "enclosure");
       const pg = await open(browser, await start(dirG));

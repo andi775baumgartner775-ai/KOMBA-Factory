@@ -1,0 +1,75 @@
+{
+ "schritte": 300,
+ "sekunden": 47.3,
+ "proben": [
+  {
+   "schritt": 0,
+   "dienst_mb": 77.9,
+   "worker_mb": 298.1
+  },
+  {
+   "schritt": 25,
+   "dienst_mb": 78.4,
+   "worker_mb": 306.0
+  },
+  {
+   "schritt": 50,
+   "dienst_mb": 78.5,
+   "worker_mb": 306.5
+  },
+  {
+   "schritt": 75,
+   "dienst_mb": 78.4,
+   "worker_mb": 306.7
+  },
+  {
+   "schritt": 100,
+   "dienst_mb": 78.4,
+   "worker_mb": 306.7
+  },
+  {
+   "schritt": 125,
+   "dienst_mb": 78.4,
+   "worker_mb": 306.8
+  },
+  {
+   "schritt": 150,
+   "dienst_mb": 78.5,
+   "worker_mb": 307.2
+  },
+  {
+   "schritt": 175,
+   "dienst_mb": 78.5,
+   "worker_mb": 307.2
+  },
+  {
+   "schritt": 200,
+   "dienst_mb": 78.5,
+   "worker_mb": 307.2
+  },
+  {
+   "schritt": 225,
+   "dienst_mb": 78.5,
+   "worker_mb": 307.2
+  },
+  {
+   "schritt": 250,
+   "dienst_mb": 78.5,
+   "worker_mb": 307.6
+  },
+  {
+   "schritt": 275,
+   "dienst_mb": 78.5,
+   "worker_mb": 307.6
+  },
+  {
+   "schritt": 300,
+   "dienst_mb": 78.5,
+   "worker_mb": 307.7
+  }
+ ],
+ "worker_wachstum_mb_ab_schritt_50": 1.2,
+ "dienst_wachstum_mb_ab_schritt_50": 0.0,
+ "worker_pid": 50164,
+ "restprozesse_nach_stopp": []
+}

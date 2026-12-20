@@ -195,11 +195,11 @@ Pfade in „Nachweis“ sind relativ zum Entwicklungsordner `KOMBA Factory Entwi
 
 | ID | Akzeptanzkriterium | Status | Test | Ergebnis / Nachweis | Risiko |
 |---|---|---|---|---|---|
-| PERF-01 | Eingabereaktion ≤ 100 ms P95, auch bei laufendem Slice | offen | | | |
-| PERF-02 | Referenzgehäuse 60 fps bei 1080p | offen | | | |
-| PERF-03 | Testbaugruppe ≥ 30 Komponenten ≥ 30 fps | offen | | | |
-| PERF-04 | Warme Maßvorschau ≤ 500 ms P95 | teil | e2e PERF | Container-Wert alt; Windows-Wert in `Nachweise/etappe0/e2e-results.json` | |
-| PERF-05 | Keine Prozessreste/Speicherwachstum bei Wiederholung | teil | Installer-Läufe | 3× Start/Beenden: 0 Restprozesse · M | Speicherwachstum nicht gemessen |
+| PERF-01 | Eingabereaktion ≤ 100 ms P95, auch bei laufendem Slice | bestanden | e2e PERF-GPU (Event Timing API, Chrome sichtbar, echte GPU) | Feinstes X2D-Profil (0.08 mm), Slice je Eingabe bei Bedarf neu gestartet; 45 von 55 Eingaben (Klicks, Tasten, Auswahl) während laufendem Slice: P95 ≤ 24 ms, Maximum 24 ms (Ziel ≤ 100 ms) · `Nachweise/leistung/perf_gpu.json` | Browser meldet Interaktionen erst ab 16 ms; kürzere zählen mit 16 ms |
+| PERF-02 | Referenzgehäuse 60 fps bei 1080p | bestanden | e2e PERF-GPU | Referenzgehäuse (Montagelage) bei 1920×1080-Fenster, Dauerdrehung 4 s: 175 fps, Bildzeit P95 8,3 ms auf RTX 4070 SUPER (D3D11/ANGLE) | Ansichtsfläche 1327×935 innerhalb des 1080p-Fensters (Seitenleisten); schwächere GPUs nicht gemessen |
+| PERF-03 | Testbaugruppe ≥ 30 Komponenten ≥ 30 fps | bestanden | e2e PERF-GPU | Baugruppe mit 30 Komponenten (je Quader, Zapfen, 3 Bohrungen; 41 040 Dreiecke): 172 fps, Bildzeit P95 7,8 ms | wie PERF-02 |
+| PERF-04 | Warme Maßvorschau ≤ 500 ms P95 | bestanden | e2e PERF-GPU (im Browser gemessen), e2e PERF | 20 warme Maßänderungen, Enter-Taste bis neue Geometrie gezeichnet: Median 128 ms, P95 210 ms (Ziel ≤ 500 ms); Dienstanteil ≈ 100–180 ms (Übernahme ≈ 40, Aufbau+Netz ≈ 40, Bericht ≈ 30). Der ältere Playwright-Wert (P95 518 ms) enthält Klick-/Füll-Overhead und Software-Rendering |  |
+| PERF-05 | Keine Prozessreste/Speicherwachstum bei Wiederholung | bestanden | `tools/speicher_dauerlauf.py`, 3× Start/Beenden (Etappe 0) | 300 Maßänderungen mit Aufbau und Bericht in 47 s: Worker 306,5 → 307,7 MB (+1,2 MB ab Schritt 50), Dienst 78,5 MB konstant; nach Stopp 0 Restprozesse · `Nachweise/leistung/speicher.json` |  |
 
 ## TEST · Testebenen und Auslieferung
 
