@@ -70,6 +70,9 @@ class State:
             newp = Project(path, self.engine, guard_legacy=self.guard_legacy)
             old = self.project
             self.project = newp
+            if old is not None and old.root != newp.root:
+                # ARCH-15: Agentenrechte gelten nur für ein Projekt – Wechsel macht den alten Schlüssel ungültig
+                self.cli_token = secrets.token_urlsafe(32)
             self.slices.cancel()
             self.slices = SliceJobs()
             self.ui_selection = {}  # Ergebnisse gehören zum Projekt, nie projektübergreifend
@@ -86,6 +89,7 @@ class State:
         if not self.instance_info:
             return
         self.instance_info["project_key"] = path_key(self.project.root) if self.project else None
+        self.instance_info["token"] = self.cli_token
         register_instance(self.instance_info)
 
 

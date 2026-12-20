@@ -495,8 +495,35 @@ def test_one_writer_while_desktop_and_two_cli_agents_work_in_parallel(tmp_path):
         with pytest.raises(CadError) as e:
             Project(root, InProcessEngine())
         assert e.value.code == "LOCK_BUSY"
+        # ARCH-15: der laufende Dienst lauscht nur auf Loopback, keine offene Netzwerkschnittstelle
+        if sys.platform == "win32":
+            ns = subprocess.run(["netstat", "-ano", "-p", "TCP"], capture_output=True, text=True, encoding="oem", errors="replace").stdout
+            listen = [ln.split() for ln in ns.splitlines() if "LISTEN" in ln.upper() or "ABHÖREN" in ln.upper()]
+            port = base.rsplit(":", 1)[1]
+            pids = {x[-1] for x in listen if len(x) > 1 and x[1].endswith(":" + port)}
+            mine = [x[1] for x in listen if x and x[-1] in pids]  # alle Lauschadressen des Dienstprozesses
+            assert pids and mine and all(x.startswith("127.0.0.1:") for x in mine), mine
         ui("POST", "/api/shutdown", {})
         proc.wait(timeout=20)
     finally:
         if proc.poll() is None:
             proc.kill()
+
+
+def test_agent_rights_are_bound_to_one_project(svc, tmp_path):
+    """ARCH-15: Wechselt der Mensch das Projekt, gilt der alte Agentenschlüssel nicht mehr (kein Zugriff auf das neue Projekt)."""
+    st, c = svc
+    old = st.cli_token
+    a = TestClient(c.app, base_url=BASE, headers={"X-CAD-Token": old})
+    assert a.get("/api/state").status_code == 200
+    st.project.reload() if hasattr(st.project, "reload") else None
+    same = st.cli_token
+    assert same == old, "Neuladen desselben Projekts behält den Schlüssel"
+    other = create_project(tmp_path / "Zweites Projekt", "plate")
+    r = c.post("/api/project/open", json={"path": str(other)})
+    assert r.json()["ok"], r.text
+    assert a.get("/api/state").status_code == 401
+    assert a.post("/api/proposals", json={"base_revision": "x", "summary": "s", "commands": []}).status_code == 401
+    b = TestClient(c.app, base_url=BASE, headers={"X-CAD-Token": st.cli_token})
+    s = b.get("/api/state").json()
+    assert s["ok"] and st.cli_token != old and s["data"]["model"]["parts"][0]["id"] == "plate"
