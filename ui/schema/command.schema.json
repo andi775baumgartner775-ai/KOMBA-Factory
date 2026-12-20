@@ -1376,6 +1376,38 @@
       "title": "Pose",
       "type": "object"
     },
+    "RemoveAssemblyItem": {
+      "additionalProperties": false,
+      "properties": {
+        "op": {
+          "const": "remove_assembly_item",
+          "title": "Op",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "group",
+            "instance",
+            "joint",
+            "motion"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "id": {
+          "pattern": "^[a-z][a-z0-9_]{0,47}$",
+          "title": "Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "op",
+        "kind",
+        "id"
+      ],
+      "title": "RemoveAssemblyItem",
+      "type": "object"
+    },
     "RemoveFeature": {
       "additionalProperties": false,
       "properties": {
@@ -1576,6 +1608,65 @@
         "axis"
       ],
       "title": "RevolveFeature",
+      "type": "object"
+    },
+    "SetAssemblyItem": {
+      "additionalProperties": false,
+      "description": "Baugruppe, Instanz, Gelenk oder Bewegung anlegen oder ersetzen (gleiche ID).",
+      "properties": {
+        "op": {
+          "const": "set_assembly_item",
+          "title": "Op",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "group",
+            "instance",
+            "joint",
+            "motion"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "item": {
+          "additionalProperties": true,
+          "title": "Item",
+          "type": "object"
+        }
+      },
+      "required": [
+        "op",
+        "kind",
+        "item"
+      ],
+      "title": "SetAssemblyItem",
+      "type": "object"
+    },
+    "SetJointValue": {
+      "additionalProperties": false,
+      "description": "Gelenkstellung speichern (Montagelage der Kette).",
+      "properties": {
+        "op": {
+          "const": "set_joint_value",
+          "title": "Op",
+          "type": "string"
+        },
+        "id": {
+          "pattern": "^[a-z][a-z0-9_]{0,47}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/Expr"
+        }
+      },
+      "required": [
+        "op",
+        "id",
+        "value"
+      ],
+      "title": "SetJointValue",
       "type": "object"
     },
     "SetManualCheck": {
@@ -2608,10 +2699,13 @@
       "add_parameter": "#/$defs/AddParameter",
       "add_part": "#/$defs/AddPart",
       "duplicate_part": "#/$defs/DuplicatePart",
+      "remove_assembly_item": "#/$defs/RemoveAssemblyItem",
       "remove_feature": "#/$defs/RemoveFeature",
       "remove_parameter": "#/$defs/RemoveParameter",
       "remove_part": "#/$defs/RemovePart",
       "remove_requirement": "#/$defs/RemoveRequirement",
+      "set_assembly_item": "#/$defs/SetAssemblyItem",
+      "set_joint_value": "#/$defs/SetJointValue",
       "set_manual_check": "#/$defs/SetManualCheck",
       "set_parameter": "#/$defs/SetParameter",
       "set_parameter_meta": "#/$defs/SetParameterMeta",
@@ -2659,6 +2753,15 @@
     },
     {
       "$ref": "#/$defs/SetPose"
+    },
+    {
+      "$ref": "#/$defs/SetAssemblyItem"
+    },
+    {
+      "$ref": "#/$defs/RemoveAssemblyItem"
+    },
+    {
+      "$ref": "#/$defs/SetJointValue"
     },
     {
       "$ref": "#/$defs/SetSettings"

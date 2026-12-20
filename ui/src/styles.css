@@ -256,3 +256,21 @@ kbd { font: 11px var(--font-mono); background: var(--panel-2); border: 1px solid
 .explode { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; margin-left: 8px; }
 .explode input { width: 90px; }
 .explodehint { position: absolute; left: 50%; transform: translateX(-50%); bottom: 44px; font-size: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-s); padding: 3px 8px; }
+
+.asm .asm-item { padding: 4px 10px; border-bottom: 1px solid var(--line-soft); font-size: 12px; }
+.asm .asm-item .mini { margin-left: 6px; }
+.asm-drive { display: flex; gap: 6px; align-items: center; margin-top: 3px; }
+.asm-drive input[type=range] { flex: 1; }
+.asm-form { margin: 6px 10px; padding: 6px; border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--panel-2); }
+.asm-player { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; padding: 4px 10px; font-size: 12px; }
+.asm-summary { padding: 4px 10px; display: grid; gap: 3px; }
+#root .bad, .asm .bad { color: var(--bad-ink, #b3261e); }
+.asm .good { color: #2e7d32; }
+.distchart { width: calc(100% - 20px); margin: 4px 10px; background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius-s); cursor: crosshair; }
+.distchart .axis { stroke: var(--line); }
+.distchart .curve { fill: none; stroke: var(--accent, #e8590c); stroke-width: 1.6; }
+.distchart .coll { fill: #d9534f; }
+.distchart .narrow { fill: none; stroke: #c9a227; stroke-width: 2; }
+.distchart .cursor { stroke: #555; stroke-dasharray: 2 2; }
+.distchart .turn { stroke: var(--line); stroke-dasharray: 4 3; }
+.distchart .lbl { font-size: 8px; fill: var(--muted, #888); }

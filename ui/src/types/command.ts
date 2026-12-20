@@ -11,6 +11,9 @@ export type Command =
   | UpdateFeature
   | RemoveFeature
   | SetPose
+  | SetAssemblyItem
+  | RemoveAssemblyItem
+  | SetJointValue
   | SetSettings
   | SetRequirement
   | RemoveRequirement
@@ -523,7 +526,14 @@ export type Id25 = string;
 export type Op22 = "set_pose";
 export type Part4 = string;
 export type Kind3 = "assembly" | "print";
-export type Op23 = "set_settings";
+export type Op23 = "set_assembly_item";
+export type Kind4 = "group" | "instance" | "joint" | "motion";
+export type Op24 = "remove_assembly_item";
+export type Kind5 = "group" | "instance" | "joint" | "motion";
+export type Id26 = string;
+export type Op25 = "set_joint_value";
+export type Id27 = string;
+export type Op26 = "set_settings";
 /**
  * Mindestwandstärke für FDM-Hinweise in mm
  */
@@ -532,16 +542,16 @@ export type MinWall = number | null;
  * Nutzbare Druckfläche B x T x H in mm
  */
 export type Bed = [unknown, unknown, unknown] | null;
-export type Op24 = "set_requirement";
-export type Id26 = string;
+export type Op27 = "set_requirement";
+export type Id28 = string;
 export type Label16 = string;
 export type Min2 = number | null;
 export type Max2 = number | null;
 export type Hard = boolean;
-export type Op25 = "remove_requirement";
-export type Id27 = string;
-export type Op26 = "set_manual_check";
-export type Id28 = string;
+export type Op28 = "remove_requirement";
+export type Id29 = string;
+export type Op29 = "set_manual_check";
+export type Id30 = string;
 export type Text = string;
 
 export interface AddParameter {
@@ -860,10 +870,34 @@ export interface SetPose {
   pose?: Pose | null;
 }
 /**
+ * Baugruppe, Instanz, Gelenk oder Bewegung anlegen oder ersetzen (gleiche ID).
+ */
+export interface SetAssemblyItem {
+  op: Op23;
+  kind: Kind4;
+  item: Item;
+}
+export interface Item {
+  [k: string]: unknown;
+}
+export interface RemoveAssemblyItem {
+  op: Op24;
+  kind: Kind5;
+  id: Id26;
+}
+/**
+ * Gelenkstellung speichern (Montagelage der Kette).
+ */
+export interface SetJointValue {
+  op: Op25;
+  id: Id27;
+  value: Expr1;
+}
+/**
  * Nur UI.
  */
 export interface SetSettings {
-  op: Op23;
+  op: Op26;
   settings: Settings;
 }
 export interface Settings {
@@ -874,11 +908,11 @@ export interface Settings {
  * Nur UI: Anforderung anlegen oder ersetzen.
  */
 export interface SetRequirement {
-  op: Op24;
+  op: Op27;
   requirement: Requirement;
 }
 export interface Requirement {
-  id: Id26;
+  id: Id28;
   label: Label16;
   expr: Expr1;
   min?: Min2;
@@ -886,14 +920,14 @@ export interface Requirement {
   hard?: Hard;
 }
 export interface RemoveRequirement {
-  op: Op25;
-  id: Id27;
+  op: Op28;
+  id: Id29;
 }
 export interface SetManualCheck {
-  op: Op26;
+  op: Op29;
   check: ManualCheck;
 }
 export interface ManualCheck {
-  id: Id28;
+  id: Id30;
   text: Text;
 }

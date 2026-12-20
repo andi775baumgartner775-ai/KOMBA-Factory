@@ -26,9 +26,10 @@ export interface PartBuild {
   metrics?: any; assembly_metrics?: any; print_metrics?: any; mesh?: MeshData; sketches?: Record<string, any>;
   failed_step?: string; fallback_mesh?: MeshData; fallback_metrics?: any;
 }
-export interface BuildData { revision: string; parts: Record<string, PartBuild>; errors: any[]; parameters: Record<string, number> }
+export interface BuildData { revision: string; parts: Record<string, PartBuild>; errors: any[]; parameters: Record<string, number>;
+  instances?: Record<string, { part: string; matrices: { assembly: number[][] } }>; joints?: Record<string, number> }
 
-export interface PartView { id: string; color: string; role: "print" | "reference"; }
+export interface PartView { id: string; color: string; role: "print" | "reference"; of?: string; }
 export interface PinView { id: string; part: string; point: number[]; stale: boolean; selected: boolean }
 
 export interface ViewOptions {
@@ -264,6 +265,32 @@ export class ViewerCore {
     if (this.lastParts) this.setParts(...this.lastParts);
   }
 
+  /** Bewegungslagen (Gelenkstellung/Wiedergabe) überschreiben die Montagelage einzelner Teile/Instanzen. */
+  private override: Record<string, number[][]> | null = null;
+  setOverride(m: Record<string, number[][]> | null) {
+    this.override = m;
+    if (this.lastParts) this.setParts(...this.lastParts);
+  }
+  private markerGroup = new THREE.Group();
+  /** Abstandsmarker: Linie zwischen zwei nächstgelegenen Punkten (Welt), rot bei Kollision. */
+  setMarker(p1: number[] | null, p2?: number[], bad = false) {
+    this.markerGroup.clear();
+    if (!this.markerGroup.parent) this.scene.add(this.markerGroup);
+    if (p1 && p2) {
+      const col = bad ? 0xd9534f : 0xc9a227;
+      const g = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(...p1), new THREE.Vector3(...p2)]);
+      this.markerGroup.add(new THREE.Line(g, new THREE.LineBasicMaterial({ color: col, depthTest: false })));
+      const r = Math.max(0.4, this.camera.position.distanceTo(this.pivot) / 250);
+      for (const p of [p1, p2]) {
+        const s = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 8), new THREE.MeshBasicMaterial({ color: col, depthTest: false }));
+        s.position.set(p[0], p[1], p[2]);
+        s.renderOrder = 10;
+        this.markerGroup.add(s);
+      }
+    }
+    this.requestRender();
+  }
+
   setParts(build: BuildData | null, opt: ViewOptions) {
     this.lastParts = [build, opt];
     const keep = new Set<string>();
@@ -271,11 +298,12 @@ export class ViewerCore {
     const centers = new Map<string, THREE.Vector3>();
     if (build && this.explode > 0) {
       for (const pv of opt.parts) {
-        const pb = build.parts[pv.id];
+        const pb = build.parts[pv.of ?? pv.id];
         const bb = pb?.ok ? pb.metrics?.bbox : pb?.fallback_metrics?.bbox;
-        if (!bb || opt.hidden.has(pv.id)) continue;
+        const mm = this.matOf(build, pv, opt.mode);
+        if (!bb || !mm || opt.hidden.has(pv.id)) continue;
         const c = new THREE.Vector3((bb.min[0] + bb.max[0]) / 2, (bb.min[1] + bb.max[1]) / 2, (bb.min[2] + bb.max[2]) / 2);
-        centers.set(pv.id, c.applyMatrix4(mat4(opt.mode === "print" ? pb.matrices.print : pb.matrices.assembly)));
+        centers.set(pv.id, c.applyMatrix4(mm));
       }
     }
     const all = new THREE.Vector3();
@@ -283,14 +311,16 @@ export class ViewerCore {
     if (centers.size) all.divideScalar(centers.size);
     if (build) {
       for (const pv of opt.parts) {
-        const raw = build.parts[pv.id];
+        const raw = build.parts[pv.of ?? pv.id];
         if (!raw) continue;
+        const mm = this.matOf(build, pv, opt.mode);
+        if (!mm) continue;
         // Fehlgeschlagenes Teil: Zustand vor dem fehlerhaften Schritt als markierte Geometrie (A-13)
         const failed = !raw.ok && !!raw.fallback_mesh;
         const pb: PartBuild = failed ? { ...raw, mesh: raw.fallback_mesh, key: raw.key + ":vor:" + raw.failed_step } : raw;
         if (!pb.mesh || (!pb.ok && !failed)) continue;
         keep.add(pv.id);
-        const m = mat4(opt.mode === "print" ? pb.matrices.print : pb.matrices.assembly);
+        const m = mm;
         const cc = centers.get(pv.id);
         if (cc && centers.size > 1) m.premultiply(new THREE.Matrix4().makeTranslation(cc.clone().sub(all).multiplyScalar(this.explode)));
         let po = this.parts.get(pv.id);
@@ -298,6 +328,7 @@ export class ViewerCore {
         if (!po || po.key !== pb.key || po.reference !== reference) {
           if (po) this.removePart(po);
           po = this.createPart(pv.id, pb, reference);
+          if (pv.of) po.mesh.userData.part = pv.of; // Klick auf Instanz wählt das Teil
           this.parts.set(pv.id, po);
         }
         po.group.matrix.copy(m);
@@ -317,6 +348,13 @@ export class ViewerCore {
     this.applySection();
     if (this.firstFit && this.parts.size) { this.firstFit = false; this.fitAll(); this.setView("iso"); }
     this.requestRender();
+  }
+
+  private matOf(build: BuildData, pv: PartView, mode: string): THREE.Matrix4 | null {
+    if (mode !== "print" && this.override?.[pv.id]) return mat4(this.override[pv.id]);
+    if (pv.of) return mode === "print" ? null : build.instances?.[pv.id] ? mat4(build.instances[pv.id].matrices.assembly) : null;
+    const pb = build.parts[pv.id];
+    return mat4(mode === "print" ? pb.matrices.print : pb.matrices.assembly);
   }
 
   private createPart(id: string, pb: PartBuild, reference: boolean): PartObj {

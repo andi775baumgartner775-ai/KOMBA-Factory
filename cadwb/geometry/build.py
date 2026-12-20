@@ -584,6 +584,9 @@ class ModelBuild:
     parts: dict[str, PartBuild]
     matrices: dict[str, dict[str, np.ndarray]]
     errors: list[dict[str, Any]]
+    instances: dict[str, dict[str, Any]] = field(default_factory=dict)  # id -> {"part", "assembly"}
+    joint_values: dict[str, float] = field(default_factory=dict)
+    joint_stops: list[dict[str, Any]] = field(default_factory=list)
 
 
 _CACHE: dict[str, PartBuild] = {}
@@ -609,7 +612,19 @@ def build_model(model: Model, revision: str, env: Env) -> ModelBuild:
         if pb.error:
             errors.extend(pb.error)
         matrices[p.id] = {"assembly": pose_matrix(p.assembly_pose, env), "print": print_matrix(p, env, pb.solid)}
-    return ModelBuild(revision, env, parts, matrices, errors)
+    from .assembly import assembly_matrices, joint_values
+    a = model.assembly
+    vals: dict[str, float] = {}
+    stops: list[dict[str, Any]] = []
+    instances: dict[str, dict[str, Any]] = {}
+    if a.groups or a.instances or a.joints:
+        vals, stops = joint_values(model, env)
+        am = assembly_matrices(model, env, vals)
+        for p in model.parts:
+            matrices[p.id]["assembly"] = am[p.id]
+        for i in a.instances:
+            instances[i.id] = {"part": i.part, "assembly": am[i.id]}
+    return ModelBuild(revision, env, parts, matrices, errors, instances, vals, stops)
 
 
 def print_matrix(p: Part, env: Env, solid: Any | None) -> np.ndarray:

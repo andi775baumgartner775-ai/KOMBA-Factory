@@ -116,9 +116,37 @@ def validate_semantics(model: Model) -> Env:
             env.evaluate(r.expr, f"requirements/{r.id}")
         except CadError as e:
             issues.extend(e.issues)
+    _validate_assembly(model, env, issues)
     if issues:
         raise CadError.many(issues)
     return env
+
+
+def _validate_assembly(model: Model, env: Env, issues: list[Issue]) -> None:
+    a = model.assembly
+    for kind, items in (("groups", a.groups), ("instances", a.instances), ("joints", a.joints)):
+        for it in items:
+            refs: set[str] = set()
+            collect_refs(it.model_dump(mode="json"), refs)
+            missing = [r for r in sorted(refs) if r not in model.parameters]
+            for r in missing:
+                issues.append(Issue("REF_MISSING", f"'{it.id}' verweist auf fehlenden Parameter '{r}'", f"assembly/{kind}/{it.id}", [it.id, r]))
+            if missing:
+                return
+            try:
+                if kind == "joints":
+                    env.vec(it.origin, f"assembly/joints/{it.id}/origin")
+                    env.evaluate(it.value, f"assembly/joints/{it.id}/value")
+                else:
+                    env.vec(it.pose.translation, f"assembly/{kind}/{it.id}/pose")
+            except CadError as e:
+                issues.extend(e.issues)
+    if a.joints and not issues:
+        from ..geometry.assembly import joint_values
+        _, stops = joint_values(model, env)
+        for s in stops:
+            issues.append(Issue("OUT_OF_RANGE", s["message"], f"assembly/joints/{s['joint']}/value", [s["joint"]],
+                                "Gelenkwert innerhalb der Anschläge wählen"))
 
 
 def evaluate_requirements(model: Model, env: Env) -> list[dict[str, Any]]:

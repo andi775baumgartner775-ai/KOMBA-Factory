@@ -1,5 +1,44 @@
 {
   "$defs": {
+    "Assembly": {
+      "additionalProperties": false,
+      "properties": {
+        "groups": {
+          "items": {
+            "$ref": "#/$defs/Group"
+          },
+          "maxItems": 200,
+          "title": "Groups",
+          "type": "array"
+        },
+        "instances": {
+          "items": {
+            "$ref": "#/$defs/Instance"
+          },
+          "maxItems": 500,
+          "title": "Instances",
+          "type": "array"
+        },
+        "joints": {
+          "items": {
+            "$ref": "#/$defs/Joint"
+          },
+          "maxItems": 200,
+          "title": "Joints",
+          "type": "array"
+        },
+        "motions": {
+          "items": {
+            "$ref": "#/$defs/Motion"
+          },
+          "maxItems": 100,
+          "title": "Motions",
+          "type": "array"
+        }
+      },
+      "title": "Assembly",
+      "type": "object"
+    },
     "BoxFeature": {
       "additionalProperties": false,
       "properties": {
@@ -82,6 +121,31 @@
         "size"
       ],
       "title": "BoxFeature",
+      "type": "object"
+    },
+    "Coupling": {
+      "additionalProperties": false,
+      "properties": {
+        "joint": {
+          "pattern": "^[a-z][a-z0-9_]{0,47}$",
+          "title": "Joint",
+          "type": "string"
+        },
+        "ratio": {
+          "default": 1,
+          "title": "Ratio",
+          "type": "number"
+        },
+        "offset": {
+          "default": 0,
+          "title": "Offset",
+          "type": "number"
+        }
+      },
+      "required": [
+        "joint"
+      ],
+      "title": "Coupling",
       "type": "object"
     },
     "CylinderFeature": {
@@ -396,6 +460,40 @@
       "title": "FaceSelector",
       "type": "object"
     },
+    "Group": {
+      "additionalProperties": false,
+      "description": "Unterbaugruppe mit lokalem Bezugssystem: pose wirkt auf alle Mitglieder (Teile, Instanzen, Untergruppen).",
+      "properties": {
+        "id": {
+          "pattern": "^[a-z][a-z0-9_]{0,47}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "label": {
+          "maxLength": 120,
+          "title": "Label",
+          "type": "string"
+        },
+        "members": {
+          "items": {
+            "pattern": "^[a-z][a-z0-9_]{0,47}$",
+            "type": "string"
+          },
+          "maxItems": 500,
+          "title": "Members",
+          "type": "array"
+        },
+        "pose": {
+          "$ref": "#/$defs/Pose"
+        }
+      },
+      "required": [
+        "id",
+        "label"
+      ],
+      "title": "Group",
+      "type": "object"
+    },
     "HoleFeature": {
       "additionalProperties": false,
       "properties": {
@@ -534,6 +632,188 @@
         "at"
       ],
       "title": "HoleFeature",
+      "type": "object"
+    },
+    "Instance": {
+      "additionalProperties": false,
+      "description": "Weitere Platzierung eines Teils (gleiche Geometrie, eigene Lage). Zählt in Stückliste und Kollision.",
+      "properties": {
+        "id": {
+          "pattern": "^[a-z][a-z0-9_]{0,47}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "part": {
+          "pattern": "^[a-z][a-z0-9_]{0,47}$",
+          "title": "Part",
+          "type": "string"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Label"
+        },
+        "pose": {
+          "$ref": "#/$defs/Pose"
+        }
+      },
+      "required": [
+        "id",
+        "part"
+      ],
+      "title": "Instance",
+      "type": "object"
+    },
+    "Joint": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-z][a-z0-9_]{0,47}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Label"
+        },
+        "type": {
+          "enum": [
+            "fixed",
+            "revolute",
+            "prismatic"
+          ],
+          "title": "Type",
+          "type": "string"
+        },
+        "parent": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z][a-z0-9_]{0,47}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Teil/Instanz, an dem das Gelenk hängt; leer = fest in der Welt",
+          "title": "Parent"
+        },
+        "child": {
+          "pattern": "^[a-z][a-z0-9_]{0,47}$",
+          "title": "Child",
+          "type": "string"
+        },
+        "origin": {
+          "default": [
+            0,
+            0,
+            0
+          ],
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "$ref": "#/$defs/Expr"
+            },
+            {
+              "$ref": "#/$defs/Expr"
+            },
+            {
+              "$ref": "#/$defs/Expr"
+            }
+          ],
+          "title": "Origin",
+          "type": "array"
+        },
+        "axis": {
+          "default": "Z",
+          "description": "Gelenkachse in Montagelage",
+          "enum": [
+            "X",
+            "Y",
+            "Z",
+            "-X",
+            "-Y",
+            "-Z"
+          ],
+          "title": "Axis",
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/Expr"
+        },
+        "min": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Min"
+        },
+        "max": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max"
+        },
+        "coupled": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Coupling"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Gekoppelt: Wert = ratio * Wert(joint) + offset"
+        },
+        "spring": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Spring"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "child"
+      ],
+      "title": "Joint",
       "type": "object"
     },
     "LoftFeature": {
@@ -691,6 +971,97 @@
         "base"
       ],
       "title": "MirrorPlane",
+      "type": "object"
+    },
+    "Motion": {
+      "additionalProperties": false,
+      "description": "Antrieb: ein Gelenk fährt von start nach end (optional zurück), in steps Schritten.",
+      "properties": {
+        "id": {
+          "pattern": "^[a-z][a-z0-9_]{0,47}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Label"
+        },
+        "joint": {
+          "pattern": "^[a-z][a-z0-9_]{0,47}$",
+          "title": "Joint",
+          "type": "string"
+        },
+        "start": {
+          "title": "Start",
+          "type": "number"
+        },
+        "end": {
+          "title": "End",
+          "type": "number"
+        },
+        "return_stroke": {
+          "default": true,
+          "title": "Return Stroke",
+          "type": "boolean"
+        },
+        "steps": {
+          "default": 40,
+          "maximum": 400,
+          "minimum": 2,
+          "title": "Steps",
+          "type": "integer"
+        },
+        "duration": {
+          "default": 2,
+          "description": "Sekunden je Hub bei Wiedergabe (1×)",
+          "title": "Duration",
+          "type": "number"
+        },
+        "pairs": {
+          "anyOf": [
+            {
+              "items": {
+                "maxItems": 2,
+                "minItems": 2,
+                "prefixItems": [
+                  {
+                    "pattern": "^[a-z][a-z0-9_]{0,47}$",
+                    "type": "string"
+                  },
+                  {
+                    "pattern": "^[a-z][a-z0-9_]{0,47}$",
+                    "type": "string"
+                  }
+                ],
+                "type": "array"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Nur diese Paare prüfen; leer = alle mit einem bewegten Teil",
+          "title": "Pairs"
+        }
+      },
+      "required": [
+        "id",
+        "joint",
+        "start",
+        "end"
+      ],
+      "title": "Motion",
       "type": "object"
     },
     "Parameter": {
@@ -1814,6 +2185,28 @@
       "title": "SketchPlane",
       "type": "object"
     },
+    "Spring": {
+      "additionalProperties": false,
+      "description": "Lineare Feder an einem Lineargelenk: F = k * (Wert - frei). Nur für prismatic.",
+      "properties": {
+        "k": {
+          "description": "Federrate N/mm",
+          "title": "K",
+          "type": "number"
+        },
+        "free": {
+          "default": 0,
+          "description": "Gelenkwert bei entspannter Feder (mm)",
+          "title": "Free",
+          "type": "number"
+        }
+      },
+      "required": [
+        "k"
+      ],
+      "title": "Spring",
+      "type": "object"
+    },
     "SweepFeature": {
       "additionalProperties": false,
       "description": "Profil (geschlossen) entlang eines Pfades (offene Kette aus Linien/Bögen einer zweiten Skizze).",
@@ -2011,6 +2404,9 @@
     },
     "settings": {
       "$ref": "#/$defs/Settings"
+    },
+    "assembly": {
+      "$ref": "#/$defs/Assembly"
     }
   },
   "required": [

@@ -78,8 +78,13 @@ def op_build(model_data: dict[str, Any], quality: str = "normal", mesh: bool = T
                 entry["fallback_mesh"] = t
                 entry["fallback_metrics"] = solid_metrics(before)
         parts[p.id] = entry
-    return {"revision": mb.revision, "parts": parts, "errors": mb.errors,
-            "parameters": {k: round(v, 9) for k, v in mb.env.values.items()}, "kernel": kernel_versions()}
+    out = {"revision": mb.revision, "parts": parts, "errors": mb.errors,
+           "parameters": {k: round(v, 9) for k, v in mb.env.values.items()}, "kernel": kernel_versions()}
+    if mb.instances:
+        out["instances"] = {k: {"part": v["part"], "matrices": {"assembly": v["assembly"].round(12).tolist()}} for k, v in mb.instances.items()}
+    if mb.joint_values:
+        out["joints"] = {k: round(v, 9) for k, v in mb.joint_values.items()}
+    return out
 
 
 def op_report(model_data: dict[str, Any]) -> dict[str, Any]:
@@ -256,7 +261,29 @@ def op_sleep(seconds: float) -> dict[str, Any]:
     return {"slept": seconds}
 
 
-OPS = {"build": op_build, "report": op_report, "metrics": op_metrics, "export": op_export, "testfit": op_testfit,
+def op_motion(model_data: dict[str, Any], motion: str, steps: int | None = None) -> dict[str, Any]:
+    from .assembly import analyze_motion
+    model, mb = _get(model_data)
+    return analyze_motion(model, mb.env, mb, motion, steps)
+
+
+def op_kinematics(model_data: dict[str, Any], drive: dict[str, float]) -> dict[str, Any]:
+    """Lagen aller Teile/Instanzen für vorgegebene Gelenkwerte (z. B. Schieberegler), ohne Neuaufbau."""
+    from .assembly import assembly_matrices, joint_values
+    model, mb = _get(model_data)
+    by = {j.id: j for j in model.assembly.joints}
+    for k in drive:
+        if k not in by:
+            raise CadError("NOT_FOUND", f"Gelenk '{k}' existiert nicht", ids=[k])
+        if by[k].type == "fixed" or by[k].coupled:
+            raise CadError("NOT_DRIVABLE", f"Gelenk '{k}' ist starr oder gekoppelt", ids=[k])
+    vals, stops = joint_values(model, mb.env, drive)
+    mats = assembly_matrices(model, mb.env, vals)
+    return {"values": {k: round(v, 9) for k, v in vals.items()}, "stops": stops,
+            "matrices": {k: v.round(12).tolist() for k, v in mats.items()}}
+
+
+OPS = {"motion": op_motion, "kinematics": op_kinematics, "build": op_build, "report": op_report, "metrics": op_metrics, "export": op_export, "testfit": op_testfit,
        "selector": op_selector, "sketch_refs": op_sketch_refs, "measure": op_measure, "pins": op_pins, "printcheck": op_printcheck, "print_stl": op_print_stl, "ping": op_ping, "sleep": op_sleep}
 
 

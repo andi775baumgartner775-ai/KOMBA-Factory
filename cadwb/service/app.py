@@ -337,6 +337,33 @@ def create_app(state: State) -> FastAPI:
             return d
         return handle(request, fn)
 
+    # ------------------------------------------------------------ Etappe D: Bewegung (nur lesen, alle Rollen)
+    @app.post("/api/motion")
+    async def post_motion(request: Request) -> JSONResponse:
+        b = await _safe_body(request)
+        if isinstance(b, JSONResponse):
+            return b
+        def fn() -> Any:
+            m, _ = model_for(b.get("proposal"))
+            steps = b.get("steps")
+            if steps is not None and (not isinstance(steps, int) or not 2 <= steps <= 400):
+                raise CadError("SCHEMA_INVALID", "steps muss eine ganze Zahl 2..400 sein")
+            return state.engine.call("motion", model_data=dump_model(m), motion=str(b.get("motion", "")), steps=steps)
+        return handle(request, fn)
+
+    @app.post("/api/kinematics")
+    async def post_kinematics(request: Request) -> JSONResponse:
+        b = await _safe_body(request)
+        if isinstance(b, JSONResponse):
+            return b
+        def fn() -> Any:
+            m, _ = model_for(b.get("proposal"))
+            drive = b.get("drive") or {}
+            if not isinstance(drive, dict) or not all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in drive.values()):
+                raise CadError("SCHEMA_INVALID", "drive muss {Gelenk: Zahl} sein")
+            return state.engine.call("kinematics", model_data=dump_model(m), drive=drive)
+        return handle(request, fn)
+
     # ------------------------------------------------------------ A-17 Versionen vergleichen (nur lesen, alle Rollen)
     @app.get("/api/versions")
     def get_versions(request: Request) -> JSONResponse:

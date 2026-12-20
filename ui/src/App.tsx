@@ -6,6 +6,7 @@ import { AddParamDialog, DuplicateDialog, EdgeOpDialog, ExtrudeDialog, HoleDialo
 import { Errors, ExportDialog, NotesDialog, Palette, PinDialog, ProjectDialog, ProposalPanel, SettingsDialog, StartScreen, TestfitDialog, VariantDialog, VersionsDialog } from "./components/Project";
 import { fmt } from "./util";
 import { SketchEditor } from "./components/Sketch";
+import { AssemblyPanel } from "./components/Motion";
 import { MirrorDialog, PatternDialog, ShellDialog, SweepLoftDialog } from "./components/Features";
 import { GeistoPanel } from "./components/Geisto";
 import { CHECK_COLORS, FEATURE_COLORS, PrintPanel, type PrintViewState } from "./components/Print";
@@ -52,7 +53,7 @@ export default function App() {
   const [propErrors, setPropErrors] = useState<ApiError[]>([]);
   const [ctx, setCtx] = useState<null | { x: number; y: number; pick: Pick | null }>(null);
   const [hover, setHover] = useState<Pick | null>(null);
-  const [rightTab, setRightTab] = useState<"props" | "print" | "geisto">("props");
+  const [rightTab, setRightTab] = useState<"props" | "print" | "geisto" | "asm">("props");
   const [printView, setPrintView] = useState<PrintViewState | null>(null);
   const viewerEl = useRef<HTMLDivElement>(null);
   const viewer = useRef<ViewerCore | null>(null);
@@ -205,6 +206,7 @@ export default function App() {
     viewer.current.setParts(shown, {
       mode, hidden, highlight,
       parts: shownModel.parts.map((p: any) => ({ id: p.id, color: p.color ?? "#8899aa", role: p.role ?? "print" }))
+        .concat((shownModel.assembly?.instances ?? []).filter((i: any) => !hidden.has(i.part)).map((i: any) => { const bp = shownModel.parts.find((p: any) => p.id === i.part); return { id: i.id, of: i.part, color: bp?.color ?? "#8899aa", role: bp?.role ?? "print" }; }))
         .concat(activeProp && showAfter && propBuild ? Object.keys(propBuild.parts).filter((k) => !shownModel.parts.some((p: any) => p.id === k)).map((k) => ({ id: k, color: "#c9a227", role: "print" as const })) : []),
     });
   }, [shown, mode, hidden, highlight, shownModel, activeProp, showAfter, propBuild]);
@@ -557,8 +559,10 @@ export default function App() {
           <div className="panel-h tabsbar"><span className="tabs" style={{ marginLeft: 0 }}>
             <button data-testid="tab-props" className={rightTab === "props" ? "on" : ""} onClick={() => setRightTab("props")}>Eigenschaften</button>
             <button data-testid="tab-print" className={rightTab === "print" ? "on" : ""} onClick={() => { setRightTab("print"); setMode("print"); }}>Drucken</button>
+            <button data-testid="tab-asm" className={rightTab === "asm" ? "on" : ""} onClick={() => { setRightTab("asm"); setMode("assembly"); }}>Bewegung</button>
             <button data-testid="tab-geisto" className={rightTab === "geisto" ? "on" : ""} onClick={() => setRightTab("geisto")}>Geisto</button>
           </span></div>
+          {model && rightTab === "asm" && <AssemblyPanel model={model} build={shown} commit={commit} viewer={viewer.current} onAssemblyMode={() => setMode("assembly")} />}
           {model && rightTab === "geisto" && <GeistoPanel onShowProposal={(id) => { setActiveProp(id); setShowAfter(true); refresh(); }} />}
           {model && rightTab === "print" && <PrintPanel revision={revision} readOnly={!!srv?.project?.read_only} active onView={setPrintView} />}
           {model && rightTab === "props" && <Properties model={model} build={shown} sel={sel} setSel={setSel} commit={commit} preview={preview} actions={actions}

@@ -124,16 +124,16 @@ Pfade in „Nachweis“ sind relativ zum Entwicklungsordner `KOMBA Factory Entwi
 
 | ID | Akzeptanzkriterium | Status | Test | Ergebnis / Nachweis | Risiko |
 |---|---|---|---|---|---|
-| D-01 | Instanzen, Unterbaugruppen, lokale Bezugssysteme | offen | | | |
-| D-02 | Gelenke starr, Dreh, Linear, gekoppelt, Anschläge | offen | | | |
-| D-03 | Antrieb Hub/Drehzahl/Richtung, Wiedergabe, Zeitlupe, Einzelschritt, Rücklauf | offen | | | |
-| D-04 | Kurve kleinster Abstand, verknüpft mit 3D-Markierung | offen | | | |
-| D-05 | Kollision/Spiel über Bewegungsweg inkl. Grenzlagen und Rückhub, sichtbare Auflösung | offen | | | |
-| D-06 | Engstelle zwischen zwei freien Endlagen gefunden | offen | | | |
-| D-07 | Montagepfad, Werkzeugzugang, Kabelraum über Hüllkörper | offen | | | |
-| D-08 | Feder/Übersetzung/Kraft nur mit anwendbarem Modell, Referenzfälle | offen | | | |
+| D-01 | Instanzen, Unterbaugruppen, lokale Bezugssysteme | bestanden | `test_groups_and_instances_place_parts`, `test_static_collision_includes_instances`, e2e `D-MOT` | Instanzen (gleiche Geometrie, eigene Lage, in Kollision), verschachtelte Unterbaugruppen mit eigenem Bezugssystem, Prüfung auf Zyklen/Doppelmitgliedschaft · R | Instanzen werden beim Export noch nicht einzeln ausgegeben |
+| D-02 | Gelenke starr, Dreh, Linear, gekoppelt, Anschläge | bestanden | `test_revolute_chain_and_coupled_joint`, `test_prismatic_limits_reported_and_value_out_of_range_rejected`, `test_assembly_validation_errors` | Starr, Dreh, Linear, gekoppelt (Übersetzung + Versatz), Anschläge (Wert außerhalb wird abgelehnt, Bewegung meldet Anschlag), Gelenkketten mit mitwandernder Achse · R | Geschlossene Gelenkkreise (Viergelenk) nicht unterstützt, klar abgewiesen |
+| D-03 | Antrieb Hub/Drehzahl/Richtung, Wiedergabe, Zeitlupe, Einzelschritt, Rücklauf | bestanden | e2e `D-MOT` | Antrieb über Bewegung (Hub/Winkel start→end, Richtung über Vorzeichen, Dauer je Hub), Regler je Gelenk live, Wiedergabe, Zeitlupe ¼, Einzelschritt vor/zurück, Rücklauf, Stellung speichern (Undo) · R |  |
+| D-04 | Kurve kleinster Abstand, verknüpft mit 3D-Markierung | bestanden | e2e `D-MOT`, `test_motion_distance_curve_narrow_point_and_return_stroke` | Kurve kleinster Abstand je Stellung; Klick auf die Kurve setzt die Stellung, 3D-Marker zeigt die nächstgelegenen Punkte (rot bei Kollision); Dauerberührung (Gleitkontakt) getrennt ausgewiesen · R |  |
+| D-05 | Kollision/Spiel über Bewegungsweg inkl. Grenzlagen und Rückhub, sichtbare Auflösung | bestanden | `test_collision_found_on_path_and_resolution_visible`, e2e `D-MOT` | Kollision über den ganzen Weg inkl. exakter Endlagen und Rückhub (OCCT-Abstand + gemeinsames Volumen je Stellung), Auflösung = Stellungszahl sichtbar, erste Kollision mit Stellung und Paar · R | Zwischen zwei Stellungen kann eine sehr kurze Berührung unentdeckt bleiben; Stellungszahl bis 400 wählbar |
+| D-06 | Engstelle zwischen zwei freien Endlagen gefunden | bestanden | `test_narrow_point_between_two_free_end_positions` | Engstelle (innerer Tiefpunkt kleiner als beide Endlagen) mit Stellung, Paar, Abstand und Marker · R |  |
+| D-07 | Montagepfad, Werkzeugzugang, Kabelraum über Hüllkörper | teil | `test_motion_distance_curve_narrow_point_and_return_stroke` (Paare frei wählbar) | Hüllkörper als Referenzteil mit Lineargelenk = Montagepfad/Werkzeugweg; dieselbe Weg-Prüfung findet Kollision und Engstelle | Kein eigener Assistent für Werkzeugzugang/Kabelraum |
+| D-08 | Feder/Übersetzung/Kraft nur mit anwendbarem Modell, Referenzfälle | teil | `test_motion_distance_curve_narrow_point_and_return_stroke` (Federkraft), `test_revolute_chain_and_coupled_joint` (Übersetzung) | Lineare Feder F = k·(x−x0) an Lineargelenken und Übersetzung über Kopplung mit Referenzfällen; andere Kräfte werden nicht berechnet | Kontaktkräfte, Reibung, Dynamik bewusst nicht modelliert |
 | D-09 | Automatische Teilung mit Verbindungen, erneute Prüfung | offen | | | |
-| D-10 | Leitfall 3: klemmende Führung, Befund an Revision/Stellung/Profil, Probekörper | offen | | | |
+| D-10 | Leitfall 3: klemmende Führung, Befund an Revision/Stellung/Profil, Probekörper | teil | `test_collision_found_on_path_and_resolution_visible`, e2e `D-MOT` | Klemmende Führung: Kollision mit Stellung, Paar und Revision gefunden; Spieltest-Probekörper vorhanden (v1) | Befund noch nicht mit Druckprofil verknüpft |
 
 ## E · Mini-Slicer
 

@@ -927,6 +927,96 @@ async function clickWorld(page, p, opts = {}) { const s = await screen(page, p);
       return { senkung: v0.toFixed(3), muster: v1.toFixed(3), spiegeln: v2.toFixed(3), wandung: vs.toFixed(3), loft: vl.toFixed(3) };
     });
 
+    // ---------------------------------------------------------------- Etappe D
+    await test("D-MOT", "Gelenk, Instanz, Bewegung anlegen, Weg prüfen, Kollision/Engstelle zeigen, Wiedergabe, Stellung speichern", async () => {
+      const dirD = init("Bewegung", "empty");
+      const p = await open(browser, await start(dirD));
+      const api = (cmds) => p.evaluate(async (c) => {
+        const st = await fetch("/api/state", { headers: { "X-CAD-UI": "1" } }).then((r) => r.json());
+        return fetch("/api/commands", { method: "POST", headers: { "X-CAD-UI": "1", "Content-Type": "application/json" }, body: JSON.stringify({ base_revision: st.revision, summary: "Vorbereitung", commands: c }) }).then((r) => r.json());
+      }, cmds);
+      const bx = (id, size, at) => ({ id, label: id, features: [{ id: "b", op: "box", size, at }] });
+      const r = await api([{ op: "add_part", part: bx("fuehrung", [100, 20, 4], [0, 0, 0]) }, { op: "add_part", part: bx("anschlag", [4, 20, 10], [96, 0, 4]) },
+        { op: "add_part", part: bx("schlitten", [10, 10, 6], [0, 5, 4]) }]);
+      assert(r.ok, JSON.stringify(r.errors));
+      await p.reload(); await p.waitForFunction(() => document.querySelector("[data-testid=revision]")?.textContent?.startsWith("r"));
+      await p.click("[data-testid=tab-asm]");
+      await p.waitForSelector("[data-testid=asm-panel]");
+      // Lineargelenk per Formular
+      await p.click("[data-testid=asm-add-joint]");
+      await p.fill("[data-testid=asm-id]", "lauf");
+      await p.selectOption("[data-testid=asm-joint-type]", "prismatic");
+      await p.selectOption("[data-testid=asm-parent]", "fuehrung");
+      await p.selectOption("[data-testid=asm-child]", "schlitten");
+      await p.selectOption("[data-testid=asm-axis]", "X");
+      await p.check("[data-testid=asm-limits]");
+      await p.fill("[data-testid=asm-min]", "0"); await p.press("[data-testid=asm-min]", "Enter");
+      await p.fill("[data-testid=asm-max]", "100"); await p.press("[data-testid=asm-max]", "Enter");
+      let old = await rev(p); await p.click("[data-testid=asm-ok]"); await waitRevChange(p, old);
+      await p.waitForSelector("[data-testid=joint-lauf]");
+      // Regler bewegt den Schlitten live (ohne Speichern)
+      const tx = () => p.evaluate(() => [...window.__cad.viewer.parts.values()].find((po) => po.id === "schlitten").group.matrix.elements[12]);
+      await p.fill("[data-testid=joint-slider-lauf]", "40");
+      await p.waitForFunction(() => Math.abs([...window.__cad.viewer.parts.values()].find((po) => po.id === "schlitten").group.matrix.elements[12] - 40) < 1e-6, null, { timeout: 10000 });
+      // Bewegung bis über den Anschlag hinaus
+      await p.click("[data-testid=asm-add-motion]");
+      await p.fill("[data-testid=asm-id]", "hub");
+      await p.fill("[data-testid=asm-end]", "95"); await p.press("[data-testid=asm-end]", "Enter");
+      old = await rev(p); await p.click("[data-testid=asm-ok]"); await waitRevChange(p, old);
+      await p.click("[data-testid=motion-analyze]");
+      await p.waitForSelector("[data-testid=motion-first-collision]", { timeout: 60000 });
+      const fc = await p.textContent("[data-testid=motion-first-collision]");
+      assert(fc.includes("schlitten") && fc.includes("anschlag") && fc.includes("hin"), fc);
+      assert(await p.isVisible("[data-testid=motion-collision]"), "aktuelle Stellung ist die Kollision");
+      const xcol = await tx();
+      assert(xcol > 86 && xcol <= 95, `Schlitten in Kollisionslage ${xcol}`);
+      await p.screenshot({ path: path.join(__dirname, "bewegung-kollision.png") });
+      // Einzelschritt, Anfang, Diagrammklick
+      await p.click("[data-testid=motion-start]");
+      assert(Math.abs(await tx()) < 1e-6, "Anfang");
+      await p.click("[data-testid=motion-step]");
+      const fr1 = await p.textContent("[data-testid=motion-frame]");
+      assert(fr1.startsWith("Stellung 2/"), fr1);
+      const box = await (await p.$("[data-testid=motion-chart]")).boundingBox();
+      await p.mouse.click(box.x + box.width * 0.99, box.y + box.height / 2);
+      const frEnd = await p.textContent("[data-testid=motion-frame]");
+      assert(frEnd.includes("zurück"), frEnd);
+      // Abspielen in Zeitlupe kurz, Pause
+      await p.click("[data-testid=motion-start]");
+      await p.check("[data-testid=motion-slow]");
+      await p.click("[data-testid=motion-play]");
+      await p.waitForTimeout(700);
+      await p.click("[data-testid=motion-play]");
+      const frPlay = await p.textContent("[data-testid=motion-frame]");
+      assert(!frPlay.startsWith("Stellung 1/"), `Wiedergabe lief nicht: ${frPlay}`);
+      // Bewegung auf freien Weg ändern (Ende 86) -> keine Kollision
+      old = await rev(p);
+      const r2 = await api([{ op: "set_assembly_item", kind: "motion", item: { id: "hub", joint: "lauf", start: 0, end: 86, steps: 43 } }]);
+      assert(r2.ok, JSON.stringify(r2.errors));
+      await waitRevChange(p, old);
+      await p.click("[data-testid=motion-analyze]");
+      await p.waitForSelector("[data-testid=motion-free]", { timeout: 60000 });
+      // Instanz anlegen
+      await p.click("[data-testid=asm-add-instance]");
+      await p.selectOption("[data-testid=asm-inst-part]", "anschlag");
+      await p.fill("[data-testid=asm-tr] >> nth=1", "40").catch(async () => undefined);
+      old = await rev(p); await p.click("[data-testid=asm-ok]"); await waitRevChange(p, old);
+      await p.waitForSelector("[data-testid^=inst-]");
+      await p.waitForFunction(() => [...window.__cad.viewer.parts.keys()].some((k) => k.startsWith("instanz")), null, { timeout: 10000 });
+      // Stellung speichern -> Modell enthält Gelenkwert, Undo nimmt es zurück
+      await p.fill("[data-testid=joint-slider-lauf]", "25");
+      await p.waitForFunction(() => !document.querySelector("[data-testid=joint-save-lauf]")?.hasAttribute("disabled"));
+      old = await rev(p); await p.click("[data-testid=joint-save-lauf]"); await waitRevChange(p, old);
+      const mj = JSON.parse(fs.readFileSync(path.join(dirD, "model.json"), "utf8"));
+      assert(mj.assembly.joints[0].value === 25, JSON.stringify(mj.assembly.joints[0]));
+      await p.waitForFunction(() => Math.abs([...window.__cad.viewer.parts.values()].find((po) => po.id === "schlitten").group.matrix.elements[12] - 25) < 1e-6, null, { timeout: 10000 });
+      old = await rev(p); await p.click("[data-testid=undo]"); await waitRevChange(p, old);
+      const mu = JSON.parse(fs.readFileSync(path.join(dirD, "model.json"), "utf8"));
+      assert(mu.assembly.joints[0].value === undefined, "Undo Gelenkwert");
+      await p.screenshot({ path: path.join(__dirname, "bewegung.png") });
+      return { kollision_bei: fc.match(/bei ([\d.]+)/)?.[1] };
+    });
+
     await test("B-UI", "Geisto mit echtem lokalem Modell: Bitte -> Vorschlag -> Vergleich -> Annahme durch den Menschen -> Undo", async () => {
       const dirG = init("G Geisto", "enclosure");
       const pg = await open(browser, await start(dirG));

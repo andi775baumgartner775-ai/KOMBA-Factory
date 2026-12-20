@@ -71,6 +71,12 @@ def collision_checks(model: Model, mb: ModelBuild) -> list[dict[str, Any]]:
             continue
         w = apply_matrix(pb.solid, mb.matrices[p.id]["assembly"])
         items.append((p, w, _bbox(w)))
+    from types import SimpleNamespace
+    for iid, info in getattr(mb, "instances", {}).items():
+        sol = mb.parts[info["part"]].solid
+        if sol is not None:
+            w = apply_matrix(sol, info["assembly"])
+            items.append((SimpleNamespace(id=iid), w, _bbox(w)))
     any_candidate = False
     for i in range(len(items)):
         for j in range(i + 1, len(items)):

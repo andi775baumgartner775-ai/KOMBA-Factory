@@ -473,6 +473,76 @@ export type MinWall = number | null;
  * Nutzbare Druckfläche B x T x H in mm
  */
 export type Bed = [unknown, unknown, unknown] | null;
+export type Id19 = string;
+export type Label14 = string;
+/**
+ * @maxItems 500
+ */
+export type Members = string[];
+/**
+ * @maxItems 200
+ */
+export type Groups = Group[];
+export type Id20 = string;
+export type Part1 = string;
+export type Label15 = string | null;
+/**
+ * @maxItems 500
+ */
+export type Instances = Instance[];
+export type Id21 = string;
+export type Label16 = string | null;
+export type Type6 = "fixed" | "revolute" | "prismatic";
+/**
+ * Teil/Instanz, an dem das Gelenk hängt; leer = fest in der Welt
+ */
+export type Parent = string | null;
+export type Child = string;
+/**
+ * @minItems 3
+ * @maxItems 3
+ */
+export type Origin = [unknown, unknown, unknown];
+/**
+ * Gelenkachse in Montagelage
+ */
+export type Axis3 = "X" | "Y" | "Z" | "-X" | "-Y" | "-Z";
+export type Min2 = number | null;
+export type Max2 = number | null;
+export type Joint1 = string;
+export type Ratio = number;
+export type Offset = number;
+/**
+ * Federrate N/mm
+ */
+export type K = number;
+/**
+ * Gelenkwert bei entspannter Feder (mm)
+ */
+export type Free = number;
+/**
+ * @maxItems 200
+ */
+export type Joints = Joint[];
+export type Id22 = string;
+export type Label17 = string | null;
+export type Joint2 = string;
+export type Start1 = number;
+export type End1 = number;
+export type ReturnStroke = boolean;
+export type Steps = number;
+/**
+ * Sekunden je Hub bei Wiedergabe (1×)
+ */
+export type Duration = number;
+/**
+ * Nur diese Paare prüfen; leer = alle mit einem bewegten Teil
+ */
+export type Pairs = [unknown, unknown][] | null;
+/**
+ * @maxItems 100
+ */
+export type Motions = Motion[];
 
 export interface CADWorkbenchModelJsonSchemaVersion1 {
   schema_version: SchemaVersion;
@@ -482,6 +552,7 @@ export interface CADWorkbenchModelJsonSchemaVersion1 {
   requirements?: Requirements;
   manual_checks?: ManualChecks;
   settings?: Settings;
+  assembly?: Assembly;
 }
 export interface Parameters {
   [k: string]: Parameter;
@@ -838,4 +909,95 @@ export interface ManualCheck {
 export interface Settings {
   min_wall?: MinWall;
   bed?: Bed;
+}
+/**
+ * This interface was referenced by `CADWorkbenchModelJsonSchemaVersion1`'s JSON-Schema
+ * via the `definition` "Assembly".
+ */
+export interface Assembly {
+  groups?: Groups;
+  instances?: Instances;
+  joints?: Joints;
+  motions?: Motions;
+}
+/**
+ * Unterbaugruppe mit lokalem Bezugssystem: pose wirkt auf alle Mitglieder (Teile, Instanzen, Untergruppen).
+ *
+ * This interface was referenced by `CADWorkbenchModelJsonSchemaVersion1`'s JSON-Schema
+ * via the `definition` "Group".
+ */
+export interface Group {
+  id: Id19;
+  label: Label14;
+  members?: Members;
+  pose?: Pose;
+}
+/**
+ * Weitere Platzierung eines Teils (gleiche Geometrie, eigene Lage). Zählt in Stückliste und Kollision.
+ *
+ * This interface was referenced by `CADWorkbenchModelJsonSchemaVersion1`'s JSON-Schema
+ * via the `definition` "Instance".
+ */
+export interface Instance {
+  id: Id20;
+  part: Part1;
+  label?: Label15;
+  pose?: Pose;
+}
+/**
+ * This interface was referenced by `CADWorkbenchModelJsonSchemaVersion1`'s JSON-Schema
+ * via the `definition` "Joint".
+ */
+export interface Joint {
+  id: Id21;
+  label?: Label16;
+  type: Type6;
+  parent?: Parent;
+  child: Child;
+  origin?: Origin;
+  axis?: Axis3;
+  value?: Expr1;
+  min?: Min2;
+  max?: Max2;
+  /**
+   * Gekoppelt: Wert = ratio * Wert(joint) + offset
+   */
+  coupled?: Coupling | null;
+  spring?: Spring | null;
+}
+/**
+ * This interface was referenced by `CADWorkbenchModelJsonSchemaVersion1`'s JSON-Schema
+ * via the `definition` "Coupling".
+ */
+export interface Coupling {
+  joint: Joint1;
+  ratio?: Ratio;
+  offset?: Offset;
+}
+/**
+ * Lineare Feder an einem Lineargelenk: F = k * (Wert - frei). Nur für prismatic.
+ *
+ * This interface was referenced by `CADWorkbenchModelJsonSchemaVersion1`'s JSON-Schema
+ * via the `definition` "Spring".
+ */
+export interface Spring {
+  k: K;
+  free?: Free;
+}
+/**
+ * Antrieb: ein Gelenk fährt von start nach end (optional zurück), in steps Schritten.
+ *
+ * This interface was referenced by `CADWorkbenchModelJsonSchemaVersion1`'s JSON-Schema
+ * via the `definition` "Motion".
+ */
+export interface Motion {
+  id: Id22;
+  label?: Label17;
+  joint: Joint2;
+  start: Start1;
+  end: End1;
+  return_stroke?: ReturnStroke;
+  steps?: Steps;
+  duration?: Duration;
+  pairs?: Pairs;
 }

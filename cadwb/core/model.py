@@ -450,6 +450,88 @@ class Settings(Strict):
     bed: tuple[Number, Number, Number] | None = Field(default=None, description="Nutzbare Druckfläche B x T x H in mm")
 
 
+# ---------------------------------------------------------------- Etappe D: Baugruppen und Bewegung
+
+AxisSpec = Annotated[Literal["X", "Y", "Z", "-X", "-Y", "-Z"], Field(description="Gelenkachse in Montagelage")]
+
+
+class Group(Strict):
+    """Unterbaugruppe mit lokalem Bezugssystem: pose wirkt auf alle Mitglieder (Teile, Instanzen, Untergruppen)."""
+    id: Id
+    label: str = Field(max_length=120)
+    members: list[Id] = Field(default_factory=list, max_length=500)
+    pose: Pose = Field(default_factory=Pose)
+
+
+class Instance(Strict):
+    """Weitere Platzierung eines Teils (gleiche Geometrie, eigene Lage). Zählt in Stückliste und Kollision."""
+    id: Id
+    part: Id
+    label: str | None = Field(default=None, max_length=120)
+    pose: Pose = Field(default_factory=Pose)
+
+
+class Coupling(Strict):
+    joint: Id
+    ratio: Number = 1.0
+    offset: Number = 0.0
+
+
+class Spring(Strict):
+    """Lineare Feder an einem Lineargelenk: F = k * (Wert - frei). Nur für prismatic."""
+    k: Number = Field(description="Federrate N/mm")
+    free: Number = Field(default=0.0, description="Gelenkwert bei entspannter Feder (mm)")
+
+
+class Joint(Strict):
+    id: Id
+    label: str | None = Field(default=None, max_length=120)
+    type: Literal["fixed", "revolute", "prismatic"]
+    parent: Id | None = Field(default=None, description="Teil/Instanz, an dem das Gelenk hängt; leer = fest in der Welt")
+    child: Id
+    origin: Vec3 = (0.0, 0.0, 0.0)
+    axis: AxisSpec = "Z"
+    value: Expr = Field(default=0.0, description="Aktueller Gelenkwert (Grad bzw. mm); Montagelage entspricht 0")
+    min: Number | None = None
+    max: Number | None = None
+    coupled: Coupling | None = Field(default=None, description="Gekoppelt: Wert = ratio * Wert(joint) + offset")
+    spring: Spring | None = None
+
+    @model_validator(mode="after")
+    def _check(self) -> "Joint":
+        if self.parent == self.child:
+            raise ValueError("Gelenk verbindet ein Teil mit sich selbst")
+        if self.min is not None and self.max is not None and self.min > self.max:
+            raise ValueError("Anschlag min ist größer als max")
+        if self.type == "fixed" and (self.coupled or self.spring):
+            raise ValueError("Starres Gelenk kann nicht gekoppelt sein oder eine Feder haben")
+        if self.spring and self.type != "prismatic":
+            raise ValueError("Feder nur an Lineargelenken (prismatic)")
+        if self.coupled and self.coupled.joint == self.id:
+            raise ValueError("Gelenk kann nicht mit sich selbst gekoppelt sein")
+        return self
+
+
+class Motion(Strict):
+    """Antrieb: ein Gelenk fährt von start nach end (optional zurück), in steps Schritten."""
+    id: Id
+    label: str | None = Field(default=None, max_length=120)
+    joint: Id
+    start: Number
+    end: Number
+    return_stroke: StrictBool = True
+    steps: int = Field(default=40, ge=2, le=400)
+    duration: Number = Field(default=2.0, description="Sekunden je Hub bei Wiedergabe (1×)")
+    pairs: list[tuple[Id, Id]] | None = Field(default=None, description="Nur diese Paare prüfen; leer = alle mit einem bewegten Teil")
+
+
+class Assembly(Strict):
+    groups: list[Group] = Field(default_factory=list, max_length=200)
+    instances: list[Instance] = Field(default_factory=list, max_length=500)
+    joints: list[Joint] = Field(default_factory=list, max_length=200)
+    motions: list[Motion] = Field(default_factory=list, max_length=100)
+
+
 class Model(Strict):
     schema_version: Literal[1]
     units: Literal["mm"]
@@ -458,6 +540,7 @@ class Model(Strict):
     requirements: list[Requirement] = Field(default_factory=list)
     manual_checks: list[ManualCheck] = Field(default_factory=list)
     settings: Settings = Field(default_factory=Settings)
+    assembly: Assembly = Field(default_factory=Assembly)
 
     @model_validator(mode="after")
     def _check(self) -> "Model":
@@ -468,6 +551,7 @@ class Model(Strict):
             if p.id in ids:
                 raise ValueError(f"Teil-ID '{p.id}' doppelt")
             ids.add(p.id)
+        _check_assembly(self, ids)
         rids = set()
         for r in self.requirements:
             if r.id in rids:
@@ -516,7 +600,7 @@ def dump_model(m: Model) -> dict[str, Any]:
             if isinstance(f, ShellFeature) and f.open:
                 dp["features"][fi]["open"] = [o.model_dump(mode="json") for o in f.open]
     # Reihenfolge der Schlüssel lesbar halten
-    order = ["schema_version", "units", "parameters", "parts", "requirements", "manual_checks", "settings"]
+    order = ["schema_version", "units", "parameters", "parts", "assembly", "requirements", "manual_checks", "settings"]
     return {k: d[k] for k in order if k in d}
 
 
@@ -605,3 +689,82 @@ def collect_refs(obj: Any, out: set[str]) -> None:
     elif isinstance(obj, (list, tuple)):
         for v in obj:
             collect_refs(v, out)
+
+
+def _check_assembly(m: "Model", part_ids: set[str]) -> None:
+    a = m.assembly
+    taken = set(part_ids)
+    for kind, items in (("Instanz", a.instances), ("Baugruppe", a.groups)):
+        for it in items:
+            if it.id in taken:
+                raise ValueError(f"{kind}-ID '{it.id}' ist bereits vergeben")
+            taken.add(it.id)
+    for it in a.instances:
+        if it.part not in part_ids:
+            raise ValueError(f"Instanz '{it.id}' verweist auf unbekanntes Teil '{it.part}'")
+    placeable = part_ids | {i.id for i in a.instances}
+    owner: dict[str, str] = {}
+    gids = {g.id for g in a.groups}
+    for g in a.groups:
+        for mid in g.members:
+            if mid not in placeable and mid not in gids:
+                raise ValueError(f"Baugruppe '{g.id}' enthält Unbekanntes '{mid}'")
+            if mid == g.id:
+                raise ValueError(f"Baugruppe '{g.id}' enthält sich selbst")
+            if mid in owner:
+                raise ValueError(f"'{mid}' gehört schon zu Baugruppe '{owner[mid]}'")
+            owner[mid] = g.id
+    for g in a.groups:  # Zyklen in Untergruppen
+        seen, cur = set(), g.id
+        while cur in owner:
+            if cur in seen:
+                raise ValueError(f"Baugruppen bilden einen Zyklus über '{cur}'")
+            seen.add(cur)
+            cur = owner[cur]
+    jids, child_of = set(), {}
+    for j in a.joints:
+        if j.id in jids:
+            raise ValueError(f"Gelenk-ID '{j.id}' doppelt")
+        jids.add(j.id)
+        for ref, what in ((j.child, "child"), (j.parent, "parent")):
+            if ref is not None and ref not in placeable:
+                raise ValueError(f"Gelenk '{j.id}': {what} '{ref}' ist kein Teil und keine Instanz")
+        if j.child in child_of:
+            raise ValueError(f"'{j.child}' hängt schon an Gelenk '{child_of[j.child]}' (je Teil höchstens ein Elterngelenk)")
+        child_of[j.child] = j.id
+    parent_of = {j.child: j.parent for j in a.joints}
+    for c in parent_of:  # Gelenkkette ohne Zyklus
+        seen, cur = set(), c
+        while cur is not None and cur in parent_of:
+            if cur in seen:
+                raise ValueError(f"Gelenke bilden einen geschlossenen Kreis über '{cur}' (nicht unterstützt)")
+            seen.add(cur)
+            cur = parent_of[cur]
+    by = {j.id: j for j in a.joints}
+    for j in a.joints:
+        if j.coupled:
+            if j.coupled.joint not in by:
+                raise ValueError(f"Gelenk '{j.id}' ist mit unbekanntem Gelenk '{j.coupled.joint}' gekoppelt")
+            seen, cur = {j.id}, by[j.coupled.joint]
+            while cur.coupled:
+                if cur.id in seen:
+                    raise ValueError(f"Kopplungen bilden einen Zyklus über '{cur.id}'")
+                seen.add(cur.id)
+                cur = by[cur.coupled.joint]
+    mids = set()
+    for mo in a.motions:
+        if mo.id in mids:
+            raise ValueError(f"Bewegungs-ID '{mo.id}' doppelt")
+        mids.add(mo.id)
+        if mo.joint not in by:
+            raise ValueError(f"Bewegung '{mo.id}' nutzt unbekanntes Gelenk '{mo.joint}'")
+        j = by[mo.joint]
+        if j.type == "fixed" or j.coupled:
+            raise ValueError(f"Bewegung '{mo.id}': Gelenk '{j.id}' ist starr oder gekoppelt und kann nicht angetrieben werden")
+        for v, n in ((mo.start, "start"), (mo.end, "end")):
+            if (j.min is not None and v < j.min - 1e-9) or (j.max is not None and v > j.max + 1e-9):
+                raise ValueError(f"Bewegung '{mo.id}': {n} = {v:g} liegt außerhalb der Anschläge von '{j.id}'")
+        for pa, pb in mo.pairs or []:
+            for x in (pa, pb):
+                if x not in placeable:
+                    raise ValueError(f"Bewegung '{mo.id}': Paar nennt Unbekanntes '{x}'")

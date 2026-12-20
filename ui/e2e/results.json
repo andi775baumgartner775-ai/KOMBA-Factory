@@ -1,15 +1,11 @@
 [
  {
-  "id": "A-FEAT",
-  "name": "Muster, Spiegeln, Unterdrücken, Rücksprung, Wandung, Senkung und Loft per Oberfläche",
+  "id": "D-MOT",
+  "name": "Gelenk, Instanz, Bewegung anlegen, Weg prüfen, Kollision/Engstelle zeigen, Wiedergabe, Stellung speichern",
   "status": "pass",
-  "ms": 35671,
+  "ms": 49982,
   "detail": {
-   "senkung": "23715.162",
-   "muster": "23145.487",
-   "spiegeln": "46290.974",
-   "wandung": "7152.000",
-   "loft": "4160.000"
+   "kollision_bei": "87.875"
   }
  }
 ]

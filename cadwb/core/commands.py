@@ -100,6 +100,26 @@ class RemoveFeature(_Cmd):
     id: Id
 
 
+class SetAssemblyItem(_Cmd):
+    """Baugruppe, Instanz, Gelenk oder Bewegung anlegen oder ersetzen (gleiche ID)."""
+    op: Literal["set_assembly_item"]
+    kind: Literal["group", "instance", "joint", "motion"]
+    item: dict[str, Any]
+
+
+class RemoveAssemblyItem(_Cmd):
+    op: Literal["remove_assembly_item"]
+    kind: Literal["group", "instance", "joint", "motion"]
+    id: Id
+
+
+class SetJointValue(_Cmd):
+    """Gelenkstellung speichern (Montagelage der Kette)."""
+    op: Literal["set_joint_value"]
+    id: Id
+    value: Expr
+
+
 class SetPose(_Cmd):
     op: Literal["set_pose"]
     part: Id
@@ -130,7 +150,7 @@ class SetManualCheck(_Cmd):
 
 
 Command = Annotated[Union[AddParameter, SetParameter, SetParameterMeta, RemoveParameter, AddPart, UpdatePart,
-                          RemovePart, DuplicatePart, AddFeature, UpdateFeature, RemoveFeature, SetPose,
+                          RemovePart, DuplicatePart, AddFeature, UpdateFeature, RemoveFeature, SetPose, SetAssemblyItem, RemoveAssemblyItem, SetJointValue,
                           SetSettings, SetRequirement, RemoveRequirement, SetManualCheck],
                     Field(discriminator="op")]
 
@@ -303,6 +323,10 @@ def apply_commands(model: Model, commands: list[Any], origin: Literal["user", "a
                 p["rollback"] = c.rollback
         elif op == "remove_part":
             p = _find_part(data, c.id, path)
+            users = _assembly_users(data, c.id)
+            if users:
+                raise CadError("HAS_DEPENDENTS", f"Teil '{c.id}' wird in der Baugruppe verwendet: {', '.join(users)}",
+                               path=path, ids=[c.id] + users, hint="Zuerst Gelenke, Instanzen und Gruppenmitgliedschaft entfernen")
             data["parts"].remove(p)
         elif op == "duplicate_part":
             src = _find_part(data, c.id, path)
@@ -356,6 +380,8 @@ def apply_commands(model: Model, commands: list[Any], origin: Literal["user", "a
             p["features"].pop(i)
             if p.get("rollback") == c.id:
                 p.pop("rollback")
+        elif op in ("set_assembly_item", "remove_assembly_item", "set_joint_value"):
+            _assembly_cmd(data, c, path)
         elif op == "set_pose":
             p = _find_part(data, c.part, path)
             key = "assembly_pose" if c.kind == "assembly" else "print_pose"
@@ -411,3 +437,68 @@ def _check_agent_invariants(old: Model, new: Model) -> None:
 
 def is_valid_id(s: str) -> bool:
     return bool(ID_RE.match(s))
+
+
+_ASM_LIST = {"group": "groups", "instance": "instances", "joint": "joints", "motion": "motions"}
+
+
+def _assembly_users(data: dict[str, Any], xid: str) -> list[str]:
+    a = data.get("assembly") or {}
+    out = []
+    for i in a.get("instances", []):
+        if i.get("part") == xid:
+            out.append(i["id"])
+    for g in a.get("groups", []):
+        if xid in g.get("members", []):
+            out.append(g["id"])
+    for j in a.get("joints", []):
+        if xid in (j.get("parent"), j.get("child")):
+            out.append(j["id"])
+    for m in a.get("motions", []):
+        if m.get("joint") == xid or any(xid in pr for pr in m.get("pairs") or []):
+            out.append(m["id"])
+    for j in a.get("joints", []):
+        if (j.get("coupled") or {}).get("joint") == xid:
+            out.append(j["id"])
+    return out
+
+
+def _assembly_cmd(data: dict[str, Any], c: Any, path: str) -> None:
+    from .model import Group, Instance, Joint, Motion
+    a = data.setdefault("assembly", {})
+    if c.op == "set_joint_value":
+        js = a.get("joints", [])
+        j = next((x for x in js if x["id"] == c.id), None)
+        if j is None:
+            raise CadError("NOT_FOUND", f"Gelenk '{c.id}' existiert nicht", path=path, ids=[c.id])
+        if j.get("type") == "fixed" or j.get("coupled"):
+            raise CadError("NOT_DRIVABLE", f"Gelenk '{c.id}' ist starr oder gekoppelt", path=path, ids=[c.id])
+        if c.value == 0:
+            j.pop("value", None)
+        else:
+            j["value"] = c.value
+        return
+    lst = a.setdefault(_ASM_LIST[c.kind], [])
+    if c.op == "remove_assembly_item":
+        i = next((k for k, x in enumerate(lst) if x["id"] == c.id), None)
+        if i is None:
+            raise CadError("NOT_FOUND", f"'{c.id}' existiert nicht", path=path, ids=[c.id])
+        users = [u for u in _assembly_users(data, c.id) if u != c.id]
+        if users:
+            raise CadError("HAS_DEPENDENTS", f"'{c.id}' wird verwendet von: {', '.join(users)}", path=path, ids=[c.id] + users)
+        lst.pop(i)
+        return
+    cls = {"group": Group, "instance": Instance, "joint": Joint, "motion": Motion}[c.kind]
+    try:
+        obj = cls.model_validate(c.item)
+    except Exception as e:  # pydantic ValidationError
+        raise CadError("SCHEMA_INVALID", f"Ungültige Angaben für {c.kind}: {e}", path=path + "/item") from None
+    d = obj.model_dump(mode="json", exclude_defaults=True) | {"id": obj.id}
+    for k in ("type", "child", "joint", "start", "end", "part", "label"):
+        if hasattr(obj, k) and getattr(obj, k) is not None and k in cls.model_fields and cls.model_fields[k].is_required():
+            d[k] = getattr(obj, k)
+    i = next((k for k, x in enumerate(lst) if x["id"] == obj.id), None)
+    if i is None:
+        lst.append(d)
+    else:
+        lst[i] = d
