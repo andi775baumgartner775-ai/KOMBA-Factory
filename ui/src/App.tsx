@@ -6,6 +6,7 @@ import { AddParamDialog, DuplicateDialog, EdgeOpDialog, ExtrudeDialog, HoleDialo
 import { ImportDialog, LibraryDialog } from "./components/Library";
 import { LearningDialog } from "./components/Learning";
 import { RefRepairDialog, type Pending } from "./components/RefRepair";
+import { SplitDialog } from "./components/Split";
 import { Errors, ExportDialog, NotesDialog, Palette, PinDialog, ProjectDialog, ProposalPanel, SettingsDialog, StartScreen, TestfitDialog, VariantDialog, VersionsDialog } from "./components/Project";
 import { fmt } from "./util";
 import { SketchEditor } from "./components/Sketch";
@@ -17,7 +18,7 @@ import { CHECK_COLORS, FEATURE_COLORS, PrintPanel, type PrintViewState } from ".
 type DialogState =
   | null | { t: "project"; mode: "open" | "new"; template?: string } | { t: "primitive"; kind: "box" | "cylinder" }
   | { t: "extrude" } | { t: "hole" } | { t: "edgeop"; op: "fillet" | "chamfer"; part: string; selector: any } | { t: "move" }
-  | { t: "dup" } | { t: "param" } | { t: "export" } | { t: "testfit" } | { t: "settings" } | { t: "notes"; pick?: Pick } | { t: "learning" } | { t: "refrepair" } | { t: "variant" } | { t: "versions" } | { t: "library" } | { t: "import" }
+  | { t: "dup" } | { t: "param" } | { t: "export" } | { t: "testfit" } | { t: "settings" } | { t: "notes"; pick?: Pick } | { t: "learning" } | { t: "refrepair" } | { t: "split" } | { t: "variant" } | { t: "versions" } | { t: "library" } | { t: "import" }
   | { t: "pin"; pick: Pick } | { t: "palette" } | { t: "help" }
   | { t: "sketch"; edit?: { part: string; feature: string } | null; pick?: Pick | null }
   | { t: "shell"; pick?: Pick | null } | { t: "pattern" } | { t: "mirror" } | { t: "sweep" } | { t: "loft" };
@@ -405,6 +406,7 @@ export default function App() {
     { id: "testfit", label: "Spiel testen (Prüfsatz)", run: () => setDialog({ t: "testfit" }), enabled: !!model },
     { id: "settings", label: "Druckraum und Mindestwand", run: () => setDialog({ t: "settings" }), enabled: !!model },
     { id: "notes", label: "Drucknotizen", run: () => setDialog({ t: "notes" }), enabled: !!model },
+    { id: "split", label: "Teil teilen (Druck): Schnittebene, Passstifte, Bauraumprüfung", run: () => setDialog({ t: "split" }), enabled: !!model && !srv?.project?.read_only },
     { id: "learning", label: "Kalibrieren und Lernen: Kalibrierkörper, Messreihen, Korrekturvorschläge", run: () => setDialog({ t: "learning" }), enabled: !!model },
     { id: "variant", label: "Als Variante speichern", run: () => setDialog({ t: "variant" }), enabled: !!model },
     { id: "versions", label: "Versionen vergleichen / Teil übernehmen", run: () => setDialog({ t: "versions" }), enabled: !!model },
@@ -600,7 +602,7 @@ export default function App() {
           </span></div>
           {model && rightTab === "asm" && <AssemblyPanel model={model} build={shown} commit={commit} viewer={viewer.current} onAssemblyMode={() => setMode("assembly")} />}
           {model && rightTab === "geisto" && <GeistoPanel onShowProposal={(id) => { setActiveProp(id); setShowAfter(true); refresh(); }} />}
-          {model && rightTab === "print" && <PrintPanel revision={revision} readOnly={!!srv?.project?.read_only} active onView={setPrintView} />}
+          {model && rightTab === "print" && <PrintPanel revision={revision} readOnly={!!srv?.project?.read_only} active onView={setPrintView} commit={commit} />}
           {model && rightTab === "props" && <Properties model={model} build={shown} sel={sel} setSel={setSel} commit={commit} preview={preview} actions={actions}
             annotations={srv.annotations} pinStatus={pinStatus} updatePin={updateAnn} copyTask={copyTask} />}
           {srv?.project?.read_only && <div className="warnbox">Schreibgeschützt: {srv.project.read_only_reason}</div>}
@@ -632,6 +634,7 @@ export default function App() {
       {dialog?.t === "notes" && <NotesDialog annotations={srv.annotations} revision={revision ?? ""} update={updateAnn} onClose={() => setDialog(null)} refresh={refresh}
         at={dialog.pick ? { part: dialog.pick.part, point: dialog.pick.localPoint } : undefined} />}
       {dialog?.t === "learning" && <LearningDialog onClose={() => setDialog(null)} />}
+      {dialog?.t === "split" && model && <SplitDialog model={model} selectedPart={sel.part} commit={commit} onClose={() => setDialog(null)} />}
       {dialog?.t === "refrepair" && failedRef && <RefRepairDialog pending={failedRef} commit={commit} onClose={() => setDialog(null)}
         onMark={(pt) => viewer.current?.setMarker(pt as any, pt as any, false)} />}
       {dialog?.t === "variant" && <VariantDialog onClose={() => setDialog(null)} />}

@@ -114,6 +114,8 @@ class _FeatureBase(Strict):
     id: Id
     label: str | None = Field(default=None, max_length=120)
     suppressed: StrictBool = Field(default=False, description="Unterdrückt: Schritt wird beim Aufbau übersprungen")
+    print_variant: StrictBool = Field(default=False, description="Druckvariante (z. B. Fase gegen Elefantenfuß, Tropfenbohrung): "
+                                      "darf Passflächen des Teils nicht verändern (geprüft)")
 
 
 class BoxFeature(_FeatureBase):
@@ -143,9 +145,15 @@ class HoleFeature(_FeatureBase):
     sink_diameter: Expr | None = None
     sink_depth: Expr | None = None
     sink_angle: Expr | None = None
+    teardrop: StrictBool = Field(default=False, description="Tropfenform für liegende Bohrungen: 45°-Dach statt Überhang")
+    teardrop_up: Direction = Field(default="+Z", description="Richtung der Tropfenspitze (Druck-Oben), quer zur Bohrachse")
 
     @model_validator(mode="after")
     def _check(self) -> "HoleFeature":
+        if self.teardrop and self.teardrop_up[1] == self.direction[1]:
+            raise ValueError("Tropfenspitze muss quer zur Bohrachse zeigen")
+        if self.teardrop and self.sink != "none":
+            raise ValueError("Tropfenbohrung ohne Senkung")
         if self.through == (self.depth is not None):
             raise ValueError("Bohrung ist entweder 'through': true oder hat eine 'depth'")
         if self.sink == "none" and any(v is not None for v in (self.sink_diameter, self.sink_depth, self.sink_angle)):
@@ -430,6 +438,8 @@ class Part(Strict):
     features: list[Feature] = Field(min_length=1, max_length=MAX_FEATURES)
     rollback: Id | None = Field(default=None, description="Rücksprung: Aufbau endet nach diesem Schritt (Zeitachse)")
     library: LibraryRef | None = Field(default=None, description="Bibliotheksbezug (Kauf-/Bestandsteil)")
+    fit_faces: list[FaceSelector] = Field(default_factory=list, max_length=20,
+                                          description="Passflächen: Druckvarianten dürfen sie nicht verändern (Prüfung beim Aufbau)")
 
     @model_validator(mode="after")
     def _check(self) -> "Part":

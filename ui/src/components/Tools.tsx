@@ -172,8 +172,11 @@ export function HoleDialog(props: { model: any; pick?: Pick | null; selectedPart
   const [sd, setSd] = useState(6);
   const [sdep, setSdep] = useState(3);
   const [sang, setSang] = useState(90);
+  const [tear, setTear] = useState(false);
+  const [tearUp, setTearUp] = useState("+Z");
   const ok = async () => {
     const feature: any = { id: newId("hole", featureIds(props.model, part)), op: "hole", diameter: d, at, direction: dir };
+    if (tear && sink === "none") { feature.teardrop = true; feature.teardrop_up = tearUp; feature.print_variant = true; }
     if (through) feature.through = true; else feature.depth = depth;
     if (sink !== "none") { feature.sink = sink; feature.sink_diameter = sd; if (sink === "counterbore") feature.sink_depth = sdep; else feature.sink_angle = sang; }
     if (await props.commit([{ op: "add_feature", part, feature }], `Bohrung ${d} mm`)) props.onClose();
@@ -190,6 +193,9 @@ export function HoleDialog(props: { model: any; pick?: Pick | null; selectedPart
       <Row label="Senkung"><select data-testid="hole-sink" value={sink} onChange={(e) => setSink(e.target.value as any)}><option value="none">keine</option><option value="counterbore">Senkbohrung (zylindrisch)</option><option value="countersink">Kegelsenkung</option></select></Row>
       {sink !== "none" && <Row label="Senkdurchmesser"><NumField value={sd} onCommit={setSd} min={0.001} unit="mm" testid="hole-sink-d" /></Row>}
       {sink === "counterbore" && <Row label="Senktiefe"><NumField value={sdep} onCommit={setSdep} min={0.001} unit="mm" testid="hole-sink-depth" /></Row>}
+      {sink === "none" && dir[1] !== "Z" && <Row label="Druckform" hint="Liegende Bohrung ohne Stütze: 45°-Dach zur Druck-Oberseite. Wird als Druckvariante markiert.">
+        <label><input type="checkbox" data-testid="hole-teardrop" checked={tear} onChange={(e) => setTear(e.target.checked)} /> Tropfenbohrung</label>
+        {tear && <select data-testid="hole-teardrop-up" value={tearUp} onChange={(e) => setTearUp(e.target.value)}>{["+X", "-X", "+Y", "-Y", "+Z", "-Z"].filter((x) => x[1] !== dir[1]).map((x) => <option key={x} value={x}>Spitze {x}</option>)}</select>}</Row>}
       {sink === "countersink" && <Row label="Senkwinkel"><NumField value={sang} onCommit={setSang} min={30} max={150} unit="°" testid="hole-sink-angle" /></Row>}
     </Dialog>
   );
@@ -197,10 +203,12 @@ export function HoleDialog(props: { model: any; pick?: Pick | null; selectedPart
 
 export function EdgeOpDialog(props: { op: "fillet" | "chamfer"; part: string; selector: any; model: any; commit: Commit; onClose: () => void }) {
   const [size, setSize] = useState(1);
+  const [variant, setVariant] = useState(false);
   const s = props.selector;
   const desc = (s.type === "circle" ? `Kreiskante R ${s.radius} mm, Achse ${s.parallel}, Mitte` : `gerade, parallel ${s.parallel}`) + Object.entries(s.at).map(([k, v]) => `, ${k.toUpperCase()} = ${v === "min" ? "Minimum" : v === "max" ? "Maximum" : v}`).join("") + `, genau ${s.count} Treffer`;
   const ok = async () => {
-    const feature = { id: newId(props.op, featureIds(props.model, props.part)), op: props.op, size, edges: s };
+    const feature: any = { id: newId(props.op, featureIds(props.model, props.part)), op: props.op, size, edges: s };
+    if (variant) feature.print_variant = true;
     if (await props.commit([{ op: "add_feature", part: props.part, feature }], `${props.op === "fillet" ? "Rundung" : "Fase"} ${size} mm`)) props.onClose();
   };
   return (
@@ -208,6 +216,7 @@ export function EdgeOpDialog(props: { op: "fillet" | "chamfer"; part: string; se
       footer={<><button onClick={props.onClose}>Abbrechen</button><button className="primary" data-testid="tool-ok" onClick={ok}>OK</button></>}>
       <Row label="Kante"><span className="muted" data-testid="edge-selector">{desc}</span></Row>
       <Row label={props.op === "fillet" ? "Radius" : "Abstand"}><NumField value={size} onCommit={setSize} min={0.001} unit="mm" testid="edge-size" autoFocus /></Row>
+      <Row label="Druckvariante" hint="z. B. Fase gegen Elefantenfuß an der Bettkante. Darf Passflächen nicht verändern (wird geprüft)."><label><input type="checkbox" data-testid="edge-variant" checked={variant} onChange={(e) => setVariant(e.target.checked)} /> nur Druckanpassung</label></Row>
       <p className="muted small">Der Selektor wird am Körper unmittelbar vor der Operation gespeichert. Trifft er nach einer Änderung null oder mehrere Kanten, wird die Operation blockiert.</p>
     </Dialog>
   );

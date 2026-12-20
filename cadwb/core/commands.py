@@ -66,6 +66,7 @@ class UpdatePart(_Cmd):
     material_label: str | None = None
     rollback: Id | Literal[""] | None = Field(default=None, description="Rücksprung auf diesen Schritt; \"\" hebt ihn auf")
     library: dict[str, Any] | None = Field(default=None, description="Bibliotheksbezug ersetzen (Tausch)")
+    fit_faces: list[dict[str, Any]] | None = Field(default=None, max_length=20, description="Passflächen ersetzen ([] = keine)")
 
 
 class RemovePart(_Cmd):
@@ -324,6 +325,16 @@ def apply_commands(model: Model, commands: list[Any], origin: Literal["user", "a
                     p["library"] = LibraryRef.model_validate(c.library).model_dump(mode="json", exclude_defaults=True)
                 except Exception as e:  # noqa: BLE001
                     raise CadError("SCHEMA_INVALID", f"Bibliotheksbezug ungültig: {e}", path=path) from None
+            if c.fit_faces is not None:
+                from .model import FaceSelector
+                try:
+                    ff = [FaceSelector.model_validate(x).model_dump(mode="json") for x in c.fit_faces]
+                except Exception as e:  # noqa: BLE001
+                    raise CadError("SCHEMA_INVALID", f"Passfläche ungültig: {e}", path=path) from None
+                if ff:
+                    p["fit_faces"] = ff
+                else:
+                    p.pop("fit_faces", None)
             if c.rollback == "":
                 p.pop("rollback", None)
             elif c.rollback is not None:

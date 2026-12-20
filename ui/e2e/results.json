@@ -1,17 +1,11 @@
 [
  {
-  "id": "A-24",
-  "name": "Abnahme A: leeres Projekt → Gehäuse mit Deckel ohne KI, 80→90 mit Referenzverlust (sichtbar, reparierbar), Undo/Redo, Speichern/Öffnen, Export",
+  "id": "E-VAR",
+  "name": "Druckvarianten: zu großes Teil teilen mit Passstiften, Hälften erneut geprüft; Tropfenbohrung per Dialog",
   "status": "pass",
-  "ms": 38627,
+  "ms": 54319,
   "detail": {
-   "files": [
-    "assembly.step",
-    "deckel.stl",
-    "gehaeuse.stl",
-    "manifest.json"
-   ],
-   "revision": "r96249a5b5dfa0595"
+   "split": "TeilGrößeVolumenBauraumzu_gross150 × 10 × 2 mm3 cm³passt (in einer Achslage)zu_gross_b150 × 10 × 2 mm3 cm³passt (in einer Achslage)Schnitt X = 150 mm · Passstifte: keineNur 0 von 2 Stiften finden genu"
   }
  }
 ]

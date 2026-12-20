@@ -1081,6 +1081,38 @@ def create_app(state: State) -> FastAPI:
             return res, warn
         return handle(request, fn)
 
+    @app.post("/api/split/plan")
+    async def post_split_plan(request: Request) -> JSONResponse:
+        """D-09/E-10: Teilung mit Passstiften planen; liefert nur Befehle (Übernahme über /api/commands bzw. Vorschlag)."""
+        b = await _safe_body(request)
+        if isinstance(b, JSONResponse):
+            return b
+        def fn() -> Any:
+            p = state.require_project()
+            try:
+                st = Fertigung(p).status()
+                limits = st.get("limits")
+            except CadError:
+                limits = None
+            args = {k: b[k] for k in ("axis", "at", "new_id", "pin_d", "pin_depth", "clearance", "pins") if b.get(k) is not None}
+            res = state.engine.call("split_plan", timeout=120, model_data=dump_model(p.require_model()), part=str(b.get("part", "")),
+                                    limits=limits, **args)
+            return res, ([] if limits else ["Bauraum ungeprüft: kein Maschinenprofil gewählt"])
+        return handle(request, fn)
+
+    @app.get("/api/orientations")
+    def get_orientations(request: Request, part: str, load_axis: str | None = None) -> JSONResponse:
+        """E-09: Drucklagen vergleichen (Prognose); Übernahme nur per set_pose durch den Menschen."""
+        def fn() -> Any:
+            if load_axis not in (None, "", "X", "Y", "Z"):
+                raise CadError("SCHEMA_INVALID", "load_axis: X, Y oder Z")
+            p = state.require_project()
+            st = Fertigung(p).status()
+            res = state.engine.call("orientations", timeout=120, model_data=dump_model(p.require_model()), part=part,
+                                    threshold_deg=st.get("threshold_deg"), limits=st.get("limits"), load_axis=load_axis or None)
+            return res, ([] if st.get("limits") else ["Bauraum ungeprüft: kein Maschinenprofil gewählt"])
+        return handle(request, fn)
+
     @app.get("/api/slice")
     def get_slice(request: Request) -> JSONResponse:
         def fn() -> Any:

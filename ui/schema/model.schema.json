@@ -66,6 +66,12 @@
           "title": "Suppressed",
           "type": "boolean"
         },
+        "print_variant": {
+          "default": false,
+          "description": "Druckvariante (z. B. Fase gegen Elefantenfuß, Tropfenbohrung): darf Passflächen des Teils nicht verändern (geprüft)",
+          "title": "Print Variant",
+          "type": "boolean"
+        },
         "op": {
           "enum": [
             "box",
@@ -175,6 +181,12 @@
           "title": "Suppressed",
           "type": "boolean"
         },
+        "print_variant": {
+          "default": false,
+          "description": "Druckvariante (z. B. Fase gegen Elefantenfuß, Tropfenbohrung): darf Passflächen des Teils nicht verändern (geprüft)",
+          "title": "Print Variant",
+          "type": "boolean"
+        },
         "op": {
           "enum": [
             "cylinder",
@@ -257,6 +269,12 @@
           "default": false,
           "description": "Unterdrückt: Schritt wird beim Aufbau übersprungen",
           "title": "Suppressed",
+          "type": "boolean"
+        },
+        "print_variant": {
+          "default": false,
+          "description": "Druckvariante (z. B. Fase gegen Elefantenfuß, Tropfenbohrung): darf Passflächen des Teils nicht verändern (geprüft)",
+          "title": "Print Variant",
           "type": "boolean"
         },
         "op": {
@@ -383,6 +401,12 @@
           "default": false,
           "description": "Unterdrückt: Schritt wird beim Aufbau übersprungen",
           "title": "Suppressed",
+          "type": "boolean"
+        },
+        "print_variant": {
+          "default": false,
+          "description": "Druckvariante (z. B. Fase gegen Elefantenfuß, Tropfenbohrung): darf Passflächen des Teils nicht verändern (geprüft)",
+          "title": "Print Variant",
           "type": "boolean"
         },
         "op": {
@@ -521,6 +545,12 @@
           "title": "Suppressed",
           "type": "boolean"
         },
+        "print_variant": {
+          "default": false,
+          "description": "Druckvariante (z. B. Fase gegen Elefantenfuß, Tropfenbohrung): darf Passflächen des Teils nicht verändern (geprüft)",
+          "title": "Print Variant",
+          "type": "boolean"
+        },
         "op": {
           "const": "hole",
           "title": "Op",
@@ -623,6 +653,26 @@
           ],
           "default": null,
           "title": "Sink Angle"
+        },
+        "teardrop": {
+          "default": false,
+          "description": "Tropfenform für liegende Bohrungen: 45°-Dach statt Überhang",
+          "title": "Teardrop",
+          "type": "boolean"
+        },
+        "teardrop_up": {
+          "default": "+Z",
+          "description": "Richtung der Tropfenspitze (Druck-Oben), quer zur Bohrachse",
+          "enum": [
+            "+X",
+            "-X",
+            "+Y",
+            "-Y",
+            "+Z",
+            "-Z"
+          ],
+          "title": "Teardrop Up",
+          "type": "string"
         }
       },
       "required": [
@@ -660,6 +710,12 @@
           "default": false,
           "description": "Unterdrückt: Schritt wird beim Aufbau übersprungen",
           "title": "Suppressed",
+          "type": "boolean"
+        },
+        "print_variant": {
+          "default": false,
+          "description": "Druckvariante (z. B. Fase gegen Elefantenfuß, Tropfenbohrung): darf Passflächen des Teils nicht verändern (geprüft)",
+          "title": "Print Variant",
           "type": "boolean"
         },
         "op": {
@@ -986,6 +1042,12 @@
           "title": "Suppressed",
           "type": "boolean"
         },
+        "print_variant": {
+          "default": false,
+          "description": "Druckvariante (z. B. Fase gegen Elefantenfuß, Tropfenbohrung): darf Passflächen des Teils nicht verändern (geprüft)",
+          "title": "Print Variant",
+          "type": "boolean"
+        },
         "op": {
           "enum": [
             "loft",
@@ -1065,6 +1127,12 @@
           "default": false,
           "description": "Unterdrückt: Schritt wird beim Aufbau übersprungen",
           "title": "Suppressed",
+          "type": "boolean"
+        },
+        "print_variant": {
+          "default": false,
+          "description": "Druckvariante (z. B. Fase gegen Elefantenfuß, Tropfenbohrung): darf Passflächen des Teils nicht verändern (geprüft)",
+          "title": "Print Variant",
           "type": "boolean"
         },
         "op": {
@@ -1464,6 +1532,15 @@
           ],
           "default": null,
           "description": "Bibliotheksbezug (Kauf-/Bestandsteil)"
+        },
+        "fit_faces": {
+          "description": "Passflächen: Druckvarianten dürfen sie nicht verändern (Prüfung beim Aufbau)",
+          "items": {
+            "$ref": "#/$defs/FaceSelector"
+          },
+          "maxItems": 20,
+          "title": "Fit Faces",
+          "type": "array"
         }
       },
       "required": [
@@ -1500,6 +1577,12 @@
           "default": false,
           "description": "Unterdrückt: Schritt wird beim Aufbau übersprungen",
           "title": "Suppressed",
+          "type": "boolean"
+        },
+        "print_variant": {
+          "default": false,
+          "description": "Druckvariante (z. B. Fase gegen Elefantenfuß, Tropfenbohrung): darf Passflächen des Teils nicht verändern (geprüft)",
+          "title": "Print Variant",
           "type": "boolean"
         },
         "op": {
@@ -1792,6 +1875,12 @@
           "title": "Suppressed",
           "type": "boolean"
         },
+        "print_variant": {
+          "default": false,
+          "description": "Druckvariante (z. B. Fase gegen Elefantenfuß, Tropfenbohrung): darf Passflächen des Teils nicht verändern (geprüft)",
+          "title": "Print Variant",
+          "type": "boolean"
+        },
         "op": {
           "enum": [
             "revolve",
@@ -1895,6 +1984,12 @@
           "default": false,
           "description": "Unterdrückt: Schritt wird beim Aufbau übersprungen",
           "title": "Suppressed",
+          "type": "boolean"
+        },
+        "print_variant": {
+          "default": false,
+          "description": "Druckvariante (z. B. Fase gegen Elefantenfuß, Tropfenbohrung): darf Passflächen des Teils nicht verändern (geprüft)",
+          "title": "Print Variant",
           "type": "boolean"
         },
         "op": {
@@ -2391,6 +2486,12 @@
           "default": false,
           "description": "Unterdrückt: Schritt wird beim Aufbau übersprungen",
           "title": "Suppressed",
+          "type": "boolean"
+        },
+        "print_variant": {
+          "default": false,
+          "description": "Druckvariante (z. B. Fase gegen Elefantenfuß, Tropfenbohrung): darf Passflächen des Teils nicht verändern (geprüft)",
+          "title": "Print Variant",
           "type": "boolean"
         },
         "op": {

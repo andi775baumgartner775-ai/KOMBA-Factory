@@ -236,7 +236,9 @@ export function Properties(props: {
           <div className="small muted">Punkt {ent.point.map((x) => fmt(x, 2)).join(" / ")}{ent.approx ? " (ca.)" : ""}</div>
           <div className="btnrow">
             {ent.kind === "edge" && <><button data-testid="act-chamfer" onClick={props.actions.chamfer}>Fase (C)</button><button data-testid="act-fillet" onClick={props.actions.fillet}>Rundung (F)</button></>}
-            {ent.kind === "face" && <><button data-testid="act-extrude" onClick={props.actions.extrude}>Extrusion (E)</button><button data-testid="act-hole" onClick={props.actions.hole}>Bohrung</button></>}
+            {ent.kind === "face" && <><button data-testid="act-extrude" onClick={props.actions.extrude}>Extrusion (E)</button><button data-testid="act-hole" onClick={props.actions.hole}>Bohrung</button>
+              {(() => { const fs = fitSelOf(em, ent); return fs && !(part.fit_faces ?? []).some((x: any) => x.normal === fs.normal && x.at === fs.at) &&
+                <button data-testid="act-fitface" title="Druckvarianten dürfen diese Fläche nicht verändern" onClick={() => props.commit([{ op: "update_part", id: part.id, fit_faces: [...(part.fit_faces ?? []), fs] }], `Passfläche ${fs.normal} ${part.id}`)}>Als Passfläche schützen</button>; })()}</>}
             <button onClick={props.actions.measure}>Messen (I)</button>
             <button onClick={props.actions.pin}>Pin (P)</button>
           </div>
@@ -246,6 +248,8 @@ export function Properties(props: {
       <Row label="Rolle"><select data-testid="part-role" value={part.role ?? "print"} onChange={(e) => props.commit([{ op: "update_part", id: part.id, role: e.target.value }], `Rolle ${part.id}`)}><option value="print">Druckteil</option><option value="reference">Referenzkörper (nicht exportiert)</option></select></Row>
       <Row label="Farbe"><input type="color" value={part.color ?? "#8899aa"} onChange={(e) => props.commit([{ op: "update_part", id: part.id, color: e.target.value }], "Farbe")} /></Row>
       <Row label="Material"><input defaultValue={part.material_label ?? ""} onBlur={(e) => e.target.value !== (part.material_label ?? "") && props.commit([{ op: "update_part", id: part.id, material_label: e.target.value }], "Material")} /></Row>
+      {(part.fit_faces ?? []).length > 0 && <Row label="Passflächen"><span data-testid="part-fitfaces">{part.fit_faces.map((x: any, i: number) => <span key={i} className="chip">{x.normal} bei {typeof x.at === "number" ? fmt(x.at, 2) : x.at}
+        <button className="mini" title="Schutz entfernen" onClick={() => props.commit([{ op: "update_part", id: part.id, fit_faces: part.fit_faces.filter((_: any, j: number) => j !== i) }], "Passfläche entfernt")}>×</button></span>)}</span></Row>}
       {b?.metrics && <Row label="Maße lokal"><span data-testid="part-size">{b.metrics.bbox.size.map((x: number) => fmt(x)).join(" × ")} mm</span> · <span data-testid="part-volume">{fmt(b.metrics.volume, 2)} mm³</span></Row>}
       {b?.assembly_metrics && <Row label="Montage Z">{fmt(b.assembly_metrics.bbox.min[2])} … {fmt(b.assembly_metrics.bbox.max[2])} mm</Row>}
       {b && !b.ok && <div className="errbox">{b.errors.map((e: any, i: number) => <div key={i}><b>{e.code}</b> {e.message}{e.hint && <div className="small">{e.hint}</div>}</div>)}</div>}
@@ -284,7 +288,7 @@ export function Timeline(props: { model: any; build: BuildData | null; sel: Sele
         return (<span key={f.id} className="tl-wrap">
           <button data-testid={`tl-${f.id}`} className={"tl-step" + (props.sel.feature === f.id && props.sel.part === part.id ? " sel" : "") + (bad ? " bad" : "") + (!st && b && !b.ok ? " skipped" : "") + (f.suppressed ? " suppressed" : "") + (st?.rolled_back ? " rolled" : "")}
             title={bad ? st.errors.map((e: any) => e.message).join("\n") : f.suppressed ? `${f.id} (unterdrückt)` : st?.rolled_back ? `${f.id} (nach dem Rücksprung, nicht aufgebaut)` : f.id} onClick={() => props.setSel({ part: part.id, feature: f.id })}>
-            <small>{i + 1}</small> {OP_LABEL[f.op] ?? f.op}<span className="muted"> {f.label ?? f.id}</span>
+            <small>{i + 1}</small> {OP_LABEL[f.op] ?? f.op}<span className="muted"> {f.label ?? f.id}</span>{f.print_variant && <span className="badge" title="Druckvariante: darf Passflächen nicht verändern">Druck</span>}
           </button>
           {part.rollback === f.id && <span className="tl-marker" data-testid="tl-rollback" title="Rücksprung: spätere Schritte werden nicht aufgebaut">▌</span>}
         </span>);
@@ -330,4 +334,13 @@ export function Report(props: { report: any; stale: boolean; open: boolean; togg
       )}
     </div>
   );
+}
+
+function fitSelOf(em: any, ent: any): { normal: string; at: number } | null {
+  const n = em?.normal ?? ent?.localNormal;
+  const pt = ent?.localPoint ?? ent?.point;
+  if (!n || !pt) return null;
+  const ax = n.map(Math.abs).indexOf(Math.max(...n.map(Math.abs)));
+  if (Math.abs(Math.abs(n[ax]) - 1) > 1e-6) return null;
+  return { normal: (n[ax] > 0 ? "+" : "-") + "XYZ"[ax], at: Math.round(pt[ax] * 1e6) / 1e6 };
 }

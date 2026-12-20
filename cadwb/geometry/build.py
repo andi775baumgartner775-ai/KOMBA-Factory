@@ -278,6 +278,18 @@ def _hole_tool(f: HoleFeature, body: Any, env: Env, path: str) -> Any:
             raise CadError("OUT_OF_RANGE", "Kegelsenkung ist tiefer als die Bohrung", path=path + "/sink_diameter")
         r_top = sd / 2 + over * t  # Kegel über die Oberfläche hinaus verlängert
         tool = tool + _along(Cone(r_top, d / 2, h + over, align=CYL_ALIGN), at - dv * over, dv)
+    if f.teardrop:
+        # Quadrat mit Ecke in der Bohrachse, Diagonale zur Spitze: Seiten tangential an den Kreis (45°-Dach)
+        r = d / 2
+        L = depth + 2 * over if f.through else depth + over
+        up = _dir_vec(f.teardrop_up)
+        side = np.cross(up, dv)
+        c45 = math.sqrt(0.5)
+        R = np.column_stack([side, up, dv]) @ np.array([[c45, -c45, 0], [c45, c45, 0], [0, 0, 1]])
+        m = np.eye(4)
+        m[:3, :3] = R
+        m[:3, 3] = at - dv * over
+        tool = tool + apply_matrix(Box(r, r, L, align=(Align.MIN, Align.MIN, Align.MIN)), m)
     return tool
 
 
@@ -507,8 +519,51 @@ def build_part(part: Part, env: Env) -> PartBuild:
             return pb
         if part.rollback == f.id:
             stop = True
+    if part.fit_faces and body is not None:
+        err = _check_fit_faces(part, pb, body, env)
+        if err is not None:
+            pb.error = err.to_list()
+            pb.steps.append({"id": "fit_faces", "ok": False, "errors": pb.error})
+            pb.solid = None
+            return pb
     pb.solid = body
     return pb
+
+
+def _check_fit_faces(part: Part, pb: PartBuild, body: Any, env: Env) -> CadError | None:
+    """E-10: Passflächen vor der ersten Druckvariante und am Ende vergleichen (Lage, Normale, Fläche)."""
+    variants = [f for f in part.features if f.print_variant and not f.suppressed and f.id in pb.bodies_before]
+    if not variants:
+        return None
+    base = pb.bodies_before[variants[0].id]
+    path = f"parts/{part.id}/fit_faces"
+    try:
+        _resolve_faces(base, part.fit_faces, env, path, [part.id])
+    except CadError as e:
+        return e
+    lo, hi = _bbox(base)
+    for k, sel in enumerate(part.fit_faces):
+        ax = AXES[sel.normal[1]]
+        want = 1.0 if sel.normal[0] == "+" else -1.0
+        coord = lo[ax] if sel.at == "min" else hi[ax] if sel.at == "max" else env.evaluate(sel.at)
+
+        def area(b: Any) -> float:
+            a = 0.0
+            for fc in b.faces():
+                if fc.geom_type != GeomType.PLANE:
+                    continue
+                n, c = fc.normal_at(), fc.center()
+                if abs((n.X, n.Y, n.Z)[ax] - want) < 1e-9 and abs((c.X, c.Y, c.Z)[ax] - coord) < KERNEL_TOL * 10:
+                    a += fc.area
+            return a
+        a0, a1 = area(base), area(body)
+        if abs(a1 - a0) > max(1e-3, a0 * 1e-6):
+            names = ", ".join(v.id for v in variants)
+            return CadError("FIT_FACE_CHANGED", f"Passfläche {sel.normal} bei {'XYZ'[ax]} = {coord:g} mm verändert "
+                            f"({a0:.2f} → {a1:.2f} mm²) durch Druckvariante(n) {names}", path=f"{path}/{k}",
+                            ids=[part.id] + [v.id for v in variants],
+                            hint="Druckvariante so legen, dass sie die Passfläche nicht berührt, oder Passfläche anpassen")
+    return None
 
 
 def _tool_of(pb: PartBuild, ref: str, path: str, ids: list[str]) -> tuple[Any, str]:

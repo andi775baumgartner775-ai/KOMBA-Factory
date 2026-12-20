@@ -245,6 +245,137 @@ def op_printcheck(model_data: dict[str, Any], threshold_deg: float | None = None
     return res
 
 
+def op_orientations(model_data: dict[str, Any], part: str, threshold_deg: float | None = None,
+                    limits: dict[str, Any] | None = None, load_axis: str | None = None) -> dict[str, Any]:
+    from .printcheck import compare_orientations
+    model, mb = _get(model_data)
+    return compare_orientations(model, mb, part, _TESS, threshold_deg, limits, load_axis)
+
+
+def op_split_plan(model_data: dict[str, Any], part: str, axis: str = "X", at: float | None = None, new_id: str | None = None,
+                  pin_d: float = 4.0, pin_depth: float = 6.0, clearance: float = 0.15, pins: int = 2,
+                  limits: dict[str, Any] | None = None) -> dict[str, Any]:
+    """D-09/E-10: Teilung eines Teils an einer Ebene mit Passstiftbohrungen planen (nur Befehle, keine Übernahme).
+
+    Die Stiftlagen werden am echten Querschnitt gesucht (Material rund um die Bohrung in beiden Hälften),
+    beide Hälften werden zur Kontrolle gebaut (Größe, Bauraum). Übernahme nur als bewusste Änderung.
+    """
+    from build123d import Vector as V
+    model, mb = _get(model_data)
+    pm = model.part(part)
+    pb = mb.parts[part]
+    if pb.solid is None:
+        raise CadError("GEOMETRY_INVALID", "Ungültiges Teil wird nicht geteilt", ids=[part])
+    if axis not in ("X", "Y", "Z"):
+        raise CadError("SCHEMA_INVALID", "Achse X, Y oder Z")
+    if not (pin_d > 0 and pin_depth > 0 and clearance >= 0 and 0 <= pins <= 4):
+        raise CadError("OUT_OF_RANGE", "Stift: Durchmesser/Tiefe > 0, Spiel ≥ 0, 0–4 Stifte")
+    solid = pb.solid
+    lo, hi = _bbox(solid)
+    ai = "XYZ".index(axis)
+    if at is None:
+        at = round(float((lo[ai] + hi[ai]) / 2), 3)
+    if not lo[ai] + pin_depth < at < hi[ai] - pin_depth:
+        raise CadError("OUT_OF_RANGE", f"Schnitt bei {axis} = {at:g} mm liegt zu nah am Rand (Teil {lo[ai]:.1f}…{hi[ai]:.1f} mm, Stifttiefe {pin_depth:g} mm)")
+    ids = {p.id for p in model.parts}
+    nid = new_id or f"{part}_b"
+    k = 2
+    while nid in ids:
+        nid = f"{part}_b{k}"
+        k += 1
+    fids = {f.id for f in pm.features}
+
+    def fid(base: str) -> str:
+        n, j = base, 2
+        while n in fids:
+            n = f"{base}{j}"
+            j += 1
+        fids.add(n)
+        return n
+    oth = [i for i in range(3) if i != ai]
+    rh = (pin_d + clearance) / 2
+    margin = 0.8  # Mindestwand um die Bohrung
+
+    def ok_at(u: float, v: float) -> bool:
+        for side in (-1, 1):
+            for dz in (0.3, pin_depth / 2, pin_depth + 0.3):
+                for a in np.linspace(0, 2 * np.pi, 12, endpoint=False):
+                    q = [0.0, 0.0, 0.0]
+                    q[ai] = at + side * dz
+                    q[oth[0]] = u + (rh + margin) * np.cos(a)
+                    q[oth[1]] = v + (rh + margin) * np.sin(a)
+                    if not solid.is_inside(V(*q)):
+                        return False
+        return True
+    cands = []
+    nu, nv = 24, 24
+    for iu in range(nu + 1):
+        for iv in range(nv + 1):
+            u = lo[oth[0]] + (hi[oth[0]] - lo[oth[0]]) * iu / nu
+            v = lo[oth[1]] + (hi[oth[1]] - lo[oth[1]]) * iv / nv
+            cands.append((round(float(u), 3), round(float(v), 3)))
+    good = [c for c in cands if ok_at(*c)] if pins else []
+    chosen: list[tuple[float, float]] = []
+    warnings = []
+    if pins:
+        if good:
+            chosen.append(good[0])
+            while len(chosen) < pins:
+                rest = [c for c in good if all(np.hypot(c[0] - x[0], c[1] - x[1]) >= 2 * rh + 2 * margin for x in chosen)]
+                if not rest:
+                    break
+                chosen.append(max(rest, key=lambda c: min(np.hypot(c[0] - x[0], c[1] - x[1]) for x in chosen)))
+            if len(chosen) > 1:  # erste Lage ebenfalls weit weg vom zweiten optimieren
+                chosen[0] = max(good, key=lambda c: min(np.hypot(c[0] - x[0], c[1] - x[1]) for x in chosen[1:]))
+        if len(chosen) < pins:
+            warnings.append(f"Nur {len(chosen)} von {pins} Stiften finden genug Material (Ø {2 * rh:.2f} mm + {margin} mm Wand)")
+    big = 10.0
+    size = [float(hi[i] - lo[i]) + 2 * big for i in range(3)]
+    org = [float(lo[i]) - big for i in range(3)]
+    keep_a = dict(size=list(size), at=list(org))   # schneidet alles oberhalb 'at' weg
+    keep_a["at"][ai] = at
+    keep_a["size"][ai] = float(hi[ai] - at) + big
+    keep_b = dict(size=list(size), at=list(org))
+    keep_b["size"][ai] = at - org[ai]
+    lab = pm.label
+    ca = {"op": "add_feature", "part": part, "feature": {"id": fid("teilung"), "op": "cut_box", "label": f"Teilung {axis} = {at:g}", **keep_a}}
+    cmds: list[dict[str, Any]] = [{"op": "duplicate_part", "id": part, "new_id": nid, "label": f"{lab} (Teil B)"}, ca]
+    fids_b = set(fids)
+    cb = {"op": "add_feature", "part": nid, "feature": {"id": ca["feature"]["id"], "op": "cut_box", "label": f"Teilung {axis} = {at:g}", **keep_b}}
+    cmds.append(cb)
+    for n, (u, v) in enumerate(chosen, 1):
+        pos = [0.0, 0.0, 0.0]
+        pos[ai] = at
+        pos[oth[0]], pos[oth[1]] = u, v
+        hid = fid(f"stift{n}")
+        for pid, d in ((part, "-"), (nid, "+")):
+            cmds.append({"op": "add_feature", "part": pid, "feature": {"id": hid, "op": "hole", "label": f"Passstift {n} Ø{pin_d:g}+{clearance:g}",
+                         "diameter": round(pin_d + clearance, 4), "at": pos, "direction": d + axis, "depth": pin_depth}})
+    del fids_b
+    # Kontrolle: beide Hälften bauen
+    from ..core.commands import apply_commands, parse_commands
+    m2 = apply_commands(model, parse_commands(cmds))
+    b2 = build_model(m2, revision_of(m2), validate_semantics(m2))
+    halves = []
+    for pid in (part, nid):
+        h = b2.parts[pid]
+        if h.solid is None:
+            raise CadError("GEOMETRY_ERROR", f"Teilung ergibt ungültiges Teil '{pid}'", ids=[pid], hint="Andere Schnittlage wählen")
+        hl, hh = _bbox(h.solid)
+        sz = [round(float(hh[i] - hl[i]), 3) for i in range(3)]
+        fit = None
+        if limits and limits.get("area"):
+            ax_ = [q[0] for q in limits["area"]]
+            ay_ = [q[1] for q in limits["area"]]
+            bw, bd, bh = max(ax_) - min(ax_), max(ay_) - min(ay_), limits.get("height")
+            srt = sorted(sz)
+            fit = (srt[2] <= max(bw, bd) + 1e-6 and srt[1] <= min(bw, bd) + 1e-6 and (bh is None or srt[0] <= bh + 1e-6))
+        halves.append({"id": pid, "size": sz, "volume_mm3": round(float(h.solid.volume), 2), "fits_some_orientation": fit})
+    return {"part": part, "new_id": nid, "axis": axis, "at": at, "commands": cmds, "pins": [list(c) for c in chosen],
+            "halves": halves, "warnings": warnings,
+            "pin_note": f"Passstift Ø{pin_d:g} × {2 * pin_depth - 0.5:g} mm (Kaufteil oder gedruckt), Bohrung Ø{pin_d + clearance:g} mm"}
+
+
 def op_print_stl(model_data: dict[str, Any], out_dir: str, parts: list[str] | None = None) -> dict[str, Any]:
     from .printcheck import write_print_stls
     model, mb = _get(model_data)
@@ -363,7 +494,7 @@ def op_import_probe(data: bytes, fmt: str) -> dict[str, Any]:
     return probe(data, fmt)
 
 
-OPS = {"ref_candidates": op_ref_candidates, "calibration": op_calibration, "import_probe": op_import_probe, "motion": op_motion, "kinematics": op_kinematics, "build": op_build, "report": op_report, "metrics": op_metrics, "export": op_export, "testfit": op_testfit,
+OPS = {"split_plan": op_split_plan, "orientations": op_orientations, "ref_candidates": op_ref_candidates, "calibration": op_calibration, "import_probe": op_import_probe, "motion": op_motion, "kinematics": op_kinematics, "build": op_build, "report": op_report, "metrics": op_metrics, "export": op_export, "testfit": op_testfit,
        "selector": op_selector, "sketch_refs": op_sketch_refs, "measure": op_measure, "pins": op_pins, "printcheck": op_printcheck, "print_stl": op_print_stl, "ping": op_ping, "sleep": op_sleep}
 
 

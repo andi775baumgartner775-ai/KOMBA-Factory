@@ -136,6 +136,10 @@ export type Label3 = string | null;
  * Unterdrückt: Schritt wird beim Aufbau übersprungen
  */
 export type Suppressed = boolean;
+/**
+ * Druckvariante (z. B. Fase gegen Elefantenfuß, Tropfenbohrung): darf Passflächen des Teils nicht verändern (geprüft)
+ */
+export type PrintVariant = boolean;
 export type Op5 = "box" | "add_box" | "cut_box";
 /**
  * @minItems 3
@@ -153,6 +157,10 @@ export type Label4 = string | null;
  * Unterdrückt: Schritt wird beim Aufbau übersprungen
  */
 export type Suppressed1 = boolean;
+/**
+ * Druckvariante (z. B. Fase gegen Elefantenfuß, Tropfenbohrung): darf Passflächen des Teils nicht verändern (geprüft)
+ */
+export type PrintVariant1 = boolean;
 export type Op6 = "cylinder" | "add_cylinder" | "cut_cylinder";
 /**
  * @minItems 3
@@ -166,6 +174,10 @@ export type Label5 = string | null;
  * Unterdrückt: Schritt wird beim Aufbau übersprungen
  */
 export type Suppressed2 = boolean;
+/**
+ * Druckvariante (z. B. Fase gegen Elefantenfuß, Tropfenbohrung): darf Passflächen des Teils nicht verändern (geprüft)
+ */
+export type PrintVariant2 = boolean;
 export type Op7 = "hole";
 /**
  * Startpunkt auf der Bohrachse. Bei durchgehender Bohrung zählen nur die Koordinaten quer zur Achse.
@@ -184,12 +196,24 @@ export type Sink = "none" | "counterbore" | "countersink";
 export type SinkDiameter = Expr1 | null;
 export type SinkDepth = Expr1 | null;
 export type SinkAngle = Expr1 | null;
+/**
+ * Tropfenform für liegende Bohrungen: 45°-Dach statt Überhang
+ */
+export type Teardrop = boolean;
+/**
+ * Richtung der Tropfenspitze (Druck-Oben), quer zur Bohrachse
+ */
+export type TeardropUp = "+X" | "-X" | "+Y" | "-Y" | "+Z" | "-Z";
 export type Id8 = string;
 export type Label6 = string | null;
 /**
  * Unterdrückt: Schritt wird beim Aufbau übersprungen
  */
 export type Suppressed3 = boolean;
+/**
+ * Druckvariante (z. B. Fase gegen Elefantenfuß, Tropfenbohrung): darf Passflächen des Teils nicht verändern (geprüft)
+ */
+export type PrintVariant3 = boolean;
 export type Op8 = "fillet" | "chamfer";
 /**
  * line: gerade Kante parallel zur Achse, 'at' für die Kantenmitte; circle: Kreiskante (Vollkreis oder Bogen) mit Achse parallel 'parallel', 'at' für den Kreismittelpunkt
@@ -207,6 +231,10 @@ export type Label7 = string | null;
  * Unterdrückt: Schritt wird beim Aufbau übersprungen
  */
 export type Suppressed4 = boolean;
+/**
+ * Druckvariante (z. B. Fase gegen Elefantenfuß, Tropfenbohrung): darf Passflächen des Teils nicht verändern (geprüft)
+ */
+export type PrintVariant4 = boolean;
 export type Op9 = "extrude" | "add_extrude" | "cut_extrude";
 export type Base = "XY" | "XZ" | "YZ";
 export type Normal = "+X" | "-X" | "+Y" | "-Y" | "+Z" | "-Z";
@@ -340,6 +368,10 @@ export type Label8 = string | null;
  * Unterdrückt: Schritt wird beim Aufbau übersprungen
  */
 export type Suppressed5 = boolean;
+/**
+ * Druckvariante (z. B. Fase gegen Elefantenfuß, Tropfenbohrung): darf Passflächen des Teils nicht verändern (geprüft)
+ */
+export type PrintVariant5 = boolean;
 export type Op10 = "revolve" | "add_revolve" | "cut_revolve";
 /**
  * ID einer Linie der Skizze als Drehachse
@@ -351,6 +383,10 @@ export type Label9 = string | null;
  * Unterdrückt: Schritt wird beim Aufbau übersprungen
  */
 export type Suppressed6 = boolean;
+/**
+ * Druckvariante (z. B. Fase gegen Elefantenfuß, Tropfenbohrung): darf Passflächen des Teils nicht verändern (geprüft)
+ */
+export type PrintVariant6 = boolean;
 export type Op11 = "shell";
 /**
  * @maxItems 12
@@ -422,6 +458,10 @@ export type Label10 = string | null;
  * Unterdrückt: Schritt wird beim Aufbau übersprungen
  */
 export type Suppressed7 = boolean;
+/**
+ * Druckvariante (z. B. Fase gegen Elefantenfuß, Tropfenbohrung): darf Passflächen des Teils nicht verändern (geprüft)
+ */
+export type PrintVariant7 = boolean;
 export type Op12 = "mirror";
 export type Base1 = "XY" | "XZ" | "YZ";
 /**
@@ -434,6 +474,10 @@ export type Label11 = string | null;
  * Unterdrückt: Schritt wird beim Aufbau übersprungen
  */
 export type Suppressed8 = boolean;
+/**
+ * Druckvariante (z. B. Fase gegen Elefantenfuß, Tropfenbohrung): darf Passflächen des Teils nicht verändern (geprüft)
+ */
+export type PrintVariant8 = boolean;
 export type Op13 = "pattern";
 /**
  * @minItems 1
@@ -454,6 +498,10 @@ export type Label12 = string | null;
  * Unterdrückt: Schritt wird beim Aufbau übersprungen
  */
 export type Suppressed9 = boolean;
+/**
+ * Druckvariante (z. B. Fase gegen Elefantenfuß, Tropfenbohrung): darf Passflächen des Teils nicht verändern (geprüft)
+ */
+export type PrintVariant9 = boolean;
 export type Op14 = "sweep" | "add_sweep" | "cut_sweep";
 export type Transition = "round" | "right";
 export type Id20 = string;
@@ -462,6 +510,10 @@ export type Label13 = string | null;
  * Unterdrückt: Schritt wird beim Aufbau übersprungen
  */
 export type Suppressed10 = boolean;
+/**
+ * Druckvariante (z. B. Fase gegen Elefantenfuß, Tropfenbohrung): darf Passflächen des Teils nicht verändern (geprüft)
+ */
+export type PrintVariant10 = boolean;
 export type Op15 = "loft" | "add_loft" | "cut_loft";
 /**
  * @minItems 2
@@ -486,6 +538,10 @@ export type Label14 = string | null;
  * Unterdrückt: Schritt wird beim Aufbau übersprungen
  */
 export type Suppressed11 = boolean;
+/**
+ * Druckvariante (z. B. Fase gegen Elefantenfuß, Tropfenbohrung): darf Passflächen des Teils nicht verändern (geprüft)
+ */
+export type PrintVariant11 = boolean;
 export type Op16 = "import";
 export type File = string;
 export type Sha256 = string;
@@ -505,6 +561,219 @@ export type Name = string;
 export type Category = string;
 export type Variant = string | null;
 export type Measured = string[];
+/**
+ * Passflächen: Druckvarianten dürfen sie nicht verändern (Prüfung beim Aufbau)
+ *
+ * @maxItems 20
+ */
+export type FitFaces =
+  | []
+  | [FaceSelector]
+  | [FaceSelector, FaceSelector]
+  | [FaceSelector, FaceSelector, FaceSelector]
+  | [FaceSelector, FaceSelector, FaceSelector, FaceSelector]
+  | [FaceSelector, FaceSelector, FaceSelector, FaceSelector, FaceSelector]
+  | [FaceSelector, FaceSelector, FaceSelector, FaceSelector, FaceSelector, FaceSelector]
+  | [FaceSelector, FaceSelector, FaceSelector, FaceSelector, FaceSelector, FaceSelector, FaceSelector]
+  | [FaceSelector, FaceSelector, FaceSelector, FaceSelector, FaceSelector, FaceSelector, FaceSelector, FaceSelector]
+  | [
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector
+    ]
+  | [
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector
+    ]
+  | [
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector
+    ]
+  | [
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector
+    ]
+  | [
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector
+    ]
+  | [
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector
+    ]
+  | [
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector
+    ]
+  | [
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector
+    ]
+  | [
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector
+    ]
+  | [
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector
+    ]
+  | [
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector
+    ]
+  | [
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector,
+      FaceSelector
+    ];
 export type Op17 = "update_part";
 export type Id22 = string;
 export type Label15 = string | null;
@@ -521,6 +790,682 @@ export type Rollback1 = string | "" | null;
 export type Library = {
   [k: string]: unknown;
 } | null;
+/**
+ * Passflächen ersetzen ([] = keine)
+ */
+export type FitFaces1 =
+  | []
+  | [
+      {
+        [k: string]: unknown;
+      }
+    ]
+  | [
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      }
+    ]
+  | [
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      }
+    ]
+  | [
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      }
+    ]
+  | [
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      }
+    ]
+  | [
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      }
+    ]
+  | [
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      }
+    ]
+  | [
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      }
+    ]
+  | [
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      }
+    ]
+  | [
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      }
+    ]
+  | [
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      }
+    ]
+  | [
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      }
+    ]
+  | [
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      }
+    ]
+  | [
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      }
+    ]
+  | [
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      }
+    ]
+  | [
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      }
+    ]
+  | [
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      }
+    ]
+  | [
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      }
+    ]
+  | [
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      }
+    ]
+  | [
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      },
+      {
+        [k: string]: unknown;
+      }
+    ]
+  | null;
 export type Op18 = "remove_part";
 export type Id23 = string;
 export type Op19 = "duplicate_part";
@@ -639,6 +1584,7 @@ export interface Part {
    * Bibliotheksbezug (Kauf-/Bestandsteil)
    */
   library?: LibraryRef | null;
+  fit_faces?: FitFaces;
 }
 export interface Pose {
   rotation?: Rotation;
@@ -648,6 +1594,7 @@ export interface BoxFeature {
   id: Id5;
   label?: Label3;
   suppressed?: Suppressed;
+  print_variant?: PrintVariant;
   op: Op5;
   size: Size;
   at?: At;
@@ -656,6 +1603,7 @@ export interface CylinderFeature {
   id: Id6;
   label?: Label4;
   suppressed?: Suppressed1;
+  print_variant?: PrintVariant1;
   op: Op6;
   diameter: Expr1;
   height: Expr1;
@@ -666,6 +1614,7 @@ export interface HoleFeature {
   id: Id7;
   label?: Label5;
   suppressed?: Suppressed2;
+  print_variant?: PrintVariant2;
   op: Op7;
   diameter: Expr1;
   at: At2;
@@ -676,11 +1625,14 @@ export interface HoleFeature {
   sink_diameter?: SinkDiameter;
   sink_depth?: SinkDepth;
   sink_angle?: SinkAngle;
+  teardrop?: Teardrop;
+  teardrop_up?: TeardropUp;
 }
 export interface EdgeFeature {
   id: Id8;
   label?: Label6;
   suppressed?: Suppressed3;
+  print_variant?: PrintVariant3;
   op: Op8;
   size: Expr1;
   edges: EdgeSelector;
@@ -706,6 +1658,7 @@ export interface ExtrudeFeature {
   id: Id9;
   label?: Label7;
   suppressed?: Suppressed4;
+  print_variant?: PrintVariant4;
   op: Op9;
   sketch: Sketch;
   distance: Expr1;
@@ -778,6 +1731,7 @@ export interface RevolveFeature {
   id: Id15;
   label?: Label8;
   suppressed?: Suppressed5;
+  print_variant?: PrintVariant5;
   op: Op10;
   sketch: Sketch;
   axis: Axis1;
@@ -790,6 +1744,7 @@ export interface ShellFeature {
   id: Id16;
   label?: Label9;
   suppressed?: Suppressed6;
+  print_variant?: PrintVariant6;
   op: Op11;
   thickness: Expr1;
   open?: Open;
@@ -803,6 +1758,7 @@ export interface MirrorFeature {
   id: Id17;
   label?: Label10;
   suppressed?: Suppressed7;
+  print_variant?: PrintVariant7;
   op: Op12;
   plane: MirrorPlane;
   features?: Features1;
@@ -819,6 +1775,7 @@ export interface PatternFeature {
   id: Id18;
   label?: Label11;
   suppressed?: Suppressed8;
+  print_variant?: PrintVariant8;
   op: Op13;
   features: Features2;
   kind: Kind2;
@@ -839,6 +1796,7 @@ export interface SweepFeature {
   id: Id19;
   label?: Label12;
   suppressed?: Suppressed9;
+  print_variant?: PrintVariant9;
   op: Op14;
   sketch: Sketch;
   path: Sketch;
@@ -851,6 +1809,7 @@ export interface LoftFeature {
   id: Id20;
   label?: Label13;
   suppressed?: Suppressed10;
+  print_variant?: PrintVariant10;
   op: Op15;
   sections: Sections;
   ruled?: Ruled;
@@ -862,6 +1821,7 @@ export interface ImportFeature {
   id: Id21;
   label?: Label14;
   suppressed?: Suppressed11;
+  print_variant?: PrintVariant11;
   op: Op16;
   file: File;
   sha256: Sha256;
@@ -889,6 +1849,7 @@ export interface UpdatePart {
   material_label?: MaterialLabel1;
   rollback?: Rollback1;
   library?: Library;
+  fit_faces?: FitFaces1;
 }
 export interface RemovePart {
   op: Op18;

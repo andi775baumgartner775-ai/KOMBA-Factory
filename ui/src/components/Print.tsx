@@ -36,7 +36,53 @@ export interface PrintViewState {
   layer: LayerData | null; layerFeatures: Set<string>; bed: number[][] | null; fitLayer: boolean;
 }
 
-export function PrintPanel(props: { revision: string | null; readOnly: boolean; onView: (v: PrintViewState) => void; active: boolean }) {
+function OrientationCompare(props: { parts: { id: string; label: string }[]; readOnly: boolean; commit?: (cmds: any[], summary: string) => Promise<boolean>; revision: string | null }) {
+  const [part, setPart] = useState(props.parts[0]?.id ?? "");
+  const [load, setLoad] = useState("");
+  const [res, setRes] = useState<any>(null);
+  const [warn, setWarn] = useState<string[]>([]);
+  const [errors, setErrors] = useState<ApiError[]>([]);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { setRes(null); }, [props.revision]);
+  const run = async () => {
+    setBusy(true); setErrors([]);
+    try { const env = await api.getEnv(`/api/orientations?part=${encodeURIComponent(part)}${load ? `&load_axis=${load}` : ""}`); setRes(env.data); setWarn(env.warnings); }
+    catch (e) { if (e instanceof ApiFailure) setErrors(e.errors); }
+    finally { setBusy(false); }
+  };
+  const goalsOf = (i: number) => Object.entries(res.best as Record<string, number[]>).filter(([, v]) => v.includes(i)).map(([k]) => k);
+  const SHORT: Record<string, string> = { stuetze: "wenig Stütze", hoehe: "niedrig", auflage: "große Auflage", festigkeit: "Last längs Schichten" };
+  return (<>
+    <div className="panel-h">Drucklage vergleichen <span className="muted small">Prognose, Übernahme nur bewusst</span></div>
+    <div className="pad small" data-testid="orient">
+      <div className="btnrow" style={{ padding: 0 }}>
+        <select data-testid="orient-part" value={part} onChange={(e) => { setPart(e.target.value); setRes(null); }}>{props.parts.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}</select>
+        <select data-testid="orient-load" value={load} title="Hauptlastrichtung im Modell (optional)" onChange={(e) => { setLoad(e.target.value); setRes(null); }}>
+          <option value="">Last: keine Angabe</option><option value="X">Last entlang X</option><option value="Y">Last entlang Y</option><option value="Z">Last entlang Z</option></select>
+        <button data-testid="orient-run" disabled={!part || busy} onClick={run}>{busy ? "vergleiche…" : "Vergleichen"}</button>
+      </div>
+      <Errors errors={errors} />
+      {res && <>
+        <div style={{ overflowX: "auto" }}><table data-testid="orient-table"><thead><tr><th>Lage</th><th>Überhang</th><th>Höhe</th><th>Auflage</th>{load && <th>Last</th>}<th>Bauraum</th><th>Gut für</th><th /></tr></thead><tbody>
+          {res.rows.map((r: any, i: number) => <tr key={i} data-testid={`orient-row-${i}`} className={r.current ? "cur" : ""}>
+            <td>{r.label}{r.current && <span className="badge"> aktuell</span>}</td>
+            <td>{fmt(r.ueberhang_mm2, 0)} mm²</td><td>{fmt(r.hoehe_mm, 1)} mm</td><td>{fmt(r.auflage_mm2, 0)} mm²</td>
+            {load && <td>{r.last_quer_zu_schichten ? <span className="bad">quer zu Schichten</span> : "längs"}</td>}
+            <td>{r.fits == null ? <span className="muted">ungeprüft</span> : r.fits.ok ? "passt" : <span className="bad" title={r.fits.reasons.join("; ")}>zu groß</span>}</td>
+            <td>{goalsOf(i).map((g) => SHORT[g]).join(", ")}</td>
+            <td>{!r.current && <button className="mini" data-testid={`orient-apply-${i}`} disabled={props.readOnly || !props.commit}
+              onClick={() => props.commit!([{ op: "set_pose", part, kind: "print", pose: { rotation: r.rotation, translation: [0, 0, 0] } }], `Drucklage ${part}: ${r.label}`)}>übernehmen</button>}</td>
+          </tr>)}</tbody></table></div>
+        {res.conflicts.length > 0 ? <div className="warnbox" data-testid="orient-conflicts"><b>Zielkonflikt</b>{res.conflicts.map((c: any, i: number) => <div key={i}>{c.text}</div>)}<div className="muted">Keine Lage erfüllt alle Ziele; entscheiden Sie bewusst.</div></div>
+          : <div data-testid="orient-conflicts" className="muted">Kein Zielkonflikt: {res.all_goals.map((i: number) => res.rows[i].label).join(", ")} erfüllt alle Ziele.</div>}
+        {warn.map((w, i) => <div key={i} className="muted">{w}</div>)}
+        <div className="muted">{res.note}</div>
+      </>}
+    </div>
+  </>);
+}
+
+export function PrintPanel(props: { revision: string | null; readOnly: boolean; onView: (v: PrintViewState) => void; active: boolean; commit?: (cmds: any[], summary: string) => Promise<boolean> }) {
   const [fert, setFert] = useState<any>(null);
   const [errors, setErrors] = useState<ApiError[]>([]);
   const [check, setCheck] = useState<any>(null);
@@ -190,6 +236,9 @@ export function PrintPanel(props: { revision: string | null; readOnly: boolean; 
           {check.threshold_deg != null && <div className="muted">Schwelle {check.threshold_deg}° aus {check.threshold_source}.</div>}
         </>}
       </div>
+
+      {check && fert?.threshold_deg != null && <OrientationCompare parts={Object.entries(check.parts).filter(([, v]: any) => v.ok).map(([id, v]: any) => ({ id, label: v.label ?? id }))}
+        readOnly={props.readOnly} commit={props.commit} revision={props.revision} />}
 
       <div className="panel-h">Schichten <span className="muted small">echte Engine-Berechnung</span></div>
       <div className="pad small" data-testid="slice-section">

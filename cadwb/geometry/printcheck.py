@@ -135,3 +135,84 @@ def write_print_stls(model: Any, mb: ModelBuild, out_dir: Path, parts: list[str]
 
 
 
+
+
+# ---------------------------------------------------------------- E-09 Drucklagenvergleich
+
+ORIENTATIONS = [
+    ("Wie modelliert (Unterseite −Z)", (0.0, 0.0, 0.0)),
+    ("Oberseite +Z unten", (180.0, 0.0, 0.0)),
+    ("Vorderseite −Y unten", (-90.0, 0.0, 0.0)),
+    ("Rückseite +Y unten", (90.0, 0.0, 0.0)),
+    ("Rechte Seite +X unten", (0.0, 90.0, 0.0)),
+    ("Linke Seite −X unten", (0.0, -90.0, 0.0)),
+]
+GOALS = {
+    "stuetze": "Wenig Stütze (Überhangfläche klein)",
+    "hoehe": "Geringe Höhe (weniger Schichten, kürzer)",
+    "auflage": "Große Auflage (Haftung, kein Kippen)",
+    "festigkeit": "Last quer zu den Schichten vermeiden",
+}
+
+
+def compare_orientations(model: Any, mb: ModelBuild, part: str, tess_cache: dict[Any, Any], threshold_deg: float | None,
+                         limits: dict[str, Any] | None, load_axis: str | None = None) -> dict[str, Any]:
+    """Sechs Grundlagen plus aktuelle Drucklage nach Zielen bewerten; Zielkonflikte offen ausweisen (Prognose)."""
+    from ..core.model import Pose
+    from .build import pose_matrix
+    p = model.part(part)
+    if p.role != "print":
+        raise CadError("SCHEMA_INVALID", f"'{part}' ist kein Druckteil")
+    pb = mb.parts[part]
+    if pb.solid is None:
+        raise CadError("GEOMETRY_INVALID", "Teil ist ungültig", ids=[part])
+    if threshold_deg is None:
+        raise CadError("PROFILE_MISSING", "Überhangschwelle unbekannt: zuerst Druckprofil wählen", hint="Unter Drucken Profil wählen")
+    tk = (pb.key, "normal")
+    mesh = tess_cache.get(tk)
+    if mesh is None:
+        mesh = tessellate_solid(pb.solid, "normal")
+        tess_cache[tk] = mesh
+    cands = list(ORIENTATIONS)
+    cur = tuple(float(a) for a in (p.print_pose.rotation if p.print_pose else (0, 0, 0)))
+    if cur not in [r for _, r in cands]:
+        cands.insert(0, ("Aktuelle Drucklage", cur))
+    rows = []
+    for label, rot in cands:
+        m = pose_matrix(Pose(rotation=rot), mb.env)
+        r = part_printcheck(mesh, m, threshold_deg, limits)
+        R = m[:3, :3]
+        row = {"label": label, "rotation": list(rot), "current": rot == cur,
+               "ueberhang_mm2": r["area_mm2"].get("ueberhang", 0.0), "auflage_mm2": r["area_mm2"].get("auflage", 0.0),
+               "hoehe_mm": round(r["print_size"][2], 3), "size": r["print_size"], "fits": r["fits"]}
+        if load_axis:
+            v = np.zeros(3)
+            v["XYZ".index(load_axis)] = 1.0
+            row["last_quer_zu_schichten"] = bool(abs(float((R @ v)[2])) > 0.7)  # Last entlang Druck-Z = über Schichtgrenzen
+        rows.append(row)
+    usable = [r for r in rows if not r["fits"] or r["fits"]["ok"]]
+    best: dict[str, list[int]] = {}
+    if usable:
+        def pick(key: str, rev: bool = False) -> list[int]:
+            vals = [r[key] for r in usable]
+            b = max(vals) if rev else min(vals)
+            tol = max(abs(b) * 0.02, 0.01)
+            return [rows.index(r) for r in usable if abs(r[key] - b) <= tol]
+        best["stuetze"] = pick("ueberhang_mm2")
+        best["hoehe"] = pick("hoehe_mm")
+        best["auflage"] = pick("auflage_mm2", True)
+        if load_axis:
+            ok = [rows.index(r) for r in usable if not r["last_quer_zu_schichten"]]
+            best["festigkeit"] = ok
+    conflicts = []
+    keys = list(best)
+    for i, a in enumerate(keys):
+        for b in keys[i + 1:]:
+            if best[a] and best[b] and not set(best[a]) & set(best[b]):
+                conflicts.append({"ziele": [a, b], "text": f"{GOALS[a]} → {rows[best[a][0]]['label']}; {GOALS[b]} → {rows[best[b][0]]['label']}"})
+    common = set(range(len(rows)))
+    for v in best.values():
+        common &= set(v)
+    return {"part": part, "revision": mb.revision, "threshold_deg": threshold_deg, "rows": rows, "best": best, "goals": GOALS,
+            "conflicts": conflicts, "all_goals": sorted(common), "kind": "prognose",
+            "note": "Prognose aus der Vernetzung; tatsächliche Stützen und Zeit liefert die Schichtberechnung. Übernahme nur bewusst."}

@@ -1317,6 +1317,94 @@ async function clickWorld(page, p, opts = {}) { const s = await screen(page, p);
       return { files, revision: finalRev };
     });
 
+    await test("E-ORIENT", "Drucklagen vergleichen: Ziele, Zielkonflikt, Last längs/quer, Übernahme nur per Klick", async () => {
+      const dirO = init("E Drucklage", "pruefkoerper");
+      const pe = await open(browser, await start(dirO));
+      await pe.click("[data-testid=tab-print]");
+      await pe.waitForSelector("[data-testid=print-panel]");
+      if (await pe.$("[data-testid=engine-missing]")) return { skipped: "keine Engine (keine Profile)" };
+      await pe.selectOption("[data-testid=sel-machine]", "Bambu Lab X2D 0.4 nozzle");
+      await pe.waitForFunction(() => !document.querySelector("[data-testid=sel-process]")?.hasAttribute("disabled"));
+      await pe.selectOption("[data-testid=sel-process]", "0.20mm Standard @BBL X2D");
+      await pe.waitForTimeout(300);
+      await pe.selectOption("[data-testid=sel-filament]", "Bambu PLA Basic @BBL X2D 0.4 nozzle");
+      await pe.waitForSelector("[data-testid=orient-run]", { timeout: 20000 });
+      await pe.selectOption("[data-testid=orient-part]", "koerper");
+      await pe.selectOption("[data-testid=orient-load]", "Z");
+      await pe.click("[data-testid=orient-run]");
+      await pe.waitForSelector("[data-testid=orient-table]", { timeout: 60000 });
+      const rows = await pe.$$eval("[data-testid=orient-table] tbody tr", (t) => t.map((r) => r.textContent));
+      assert(rows.length >= 6 && rows.some((r) => r.includes("aktuell")), rows.join(" | "));
+      assert(rows.some((r) => r.includes("quer zu Schichten")) && rows.some((r) => r.includes("längs")), rows.join(" | "));
+      const conf = await pe.textContent("[data-testid=orient-conflicts]");
+      assert(conf.includes("Zielkonflikt") || conf.includes("Kein Zielkonflikt"), conf);
+      await pe.screenshot({ path: path.join(__dirname, "druck-drucklagen.png") });
+      // nichts automatisch übernommen
+      const before = JSON.parse(fs.readFileSync(path.join(dirO, "model.json"), "utf8")).parts.find((x) => x.id === "koerper").print_pose ?? null;
+      const idx = rows.findIndex((r) => r.includes("Vorderseite"));
+      const old = await rev(pe);
+      await pe.click(`[data-testid=orient-apply-${idx}]`);
+      await waitRevChange(pe, old);
+      const after = JSON.parse(fs.readFileSync(path.join(dirO, "model.json"), "utf8")).parts.find((x) => x.id === "koerper").print_pose;
+      assert(JSON.stringify(after.rotation) === "[-90,0,0]" && JSON.stringify(before) !== JSON.stringify(after), JSON.stringify(after));
+      await pe.close();
+      return { rows: rows.length, conflict: conf.slice(0, 160) };
+    });
+
+    await test("E-VAR", "Druckvarianten: zu großes Teil teilen mit Passstiften, Hälften erneut geprüft; Tropfenbohrung per Dialog", async () => {
+      const dirS = init("E Teilung", "pruefkoerper");
+      const ps = await open(browser, await start(dirS));
+      const model = () => JSON.parse(fs.readFileSync(path.join(dirS, "model.json"), "utf8"));
+      await ps.click("[data-testid=tab-print]");
+      await ps.waitForSelector("[data-testid=print-panel]");
+      const eng = !(await ps.$("[data-testid=engine-missing]"));
+      if (eng) {
+        await ps.selectOption("[data-testid=sel-machine]", "Bambu Lab X2D 0.4 nozzle");
+        await ps.waitForFunction(() => !document.querySelector("[data-testid=sel-process]")?.hasAttribute("disabled"));
+        await ps.selectOption("[data-testid=sel-process]", "0.20mm Standard @BBL X2D");
+        await ps.waitForTimeout(300);
+        await ps.selectOption("[data-testid=sel-filament]", "Bambu PLA Basic @BBL X2D 0.4 nozzle");
+        await ps.waitForFunction(() => (document.querySelector("[data-testid=qc-zu_gross]")?.textContent ?? "").includes("zu groß"), null, { timeout: 20000 });
+      }
+      // Teilen über die Befehlspalette
+      await ps.click("canvas"); await ps.keyboard.press("Escape");
+      await ps.keyboard.press("s");
+      await ps.fill("[data-testid=palette] input", "Teil teilen");
+      await ps.keyboard.press("Enter");
+      await ps.waitForSelector("[data-testid=dlg-split]");
+      await ps.selectOption("[data-testid=split-part]", "zu_gross");
+      await ps.selectOption("[data-testid=split-axis]", "X");
+      await ps.fill("[data-testid=split-pin-d]", "3"); await ps.press("[data-testid=split-pin-d]", "Enter");
+      await ps.click("[data-testid=split-plan]");
+      await ps.waitForSelector("[data-testid=split-result]", { timeout: 60000 });
+      const res = await ps.textContent("[data-testid=split-result]");
+      assert(res.includes("150") && (eng ? res.includes("passt") : res.includes("ungeprüft")), res);
+      await ps.screenshot({ path: path.join(__dirname, "druck-teilung.png") });
+      let old = await rev(ps);
+      await ps.click("[data-testid=split-apply]");
+      await waitRevChange(ps, old);
+      const m = model();
+      const b = m.parts.find((p) => p.id === "zu_gross_b");
+      assert(b && b.features.some((f) => f.op === "cut_box"), "Hälfte B fehlt");
+      if (eng) await ps.waitForFunction(() => ["zu_gross", "zu_gross_b"].every((id) => (document.querySelector(`[data-testid=qc-${id}]`)?.textContent ?? "").includes("passt")), null, { timeout: 30000 });
+      // Tropfenbohrung (liegend) im Prüfkörper über den Bohrungsdialog
+      await ps.click("[data-testid=tree-koerper] .grow");
+      await ps.click("[data-testid=tool-hole]");
+      await ps.waitForSelector("[data-testid=dlg-hole]");
+      await ps.fill("[data-testid=hole-d]", "3");
+      await ps.fill("[data-testid=hole-at-x]", "13"); await ps.fill("[data-testid=hole-at-z]", "8");  // liegend durch die Säule
+      await ps.selectOption("[data-testid=dlg-hole] select >> nth=1", "+Y");
+      await ps.check("[data-testid=hole-teardrop]");
+      old = await rev(ps);
+      await ps.click("[data-testid=dlg-hole] [data-testid=tool-ok]");
+      await waitRevChange(ps, old).catch(() => {});
+      const k = model().parts.find((p) => p.id === "koerper").features.find((f) => f.teardrop);
+      if (!k) await ps.screenshot({ path: path.join(__dirname, "evar-debug.png") });
+      assert(k && k.print_variant && (k.teardrop_up ?? "+Z") === "+Z", JSON.stringify(k) + " " + (await ps.textContent("[data-testid=toast]").catch(() => "")));
+      await ps.close();
+      return { split: res.slice(0, 200) };
+    });
+
     await test("B-UI", "Geisto mit echtem lokalem Modell: Bitte -> Vorschlag -> Vergleich -> Annahme durch den Menschen -> Undo", async () => {
       const dirG = init("G Geisto", "enclosure");
       const pg = await open(browser, await start(dirG));
