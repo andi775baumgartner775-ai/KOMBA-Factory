@@ -15,25 +15,25 @@
    "ok": true,
    "errors": [],
    "proposal": null,
-   "t": 3.3
+   "t": 43.5
   },
   {
    "type": "denkt",
    "step": 2,
-   "t": 3.3
+   "t": 43.5
   },
   {
    "type": "werkzeug",
    "name": "vorschlag_anlegen",
    "ok": true,
    "errors": [],
-   "proposal": "p-20261220-020909-bcc6",
-   "t": 5.2
+   "proposal": "p-20261220-175346-68cb",
+   "t": 68.1
   },
   {
    "type": "denkt",
    "step": 3,
-   "t": 5.2
+   "t": 68.1
   },
   {
    "type": "werkzeug",
@@ -41,19 +41,21 @@
    "ok": true,
    "errors": [],
    "proposal": null,
-   "t": 6.2
+   "t": 80.2
   },
   {
    "type": "denkt",
    "step": 4,
-   "t": 6.2
+   "t": 80.2
   }
  ],
- "started": 1797728944.1459816,
- "answer": "Ich schlage vor, die Gehäusebreite (`width`) auf 90 mm zu ändern.\n\n**Prüfstatus:** Validiert (alle Anforderungen erfüllt).\n**Offene Unsicherheiten:** Keine.\n**Vorschlags-ID:** p-20261220-020909-bcc6",
+ "started": 1797785558.2453287,
+ "mode": "assistiert",
+ "session": "s17523800",
+ "answer": "Ich schlage vor, die Gehäusebreite (`width`) von 80 mm auf 90 mm zu ändern.\n\n**Prüfstatus:** Validiert (alle Anforderungen erfüllt).\n**Unsicherheiten:** Keine.\n**Vorschlags-ID:** p-20261220-175346-68cb",
  "proposals": [
-  "p-20261220-020909-bcc6"
+  "p-20261220-175346-68cb"
  ],
  "steps": 4,
- "seconds": 8.1
+ "seconds": 105.4
 }

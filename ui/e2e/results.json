@@ -1,11 +1,11 @@
 [
  {
-  "id": "D-07-UI",
-  "name": "Zugang: Schraubendreher zur Bodenschraube blockiert durch Deckel, Hüllkörper sichtbar, gespeichert und erneut geprüft",
+  "id": "B-UI",
+  "name": "Geisto mit echtem lokalem Modell: Bitte -> Vorschlag -> Vergleich -> Annahme durch den Menschen -> Undo",
   "status": "pass",
-  "ms": 18634,
+  "ms": 126244,
   "detail": {
-   "ergebnis": "Schraubendreherzugang blockiert durch lid"
+   "answer": "Ich schlage vor, die Gehäusebreite (width) auf 90 mm zu ändern.\n\nPrüfstatus: Validiert (alle Anforderungen erfüllt).\nUnsicherheiten: Keine.\nVorschlags-ID: p-202"
   }
  }
 ]

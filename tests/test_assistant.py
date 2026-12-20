@@ -380,3 +380,25 @@ def test_geisto_and_external_agent_work_overlapping_on_same_state(tmp_path, work
     finally:
         go.set()
         st.project.close()
+
+
+def test_tool_capability_probe_per_model(tmp_path, worker, fake_llm):
+    """B-06: Werkzeugprobe je Modell: korrekt / fehlerhaft / ruft keine Werkzeuge."""
+    answers = iter([
+        _call("mass_melden", {"teil": "deckel", "wert_mm": 42.5}),
+        _call("mass_melden", {"teil": "deckel", "wert_mm": "viel"}),
+    ])
+    _Fake.script = [lambda b: next(answers, {"role": "assistant", "content": "42,5 mm"})]
+    st, c, agent = _svc(tmp_path, worker, fake_llm)
+    try:
+        assert agent.get("/api/assistant?probe=1&tools=1").status_code == 403
+        r = c.get("/api/assistant?probe=1&tools=1").json()["data"]
+        assert [x["model"] for x in r["tool_probe"]] == ["fake-modell"]
+        assert r["tool_probe"][0]["verdict"] == "werkzeugfähig" and r["tool_probe"][0]["arguments"]["wert_mm"] == 42.5
+        assert _Fake.seen[-1]["tools"][0]["function"]["name"] == "mass_melden"
+        r = c.get("/api/assistant?probe=1&tools=1&model=fake-modell").json()["data"]
+        assert r["tool_probe"][0]["verdict"] == "ruft Werkzeuge, aber fehlerhaft"
+        r = c.get("/api/assistant?probe=1&tools=1").json()["data"]
+        assert r["tool_probe"][0]["verdict"] == "ruft keine Werkzeuge" and r["tool_probes"]["fake-modell"]["verdict"] == "ruft keine Werkzeuge"
+    finally:
+        st.project.close()

@@ -1,0 +1,31 @@
+{
+ "endpoint": "http://127.0.0.1:1234/v1",
+ "ergebnisse": [
+  {
+   "model": "inkling-2-mini",
+   "tool_call": true,
+   "correct": true,
+   "seconds": 58.9,
+   "answer": "",
+   "name": "mass_melden",
+   "arguments": {
+    "teil": "deckel",
+    "wert_mm": 42.5
+   },
+   "verdict": "werkzeugfähig"
+  },
+  {
+   "model": "gemma-4-12b-it-qat",
+   "tool_call": true,
+   "correct": true,
+   "seconds": 43.4,
+   "answer": "",
+   "name": "mass_melden",
+   "arguments": {
+    "teil": "deckel",
+    "wert_mm": 42.5
+   },
+   "verdict": "werkzeugfähig"
+  }
+ ]
+}

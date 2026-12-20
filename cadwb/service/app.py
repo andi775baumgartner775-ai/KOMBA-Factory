@@ -1362,7 +1362,7 @@ def create_app(state: State) -> FastAPI:
 
     # ------------------------------------------------------------ Geisto (lokales Modell, nur Vorschläge)
     @app.get("/api/assistant")
-    def get_assistant(request: Request, probe: int = 0) -> JSONResponse:
+    def get_assistant(request: Request, probe: int = 0, tools: int = 0, model: str | None = None) -> JSONResponse:
         def fn() -> Any:
             out: dict[str, Any] = {"job": state.assistant.view(), "endpoint": state.llm_endpoint}
             if probe:
@@ -1371,6 +1371,14 @@ def create_app(state: State) -> FastAPI:
                     out["reachable"] = True
                 except CadError as e:
                     out["models"], out["reachable"], out["probe_error"] = [], False, e.to_list()
+                if tools and out["reachable"]:
+                    # B-06: Werkzeugfähigkeit je Modell (oder nur das genannte) – Ergebnis wird für die Anzeige gemerkt
+                    from ..ai.assistant import tool_probe
+                    sel = [m["id"] for m in out["models"] if model is None or m["id"] == model]
+                    res = [tool_probe(state.llm_endpoint, mid) for mid in sel]
+                    state.tool_probes = {**getattr(state, "tool_probes", {}), **{r["model"]: r for r in res}}
+                    out["tool_probe"] = res
+                out["tool_probes"] = getattr(state, "tool_probes", {})
             return out
         return handle(request, fn, ui_only=True)
 

@@ -117,6 +117,7 @@ export function GeistoPanel(props: { onShowProposal: (id: string) => void; model
   const [prompt, setPrompt] = useState("");
   const [model, setModel] = useState("");
   const [errors, setErrors] = useState<ApiError[]>([]);
+  const [probing, setProbing] = useState(false);
 
   const load = useCallback(async (probe = false) => {
     try {
@@ -155,7 +156,16 @@ export function GeistoPanel(props: { onShowProposal: (id: string) => void; model
             <div data-testid="geisto-ready">Lokales Modell erreichbar ({info.endpoint}).
               <div className="row" style={{ padding: "4px 0" }}><label>Modell</label>
                 <select value={model} onChange={(e) => setModel(e.target.value)} data-testid="geisto-model">
-                  {info.models.map((m: any) => <option key={m.id} value={m.id}>{m.id}</option>)}</select></div>
+                  {info.models.map((m: any) => <option key={m.id} value={m.id}>{m.id}{info.tool_probes?.[m.id] ? ` – ${info.tool_probes[m.id].verdict}` : ""}</option>)}</select></div>
+              <div className="small">
+                <button className="mini" data-testid="geisto-toolprobe" disabled={probing || !model} onClick={async () => {
+                  setProbing(true); setErrors([]);
+                  try { const d = await api.get<any>(`/api/assistant?probe=1&tools=1&model=${encodeURIComponent(model)}`); setInfo((old: any) => ({ ...old, ...d })); }
+                  catch (e) { if (e instanceof ApiFailure) setErrors(e.errors); } finally { setProbing(false); }
+                }}>{probing ? "prüfe Werkzeugfähigkeit… (Modell lädt ggf.)" : "Werkzeugfähigkeit prüfen"}</button>
+                {info.tool_probes?.[model] && <span data-testid="geisto-toolprobe-result" className={info.tool_probes[model].correct ? "good" : "bad"}>
+                  {" "}{info.tool_probes[model].verdict} ({fmtS(info.tool_probes[model].seconds)} s){info.tool_probes[model].correct ? "" : " – für Geisto ungeeignet"}</span>}
+              </div>
             </div>
           ) : info.reachable === false ? (
             <div className="warnbox" data-testid="geisto-manual">
@@ -201,3 +211,5 @@ export function GeistoPanel(props: { onShowProposal: (id: string) => void; model
     </div>
   );
 }
+
+function fmtS(x: number | undefined): string { return x == null ? "?" : x.toFixed(1).replace(".", ","); }

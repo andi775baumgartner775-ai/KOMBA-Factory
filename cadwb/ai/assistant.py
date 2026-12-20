@@ -94,6 +94,48 @@ def list_models(endpoint: str) -> list[dict[str, Any]]:
     return out
 
 
+PROBE_TOOL = {"type": "function", "function": {
+    "name": "mass_melden", "description": "Meldet ein Maß in Millimeter an das CAD-Programm.",
+    "parameters": {"type": "object", "properties": {"teil": {"type": "string"}, "wert_mm": {"type": "number"}},
+                   "required": ["teil", "wert_mm"]}}}
+
+
+def tool_probe(endpoint: str, model: str, timeout: float = 180.0) -> dict[str, Any]:
+    """B-06: prüft, ob ein lokales Modell Werkzeuge korrekt aufruft (Name, Pflichtfelder, Werte, gültiges JSON).
+
+    Nur lesend, nur Loopback; das Ergebnis ist eine Momentaufnahme dieses Modells mit dieser Einstellung."""
+    import time as _t
+    t0 = _t.monotonic()
+    body = {"model": model, "temperature": 0, "tools": [PROBE_TOOL], "messages": [
+        {"role": "system", "content": "Du bedienst ein CAD-Programm ausschließlich über Werkzeuge."},
+        {"role": "user", "content": "Melde für das Teil 'deckel' das Maß 42,5 mm über das Werkzeug mass_melden."}]}
+    out: dict[str, Any] = {"model": model, "tool_call": False, "correct": False}
+    try:
+        d = _http(check_endpoint(endpoint) + "/chat/completions", body, timeout=timeout)
+    except CadError as e:
+        return {**out, "error": e.issues[0].message, "seconds": round(_t.monotonic() - t0, 1)}
+    msg = (d.get("choices") or [{}])[0].get("message") or {}
+    calls = msg.get("tool_calls") or []
+    out["seconds"] = round(_t.monotonic() - t0, 1)
+    out["answer"] = (msg.get("content") or "")[:200]
+    if calls:
+        fn = calls[0].get("function") or {}
+        out["tool_call"] = True
+        out["name"] = fn.get("name")
+        try:
+            args = json.loads(fn.get("arguments") or "{}")
+        except ValueError:
+            args, out["error"] = {}, "Argumente sind kein gültiges JSON"
+        out["arguments"] = args
+        try:
+            out["correct"] = (fn.get("name") == "mass_melden" and str(args.get("teil", "")).lower() == "deckel"
+                              and abs(float(args.get("wert_mm")) - 42.5) < 1e-6)
+        except (TypeError, ValueError):
+            out["correct"] = False
+    out["verdict"] = "werkzeugfähig" if out["correct"] else ("ruft Werkzeuge, aber fehlerhaft" if out["tool_call"] else "ruft keine Werkzeuge")
+    return out
+
+
 # Werkzeuge des Assistenten: Teilmenge der MCP-Werkzeuge, gleiche Dienstrouten, Agentenrolle
 TOOLS: list[dict[str, Any]] = [
     {"name": "kontext", "description": "Aktueller Projektstand: Revision, Teile, Parameter (änderbar, gesperrt, abgeleitet), Pins, Anforderungen.",
