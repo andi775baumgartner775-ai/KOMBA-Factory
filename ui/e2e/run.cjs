@@ -2124,6 +2124,28 @@ async function clickWorld(page, p, opts = {}) { const s = await screen(page, p);
       return { dateien: files };
     });
 
+    await test("ARCH-04-UI", "Neuaufbau scheitert (Zeitlimit): letzte gültige Ansicht bleibt mit Hinweis, Erneut berechnen holt den aktuellen Stand", async () => {
+      const dirW = init("Worker", "enclosure");
+      const pw = await open(browser, await start(dirW));
+      await pw.waitForFunction(() => window.__cad?.viewer?.parts?.size > 0, null, { timeout: 30000 });
+      const sizeOf = () => pw.evaluate(() => { const po = window.__cad.viewer.parts.get("case"); po.mesh.geometry.computeBoundingBox(); return po.mesh.geometry.boundingBox.max.z; });
+      const h0 = await sizeOf();
+      await pw.evaluate(() => fetch("/api/debug/fail-builds?n=1", { method: "POST", headers: { "X-CAD-UI": "1", "Content-Type": "application/json" }, body: "{}" }));
+      const inp = pw.locator("[data-testid=param-input-height]");
+      await inp.click(); await inp.fill("40"); await inp.press("Enter");
+      await pw.waitForSelector("[data-testid=view-stale]", { timeout: 20000 });
+      const txt = await pw.textContent("[data-testid=view-stale]");
+      assert(/letzten gültigen Stand/.test(txt) && /Zeitlimit/.test(txt), txt);
+      assert(Math.abs((await sizeOf()) - h0) < 1e-3, "alte Geometrie bleibt sichtbar");
+      const m = JSON.parse(fs.readFileSync(path.join(dirW, "model.json"), "utf8"));
+      assert(m.parameters.height.value === 40, "Änderung ist gespeichert");
+      await pw.screenshot({ path: path.join(__dirname, "letzte-gueltige-ansicht.png") });
+      await pw.click("[data-testid=view-retry]");
+      await pw.waitForSelector("[data-testid=view-stale]", { state: "detached", timeout: 30000 });
+      await pw.waitForFunction(() => { const po = window.__cad.viewer.parts.get("case"); po.mesh.geometry.computeBoundingBox(); return Math.abs(po.mesh.geometry.boundingBox.max.z - 40) < 0.01; }, null, { timeout: 30000 });
+      return { hinweis: txt.trim().slice(0, 160) };
+    });
+
     await test("B-UI", "Geisto mit echtem lokalem Modell: Bitte -> Vorschlag -> Vergleich -> Annahme durch den Menschen -> Undo", async () => {
       const dirG = init("G Geisto", "enclosure");
       const pg = await open(browser, await start(dirG));

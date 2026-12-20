@@ -107,6 +107,7 @@ export default function App() {
     catch (e) { if (e instanceof ApiFailure && my === seq.current.report) setReport({ checks: [], summary: {}, error: e.errors }); }
   }, []);
 
+  const [buildFail, setBuildFail] = useState<{ revision: string; codes: string[]; message: string } | null>(null);
   const refresh = useCallback(async () => {
     activity.current++;
     try {
@@ -118,9 +119,17 @@ export default function App() {
       if (!env.data.model) { setBuild(null); return; }
       const my = ++seq.current.build;
       const t0 = performance.now();
-      const b = await api.get<BuildData>("/api/build");
+      let b: BuildData;
+      try {
+        b = await api.get<BuildData>("/api/build");
+      } catch (e) {
+        // ARCH-04: Neuaufbau gescheitert (Zeitlimit, Absturz, Speicher) – die letzte gültige Ansicht bleibt stehen, mit Hinweis
+        if (my === seq.current.build && e instanceof ApiFailure) setBuildFail({ revision: env.revision, codes: e.errors.map((x) => x.code), message: e.errors[0]?.message ?? "" });
+        throw e;
+      }
       if (my !== seq.current.build) return; // veraltetes Ergebnis ersetzt nie das neueste
       setLastMs(Math.round(performance.now() - t0));
+      setBuildFail(null);
       setBuild(b);
       loadReport();
       api.get("/api/pins/status").then((r) => setPinStatus(r.pins ?? {})).catch(() => undefined);
@@ -644,6 +653,10 @@ export default function App() {
         </div>
         <div className="center">
           <div className="viewer" ref={viewerEl} data-testid="viewer" />
+          {buildFail && build && <div className="view-stale" data-testid="view-stale" role="status">
+            <b>Ansicht zeigt den letzten gültigen Stand</b> ({build.revision}) – die Berechnung von {buildFail.revision} ist gescheitert: {buildFail.message}
+            <button data-testid="view-retry" onClick={() => refresh()}>Erneut berechnen</button>
+          </div>}
           {handleTip && <div className="handle-tip" data-testid="handle-tip" style={{ left: handleTip.x + 14, top: handleTip.y - 28 }}>{handleTip.text} · Esc bricht ab</div>}
           <div className="viewbtns" data-testid="viewbtns">
             {[["1", "front", "Vorne"], ["2", "back", "Hinten"], ["3", "left", "Links"], ["4", "right", "Rechts"], ["5", "top", "Oben"], ["6", "bottom", "Unten"], ["0", "iso", "Iso"]].map(([k, v, l]) =>

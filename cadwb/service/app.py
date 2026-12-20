@@ -54,6 +54,7 @@ class State:
         self.event_cb: Callable[[dict[str, Any]], None] | None = None  # Desktop-Rahmen (KOMBA Factory) beobachtet
         self.control_token: str | None = None  # Desktop-Rahmen darf damit nur geordnet beenden
         self.debug = os.environ.get("CADWB_DEBUG") == "1"
+        self.debug_fail_builds = 0  # nur Testmodus: nächste Neuaufbauten scheitern wie eine Zeitüberschreitung
         self.slices = SliceJobs()
         self.ui_selection: dict[str, Any] = {}
         self.assistant = AssistantJobs()
@@ -296,6 +297,10 @@ def create_app(state: State) -> FastAPI:
     def get_build(request: Request, quality: str = "normal", proposal: str | None = None, mesh: int = 1) -> JSONResponse:
         def fn() -> Any:
             m, _ = model_for(proposal)
+            if state.debug and state.debug_fail_builds > 0 and proposal is None:
+                state.debug_fail_builds -= 1
+                raise CadError("WORKER_TIMEOUT", "Geometrieberechnung hat das Zeitlimit überschritten (Testmodus)",
+                               hint="Erneut berechnen; der Worker wurde neu gestartet")
             return state.engine.call("build", model_data=dump_model(m), quality=quality, mesh=bool(mesh))
         return handle(request, fn)
 
@@ -1214,6 +1219,15 @@ def create_app(state: State) -> FastAPI:
                 raise CadError("FORBIDDEN_FOR_AGENT", "Nur im Testmodus (CADWB_DEBUG=1)")
             state.engine.kill_for_test()
             return state.engine.status()
+        return handle(request, fn, ui_only=True)
+
+    @app.post("/api/debug/fail-builds")
+    def debug_fail_builds(request: Request, n: int = 1) -> JSONResponse:
+        def fn() -> Any:
+            if not state.debug:
+                raise CadError("FORBIDDEN_FOR_AGENT", "Nur im Testmodus (CADWB_DEBUG=1)")
+            state.debug_fail_builds = max(0, min(int(n), 10))
+            return {"fail_builds": state.debug_fail_builds}
         return handle(request, fn, ui_only=True)
 
     @app.post("/api/debug/sleep")

@@ -1,15 +1,21 @@
 [
  {
-  "id": "E-02",
-  "name": "Drucklage je Instanz: Instanz mit eigener Drucklage anlegen, Montagelage unverändert, Export als eigenes Druckobjekt",
+  "id": "A10-UI",
+  "name": "Worker beenden, zehn schnelle Änderungen, UI bleibt bedienbar",
   "status": "pass",
-  "ms": 13268,
+  "ms": 7339,
   "detail": {
-   "dateien": [
-    "plate.stl",
-    "plate__instanz.stl",
-    "teile.3mf"
-   ]
+   "depth_after_rapid": 51,
+   "settle_ms": 5684
+  }
+ },
+ {
+  "id": "ARCH-04-UI",
+  "name": "Neuaufbau scheitert (Zeitlimit): letzte gültige Ansicht bleibt mit Hinweis, Erneut berechnen holt den aktuellen Stand",
+  "status": "pass",
+  "ms": 18013,
+  "detail": {
+   "hinweis": "Ansicht zeigt den letzten gültigen Stand (r51b0459c182427c2) – die Berechnung von rde5ba27c077ba4e0 ist gescheitert: Geometrieberechnung hat das Zeitlimit übers"
   }
  }
 ]
