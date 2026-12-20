@@ -73,6 +73,11 @@ export default function App() {
   const [rightTab, setRightTab] = useState<"props" | "print" | "geisto" | "asm">("props");
   const [printView, setPrintView] = useState<PrintViewState | null>(null);
   const viewerEl = useRef<HTMLDivElement>(null);
+  const [tasks, setTasks] = useState<any>(null);
+  const [printStat, setPrintStat] = useState<any>(null);
+  const [display, setDisplay] = useState<{ edges: boolean; shadows: boolean; neutral: boolean }>(() => {
+    try { return { edges: true, shadows: true, neutral: false, ...JSON.parse(localStorage.getItem("kf.display") ?? "{}") }; } catch { return { edges: true, shadows: true, neutral: false }; }
+  });
   const mouse = useRef<{ x: number; y: number; over: boolean }>({ x: 0, y: 0, over: false });
   const [quickAsk, setQuickAsk] = useState<{ x: number; y: number; pick: Pick | null } | null>(null);
   const [quick, setQuick] = useState<{ prompt: string; cursor: any; n: number } | null>(null);
@@ -180,6 +185,7 @@ export default function App() {
     if (document.visibilityState !== "visible" || !changesRef.current || activity.current > 0) return;
     let c: any;
     try { c = await api.get("/api/changes"); } catch { return; }
+    if (c && c.project !== null) { setTasks(c.tasks ?? null); setPrintStat(c.print ?? null); }
     const known = changesRef.current;
     if (!known || !c || c.project === null || activity.current > 0) return;
     if (c.revision !== known.revision) { changesRef.current = c; await refresh(); return; }
@@ -230,6 +236,7 @@ export default function App() {
     });
     viewer.current = v;
     window.__cad = { viewer: v, stats: v.stats };
+    v.setDisplay(display);
     return () => { v.dispose(); viewer.current = null; };
   }, [model != null]);
 
@@ -460,6 +467,15 @@ export default function App() {
     { id: "quit", label: "Beenden", run: async () => { await api.post("/api/shutdown").catch(() => undefined); setInfo("Beendet. Fenster kann geschlossen werden."); } },
   ];
 
+  // DES-09: laufende Aufgaben (ehrlich, ohne Prozentwerte) und kontextabhängiger Bereich
+  const runningTasks: string[] = [
+    ...(busy ? ["Berechne…"] : []),
+    ...(tasks?.slice === "läuft" ? [`Schichten: ${tasks.slice_step ?? "läuft"}`] : []),
+    ...(tasks?.geisto === "läuft" ? [`Geisto arbeitet${tasks.geisto_mode === "autonom" ? " (autonom)" : ""}`] : tasks?.geisto === "pausiert" ? ["Geisto pausiert"] : []),
+  ];
+  const area = dialog?.t === "sketch" || dialog?.t === "extrude" ? "skizze" : rightTab === "print" ? "drucken" : rightTab === "asm" ? "baugruppe"
+    : reportOpen || tool === "measure" || section.enabled ? "pruefen" : "modell";
+
   // ------------------------------------------------------------ Tastatur
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
@@ -505,7 +521,7 @@ export default function App() {
     return (
       <div className="app">
         <StartScreen onPick={(m, tpl) => setDialog({ t: "project", mode: m, template: tpl })} loadError={srv.project.load_error ?? [{ code: "READ_ONLY", path: "", message: srv.project.read_only_reason }]}
-          restore={srv.project.read_only ? undefined : async () => { try { await api.post("/api/restore"); refresh(); } catch (e) { if (e instanceof ApiFailure) setErrors(e.errors); } }}
+          restore={srv.project.read_only ? undefined : async () => { try { const r = await api.post("/api/restore"); await refresh(); setInfo(`Wiederhergestellt: letzter bestätigter Stand ${r.revision ?? ""}. Die beschädigte Datei liegt als Kopie im Projektordner.`); } catch (e) { if (e instanceof ApiFailure) setErrors(e.errors); } }}
           reload={async () => { try { await api.post("/api/reload"); refresh(); } catch (e) { if (e instanceof ApiFailure) setErrors(e.errors); } }} />
         {dialog?.t === "project" && <ProjectDialog mode={dialog.mode} template={dialog.template} onClose={() => setDialog(null)} onDone={() => { setDialog(null); refresh(); }} />}
         <Errors errors={errors} />
@@ -517,39 +533,63 @@ export default function App() {
   return (
     <div className="app">
       <div className="topbar" data-testid="topbar">
-        <b className="brand"><img src="/favicon.svg" alt="" />KOMBA Factory</b>
-        <span className="proj" title={srv?.project?.path}>{srv?.project?.name}</span>
-        <button onClick={() => setDialog({ t: "project", mode: "new" })}>Neu</button>
-        <button onClick={() => setDialog({ t: "project", mode: "open" })}>Öffnen</button>
-        <span className="sep" />
-        <button data-testid="undo" disabled={!hist?.can_undo || busy} onClick={undo} title="Strg+Z">↶ Rückgängig</button>
-        <button data-testid="redo" disabled={!hist?.can_redo || busy} onClick={redo} title="Strg+Y">↷ Wiederholen</button>
-        <span className="sep" />
-        <button data-testid="tool-box" onClick={() => setDialog({ t: "primitive", kind: "box" })}>Quader</button>
-        <button data-testid="tool-cylinder" onClick={() => setDialog({ t: "primitive", kind: "cylinder" })}>Zylinder</button>
-        <button data-testid="tool-sketch" onClick={actions.sketch} title="K">Skizze</button>
-        <button data-testid="tool-extrude" onClick={actions.extrude} title="E">Extrusion</button>
-        <button data-testid="tool-hole" onClick={actions.hole} disabled={!model?.parts.length}>Bohrung</button>
-        <button data-testid="tool-shell" onClick={actions.shell} disabled={!model?.parts.length}>Wandung</button>
-        <button data-testid="tool-pattern" onClick={actions.pattern} disabled={!model?.parts.length}>Muster</button>
-        <button data-testid="tool-mirror" onClick={actions.mirror} disabled={!model?.parts.length}>Spiegeln</button>
-        <button data-testid="tool-sweep" onClick={actions.sweep}>Sweep</button>
-        <button data-testid="tool-loft" onClick={actions.loft}>Loft</button>
-        <button data-testid="tool-library" onClick={() => setDialog({ t: "library" })} title="Normteile, Elektronik, Antriebe, Lager">Bibliothek</button>
-        <button data-testid="tool-import" onClick={() => setDialog({ t: "import" })} title="STEP, STL, 3MF oder DXF importieren">Import</button>
-        <button data-testid="tool-chamfer" onClick={actions.chamfer} title="C">Fase</button>
-        <button data-testid="tool-fillet" onClick={actions.fillet} title="F">Rundung</button>
-        <button data-testid="tool-measure" className={tool === "measure" ? "on" : ""} onClick={actions.measure} title={keymap.measure.toUpperCase()}>Messen</button>
-        <button data-testid="tool-pin" className={tool === "pin" ? "on" : ""} onClick={actions.pin} title="P">Pin</button>
-        <button data-testid="tool-section" className={section.enabled ? "on" : ""} onClick={() => setSection({ ...section, enabled: !section.enabled })}>Schnitt</button>
-        <span className="sep" />
-        <button data-testid="check" onClick={() => { setReportOpen(true); loadReport(); }}>Prüfen</button>
-        <button data-testid="export" className="primary" onClick={() => setDialog({ t: "export" })}>Export</button>
-        <button data-testid="testfit" onClick={() => setDialog({ t: "testfit" })}>Spiel testen</button>
-        <button data-testid="print" className={rightTab === "print" ? "on" : ""} onClick={() => { const on = rightTab !== "print"; setRightTab(on ? "print" : "props"); if (on) setMode("print"); }}>Drucken</button>
-        <span className="grow" />
-        <select data-testid="view-mode" value={mode} onChange={(e) => setMode(e.target.value as any)}><option value="assembly">Montagelage</option><option value="print">Drucklage</option></select>
-        <button onClick={() => setDialog({ t: "palette" })} title="S">⌘ Befehle</button>
+        <div className="projbar" data-testid="projbar">
+          <b className="brand"><img src="/favicon.svg" alt="" />KOMBA Factory</b>
+          <span className="proj" title={srv?.project?.path}>{srv?.project?.name}</span>
+          <button onClick={() => setDialog({ t: "project", mode: "new" })}>Neu</button>
+          <button onClick={() => setDialog({ t: "project", mode: "open" })}>Öffnen</button>
+          <span className={"chip-state" + (srv?.project?.read_only ? " warn" : "")} data-testid="save-state"
+            title={srv?.project?.read_only ? srv?.project?.read_only_reason : "Jede übernommene Änderung wird sofort im Projektordner gespeichert (eine Revision je Schritt)."}>
+            {srv?.project?.read_only ? "schreibgeschützt" : busy ? "speichert…" : "✓ gespeichert"}</span>
+          <span className="sep" />
+          <button data-testid="undo" disabled={!hist?.can_undo || busy} onClick={undo} title="Strg+Z">↶ Rückgängig</button>
+          <button data-testid="redo" disabled={!hist?.can_redo || busy} onClick={redo} title="Strg+Y">↷ Wiederholen</button>
+          <span className="sep" />
+          <span className="chip-state mono" title="Aktuelle Revision">{revision ?? "–"}</span>
+          <span className={"chip-state" + (runningTasks.length ? " busy" : "")} data-testid="tasks" aria-live="polite">{runningTasks.length ? runningTasks.join(" · ") : "keine laufenden Aufgaben"}</span>
+          <span className="grow" />
+          <select data-testid="view-mode" aria-label="Lage" value={mode} onChange={(e) => setMode(e.target.value as any)}><option value="assembly">Montagelage</option><option value="print">Drucklage</option></select>
+          <button onClick={() => setDialog({ t: "palette" })} title="S">⌘ Befehle</button>
+          <button data-testid="export" className="primary" onClick={() => setDialog({ t: "export" })}>Export</button>
+        </div>
+        <div className="areas" data-testid="areas">
+          <div className={"area" + (area === "skizze" ? " active" : "")} data-testid="area-skizze" role="group" aria-label="Skizze">
+            <span className="area-l">Skizze</span>
+            <button data-testid="tool-sketch" onClick={actions.sketch} title="K">Skizze</button>
+            <button data-testid="tool-extrude" onClick={actions.extrude} title="E">Extrusion</button>
+            <button data-testid="tool-sweep" onClick={actions.sweep}>Sweep</button>
+            <button data-testid="tool-loft" onClick={actions.loft}>Loft</button>
+          </div>
+          <div className={"area" + (area === "modell" ? " active" : "")} data-testid="area-modell" role="group" aria-label="Modell">
+            <span className="area-l">Modell</span>
+            <button data-testid="tool-box" onClick={() => setDialog({ t: "primitive", kind: "box" })}>Quader</button>
+            <button data-testid="tool-cylinder" onClick={() => setDialog({ t: "primitive", kind: "cylinder" })}>Zylinder</button>
+            <button data-testid="tool-hole" onClick={actions.hole} disabled={!model?.parts.length}>Bohrung</button>
+            <button data-testid="tool-shell" onClick={actions.shell} disabled={!model?.parts.length}>Wandung</button>
+            <button data-testid="tool-pattern" onClick={actions.pattern} disabled={!model?.parts.length}>Muster</button>
+            <button data-testid="tool-mirror" onClick={actions.mirror} disabled={!model?.parts.length}>Spiegeln</button>
+            <button data-testid="tool-chamfer" onClick={actions.chamfer} title="C">Fase</button>
+            <button data-testid="tool-fillet" onClick={actions.fillet} title="F">Rundung</button>
+          </div>
+          <div className={"area" + (area === "baugruppe" ? " active" : "")} data-testid="area-baugruppe" role="group" aria-label="Baugruppe">
+            <span className="area-l">Baugruppe</span>
+            <button data-testid="tool-library" onClick={() => setDialog({ t: "library" })} title="Normteile, Elektronik, Antriebe, Lager">Bibliothek</button>
+            <button data-testid="tool-import" onClick={() => setDialog({ t: "import" })} title="STEP, STL, 3MF oder DXF importieren">Import</button>
+            <button data-testid="tool-motion" className={rightTab === "asm" ? "on" : ""} onClick={() => setRightTab(rightTab === "asm" ? "props" : "asm")}>Bewegung</button>
+          </div>
+          <div className={"area" + (area === "pruefen" ? " active" : "")} data-testid="area-pruefen" role="group" aria-label="Prüfen">
+            <span className="area-l">Prüfen</span>
+            <button data-testid="check" onClick={() => { setReportOpen(true); loadReport(); }}>Prüfen</button>
+            <button data-testid="tool-measure" className={tool === "measure" ? "on" : ""} onClick={actions.measure} title={keymap.measure.toUpperCase()}>Messen</button>
+            <button data-testid="tool-section" className={section.enabled ? "on" : ""} onClick={() => setSection({ ...section, enabled: !section.enabled })}>Schnitt</button>
+            <button data-testid="tool-pin" className={tool === "pin" ? "on" : ""} onClick={actions.pin} title="P">Pin</button>
+          </div>
+          <div className={"area" + (area === "drucken" ? " active" : "")} data-testid="area-drucken" role="group" aria-label="Drucken">
+            <span className="area-l">Drucken</span>
+            <button data-testid="print" className={rightTab === "print" ? "on" : ""} onClick={() => { const on = rightTab !== "print"; setRightTab(on ? "print" : "props"); if (on) setMode("print"); }}>Drucken</button>
+            <button data-testid="testfit" onClick={() => setDialog({ t: "testfit" })}>Spiel testen</button>
+          </div>
+        </div>
       </div>
       <div className="main">
         {!layout.leftOpen && <button className="side-open sol" data-testid="left-open" onClick={() => setLayout({ ...layout, leftOpen: true })} title="Baum und Parameter einblenden" aria-label="Linken Bereich einblenden">›</button>}
@@ -568,6 +608,10 @@ export default function App() {
             {[["1", "front", "Vorne"], ["2", "back", "Hinten"], ["3", "left", "Links"], ["4", "right", "Rechts"], ["5", "top", "Oben"], ["6", "bottom", "Unten"], ["0", "iso", "Iso"]].map(([k, v, l]) =>
               <button key={v} data-testid={`view-${v}`} title={`Taste ${k}`} onClick={() => viewer.current?.setView(v)}>{l}</button>)}
             <button onClick={() => viewer.current?.fitAll()} title="Doppelklick mittlere Maustaste">Einpassen</button>
+            <span className="sep" />
+            {([["edges", "Kanten", "Kanten ein-/ausblenden"], ["shadows", "Schatten", "Dezente Kontaktschatten unter aufstehenden Teilen"], ["neutral", "Prüfmodus", "Technisch neutrale Darstellung: alle Teile einheitlich grau"]] as const).map(([k, l, t]) =>
+              <button key={k} data-testid={`disp-${k}`} className={display[k] ? "on" : ""} aria-pressed={display[k]} title={t}
+                onClick={() => { const d = { ...display, [k]: !display[k] }; setDisplay(d); viewer.current?.setDisplay(d); try { localStorage.setItem("kf.display", JSON.stringify(d)); } catch { /* privat */ } }}>{l}</button>)}
             <label className="explode" title="Explosionsansicht: nur Darstellung, Maße zwischen Teilen gelten nicht">Explosion
               <input type="range" min={0} max={2} step={0.05} value={explode} data-testid="explode"
                 onChange={(e) => { const f = Number(e.target.value); setExplode(f); viewer.current?.setExplode(f); }} /></label>
@@ -631,7 +675,7 @@ export default function App() {
           }} />}
           {(errors.length > 0 || info) && (
             <div className="toast" data-testid="toast">
-              {info && <div className="info" onClick={() => setInfo("")}>{info}</div>}
+              {info && <div className="info" role="status" data-testid="info" onClick={() => setInfo("")}>{info}</div>}
               {errors.length > 0 && <><Errors errors={errors} />
                 {failedRef && <button className="primary mini" data-testid="ref-repair" onClick={() => { setErrors([]); setDialog({ t: "refrepair" }); }}>Bezug neu zuordnen…</button>}
                 <button className="mini" data-testid="toast-close" onClick={() => { setErrors([]); setFailedRef(null); }}>schließen</button></>}
@@ -655,7 +699,9 @@ export default function App() {
           {model && rightTab === "print" && <PrintPanel revision={revision} readOnly={!!srv?.project?.read_only} active onView={setPrintView} commit={commit} findingActions={findingActions} />}
           {model && rightTab === "props" && <Properties model={model} build={shown} sel={sel} setSel={setSel} commit={commit} preview={preview} actions={actions}
             annotations={srv.annotations} pinStatus={pinStatus} updatePin={updateAnn} copyTask={copyTask} />}
-          {srv?.project?.read_only && <div className="warnbox">Schreibgeschützt: {srv.project.read_only_reason}</div>}
+          {srv?.project?.read_only && (srv.project.legacy
+            ? <LegacyBox reason={srv.project.read_only_reason} onDone={async (msg) => { setSel({}); setActiveProp(null); await refresh(); setInfo(msg); }} />
+            : <div className="warnbox">Schreibgeschützt: {srv.project.read_only_reason}</div>)}
         </div>
       </div>
       {model && <Timeline model={model} build={shown} sel={sel} setSel={setSel} />}
@@ -664,6 +710,11 @@ export default function App() {
         <span>Revision <b data-testid="revision">{revision}</b></span>
         <span>Worker {srv?.worker?.alive === false ? <b className="bad">neu zu starten</b> : "bereit"}{srv?.worker?.restarts ? ` (${srv.worker.restarts} Neustarts)` : ""}</span>
         {lastMs != null && <span>Build {lastMs} ms</span>}
+        <button className="linkbtn" data-testid="print-status" title="Druckstatus – öffnet Drucken" onClick={() => { setRightTab("print"); setMode("print"); }}>
+          Druck: {tasks?.slice === "läuft" ? <b>Schichten werden berechnet…</b>
+            : printStat ? <>{printStat.current ? "" : <span className="bad">veraltet · </span>}{printStat.time_s != null ? `${fmt(printStat.time_s / 60, 1)} min` : ""}{printStat.weight_g != null ? ` · ${fmt(printStat.weight_g, 1)} g` : ""}{printStat.layers ? ` · ${printStat.layers} Schichten` : ""}{printStat.profile ? ` · ${printStat.profile}` : ""}</>
+            : <span className="muted">noch keine Schichtberechnung</span>}
+        </button>
         {hover && <span className="muted">{hover.part} · {hover.kind} #{hover.index}{hover.approx ? "" : ""}</span>}
         <span className="grow" />
         {busy && <span>Berechne…</span>}
@@ -766,6 +817,30 @@ function QuickAsk(props: { at: { x: number; y: number; pick: Pick | null }; onAs
       <div className="small muted">{pk ? `Geisto, hier: ${pk.part} · ${pk.kind === "face" ? "Fläche" : pk.kind === "edge" ? "Kante" : "Ecke"} #${pk.index} bei (${pk.localPoint.map((x) => x.toFixed(1)).join(", ")})` : "Geisto: keine Geometrie unter dem Mauszeiger"}</div>
       <input autoFocus data-testid="geisto-quick-input" value={t} placeholder="Bitte an dieser Stelle … (Enter, Esc)" onChange={(e) => setT(e.target.value)}
         onKeyDown={(e) => { if (e.key === "Enter" && t.trim()) props.onAsk(t.trim()); if (e.key === "Escape") props.onClose(); }} />
+    </div>
+  );
+}
+
+/** ARCH-07: v1-Projekt – Vorprüfung, Übernahme als Kopie (Original bleibt) oder ausdrückliche Freigabe am Ort. */
+function LegacyBox(props: { reason: string; onDone: (msg: string) => void }) {
+  const [pre, setPre] = useState<any>(null);
+  const [errors, setErrors] = useState<ApiError[]>([]);
+  const [confirmAdopt, setConfirmAdopt] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const run = async (f: () => Promise<void>) => { setBusy(true); setErrors([]); try { await f(); } catch (e) { if (e instanceof ApiFailure) setErrors(e.errors); } finally { setBusy(false); } };
+  return (
+    <div className="warnbox" data-testid="legacy-box">
+      <b>v1-Projekt</b> – {props.reason}
+      <div className="btnrow">
+        <button data-testid="legacy-check" disabled={busy} onClick={() => run(async () => setPre(await api.post("/api/project/migrate/check", {})))}>Vorprüfen</button>
+        <button className="primary" data-testid="legacy-migrate" disabled={busy || (pre && !pre.ok)}
+          onClick={() => run(async () => { const r = await api.post("/api/project/migrate", {}); props.onDone(`Übernommen als Kopie „${r.name}“. Original unverändert: ${r.source}`); })}>Als Kopie übernehmen</button>
+        {!confirmAdopt ? <button data-testid="legacy-adopt" disabled={busy} onClick={() => setConfirmAdopt(true)}>Hier freigeben…</button>
+          : <button data-testid="legacy-adopt-confirm" disabled={busy} onClick={() => run(async () => { const r = await api.post("/api/project/adopt"); props.onDone(`Original freigegeben. Sicherung der v1-Dateien: ${r.backup}`); })}>Ja, Original hier bearbeiten (mit Sicherung)</button>}
+      </div>
+      {pre && <div className="small" data-testid="legacy-pre">{pre.ok ? "✓ Vorprüfung bestanden" : "✗ Vorprüfung"}: {Object.keys(pre.parts ?? {}).length} Teile gebaut · Ziel {pre.target}
+        {pre.errors?.map((e: ApiError, i: number) => <div key={i} className="bad">{e.message}</div>)}{pre.warnings?.map((w: any, i: number) => <div key={"w" + i} className="muted">{w.message}</div>)}</div>}
+      <Errors errors={errors} />
     </div>
   );
 }

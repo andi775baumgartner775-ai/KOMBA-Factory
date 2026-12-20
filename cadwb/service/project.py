@@ -70,11 +70,11 @@ def _now() -> str:
 
 
 def empty_annotations() -> dict[str, Any]:
-    return {"schema_version": 1, "revision": 0, "pins": [], "print_notes": [], "favorites": []}
+    return {"schema_version": 1, "revision": 0, "pins": [], "print_notes": [], "favorites": [], "findings": []}
 
 
 class Project:
-    def __init__(self, root: Path, engine: Any, hold_lock: bool = True):
+    def __init__(self, root: Path, engine: Any, hold_lock: bool = True, guard_legacy: bool = False):
         self.root = canonical(root)
         if not self.root.is_dir():
             raise CadError("NO_PROJECT", f"Projektordner existiert nicht: {self.root.name}")
@@ -87,6 +87,13 @@ class Project:
         self._mutex = threading.RLock()
         self.read_only = False
         self.read_only_reason = ""
+        # ARCH-07: v1-Projekt (ohne Factory-Kennung) in der App zuerst nur lesen; Übernahme per Kopie
+        from .migrate import is_factory_project
+        self.legacy = guard_legacy and (self.root / "model.json").exists() and not is_factory_project(self.root)
+        if self.legacy:
+            self.read_only = True
+            self.read_only_reason = ("v1-Projekt aus CAD Workbench: nur lesen. Zum Bearbeiten als Kopie übernehmen "
+                                     "(Original bleibt unverändert) oder ausdrücklich hier freigeben.")
         self.model: Model | None = None
         self.revision: str | None = None
         self.load_error: list[dict[str, Any]] | None = None
@@ -141,7 +148,8 @@ class Project:
         self.model = m
         self.revision = revision_of(m)
         self.load_error = None
-        self._snapshot(m)
+        if not self.legacy:  # v1-Original nicht verändern, auch nicht die Historie
+            self._snapshot(m)
 
     def require_model(self) -> Model:
         if self.model is None:
@@ -283,6 +291,8 @@ class Project:
     def restore_last_valid(self) -> str:
         """Nach einer beschädigten model.json den letzten bestätigten Stand wiederherstellen."""
         with self._mutex:
+            if self.read_only:  # neueres Format oder v1-Original: nie mit älterem Stand überschreiben
+                raise CadError("READ_ONLY", self.read_only_reason)
             idx = self._index()
             candidates = [*reversed(idx["undo"])]
             files = sorted(self.history_dir.glob("r*.json"), key=lambda p: p.stat().st_mtime, reverse=True)
@@ -473,6 +483,8 @@ class Project:
 
     def reject_proposal(self, pid: str) -> dict[str, Any]:
         with self._mutex:
+            if self.read_only:
+                raise CadError("READ_ONLY", self.read_only_reason)
             prop = self.get_proposal(pid)
             if prop.get("status") == "accepted":
                 raise CadError("PROPOSAL_INVALID", "Bereits angenommen. Rückgängig über Undo.")
@@ -501,6 +513,8 @@ class Project:
     def update_annotations(self, fn: Any) -> dict[str, Any]:
         """Eigene Revision. Löst keinen Geometrie-Rebuild aus."""
         with self._mutex:
+            if self.read_only:
+                raise CadError("READ_ONLY", self.read_only_reason)
             a = self.annotations()
             fn(a)
             a["revision"] = int(a.get("revision", 0)) + 1
@@ -656,6 +670,8 @@ class Project:
                 raise CadError("TARGET_EXISTS", f"Ziel '{name}' existiert bereits und wird nicht überschrieben")
             target.mkdir()
             atomic_write_json(target / "model.json", dump_model(m))
+            from .migrate import write_marker
+            write_marker(target, variant_of=str(self.root))
             for fn in ("annotations.json", "AGENTS.md", "CLAUDE.md", ".gitignore"):
                 src = self.root / fn
                 if src.exists():
@@ -683,6 +699,8 @@ def create_project(root: Path, template: str = "empty") -> Path:
     from ..core.validate import validate_semantics
     validate_semantics(m)
     atomic_write_json(root / "model.json", dump_model(m))
+    from .migrate import write_marker
+    write_marker(root)
     for fn, text in (("AGENTS.md", AGENTS_TEXT), ("CLAUDE.md", CLAUDE_TEXT), (".gitignore", GITIGNORE_TEXT)):
         if not (root / fn).exists():
             atomic_write_text(root / fn, text)

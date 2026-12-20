@@ -67,6 +67,7 @@ def main(argv: list[str] | None = None) -> int:
     port = args.port or free_port()
     state = State(engine, port)
     state.remember_recent = True
+    state.guard_legacy = True
     # Unter Aufsicht des Desktop-Rahmens (KOMBA Factory, Rust/Tauri): Ereignisse als Zeilen auf stdout.
     # Beenden über POST /api/shutdown mit Steuertoken (KOMBA_FACTORY_CONTROL_TOKEN) oder automatisch, sobald
     # der Rahmenprozess (KOMBA_FACTORY_PARENT_PID) nicht mehr lebt. stdin wird bewusst nicht gelesen: unter

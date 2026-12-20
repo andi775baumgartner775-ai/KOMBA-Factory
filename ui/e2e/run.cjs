@@ -13,7 +13,7 @@ const WIN = process.platform === "win32";
 
 const ROOT = path.resolve(__dirname, "..", "..");
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), "cadwb-e2e-"));
-const env = { ...process.env, CADWB_STATE_DIR: path.join(TMP, "state"), CADWB_DEBUG: "1" };
+const env = { ...process.env, CADWB_STATE_DIR: path.join(TMP, "state"), CADWB_DEBUG: "1", KOMBA_FACTORY_EXAMPLES_DIR: path.join(TMP, "Beispiele") };
 delete env.UV_NATIVE_TLS;
 const results = [];
 const servers = [];
@@ -707,7 +707,7 @@ async function clickWorld(page, p, opts = {}) { const s = await screen(page, p);
       assert(st.includes("Vollständig bestimmt"), "nach Parameterbindung: " + st);
       // Widerspruch: obere Linie zusätzlich 45 lang
       await clickSk(20, 20); await p.click("[data-testid=sk-dim-length]");
-      const all = await p.$$eval("[data-testid^=sk-val-]", (els) => els.map((e) => e.getAttribute("data-testid")));
+      const all = await p.$$eval("input[data-testid^=sk-val-]", (els) => els.map((e) => e.getAttribute("data-testid")));
       const last = all[all.length - 1];
       const inp = p.locator(`[data-testid=${last}]`);
       await inp.fill("45"); await inp.press("Enter");
@@ -1760,6 +1760,301 @@ async function clickWorld(page, p, opts = {}) { const s = await screen(page, p);
       fs.mkdirSync(path.join(ROOT, "Nachweise", "leistung"), { recursive: true });
       fs.writeFileSync(path.join(ROOT, "Nachweise", "leistung", "perf_gpu.json"), JSON.stringify(out, null, 1));
       return out;
+    });
+
+    await test("DES-UI", "Gestaltung: Beispiel von der Startseite direkt offen, Projektzeile mit Speicherstand/Aufgaben/Export, Bereiche nach Kontext, Kanten/Schatten/Prüfmodus, Druckstatus, Geisto-Zustände mit reduzierter Bewegung", async () => {
+      const pd = await open(browser, await start(null), "[data-testid=start]");
+      await pd.waitForSelector("[data-testid=example-pruefkoerper]");
+      await pd.screenshot({ path: path.join(__dirname, "start-beispiele.png") });
+      await pd.click("[data-testid=example-pruefkoerper]");
+      await pd.waitForFunction(() => document.querySelector("[data-testid=revision]")?.textContent?.startsWith("r"), null, { timeout: 30000 });
+      await pd.waitForFunction(() => window.__cad?.viewer?.parts?.size > 0, null, { timeout: 30000 });
+      const exDir = path.join(TMP, "Beispiele", "Druckprüfkörper");
+      assert(fs.existsSync(path.join(exDir, "model.json")), "Beispielkopie angelegt");
+      // Projektzeile
+      const pb = await pd.textContent("[data-testid=projbar]");
+      assert(pb.includes("gespeichert") && pb.includes("keine laufenden Aufgaben") && pb.includes("Export") && pb.includes("Rückgängig"), pb);
+      // Bereiche: Modell aktiv, Drucken -> Drucken aktiv, Bewegung -> Baugruppe, Messen -> Prüfen
+      const active = () => pd.evaluate(() => [...document.querySelectorAll("[data-testid^=area-].active")].map((e) => e.getAttribute("data-testid")));
+      assert(JSON.stringify(await active()) === '["area-modell"]', "Start: " + (await active()));
+      await pd.click("[data-testid=print]");
+      assert(JSON.stringify(await active()) === '["area-drucken"]', "Drucken: " + (await active()));
+      await pd.click("[data-testid=tool-motion]");
+      assert(JSON.stringify(await active()) === '["area-baugruppe"]', "Bewegung: " + (await active()));
+      await pd.click("[data-testid=tab-props]");
+      await pd.click("[data-testid=tool-measure]");
+      assert(JSON.stringify(await active()) === '["area-pruefen"]', "Messen: " + (await active()));
+      await pd.keyboard.press("Escape");
+      // Darstellung: Kanten aus, Prüfmodus grau, Schatten vorhanden/aus
+      const look = () => pd.evaluate(() => {
+        const v = window.__cad.viewer; let edges = 0, edgesVis = 0, shadows = 0; const colors = new Set();
+        v.scene.traverse((o) => { if (o.userData.kfEdge) { edges++; if (o.visible) edgesVis++; } if (o.parent?.userData?.kfShadow) shadows++; if (o.isMesh && o.userData.part) colors.add(o.material.color.getHexString()); });
+        return { edges, edgesVis, shadows, colors: [...colors] };
+      });
+      const l0 = await look();
+      assert(l0.edges > 0 && l0.edgesVis === l0.edges && l0.shadows > 0, JSON.stringify(l0));
+      await pd.click("[data-testid=disp-edges]");
+      await pd.click("[data-testid=disp-neutral]");
+      const l1 = await look();
+      assert(l1.edgesVis === 0 && l1.colors.length === 1 && l1.colors[0] === "b9bdc3", JSON.stringify(l1));
+      await pd.screenshot({ path: path.join(__dirname, "pruefmodus.png") });
+      await pd.click("[data-testid=disp-shadows]");
+      assert((await look()).shadows === 0, "Schatten aus");
+      await pd.reload();
+      await pd.waitForFunction(() => document.querySelector("[data-testid=revision]")?.textContent?.startsWith("r"));
+      await pd.waitForTimeout(500);
+      const l2 = await look();
+      assert(l2.edgesVis === 0 && l2.shadows === 0 && l2.colors[0] === "b9bdc3", "Darstellung gemerkt: " + JSON.stringify(l2));
+      for (const k of ["edges", "neutral", "shadows"]) await pd.click(`[data-testid=disp-${k}]`);
+      // Druckstatus unten: noch keine Berechnung, Klick öffnet Drucken
+      const ps = await pd.textContent("[data-testid=print-status]");
+      assert(ps.includes("noch keine Schichtberechnung"), ps);
+      await pd.click("[data-testid=print-status]");
+      await pd.waitForSelector("[data-testid=print-panel]");
+      // Geisto: Zustandszeichen mit Text; reduzierte Bewegung -> keine Animation
+      await pd.click("[data-testid=tab-geisto]");
+      await pd.waitForSelector("[data-testid=geisto-mark]");
+      const st = await pd.getAttribute("[data-testid=geisto-mark]", "data-state");
+      assert(["bereit", "problem"].includes(st) && (await pd.getAttribute("[data-testid=geisto-mark]", "aria-label")).startsWith("Geisto:"), st);
+      await pd.evaluate(() => { const m = document.querySelector("[data-testid=geisto-mark]"); m.className = "geisto-mark st-beschaeftigt"; });
+      const anim = () => pd.evaluate(() => getComputedStyle(document.querySelector("[data-testid=geisto-mark] img")).animationName);
+      assert((await anim()) === "geisto-bob", "Bewegung bei normaler Einstellung: " + (await anim()));
+      await pd.emulateMedia({ reducedMotion: "reduce" });
+      assert((await anim()) === "none", "reduzierte Bewegung: " + (await anim()));
+      await pd.emulateMedia({ reducedMotion: "no-preference" });
+      return { beispiel: exDir, geisto: st, aufgaben: pb.slice(0, 80) };
+    });
+
+    await test("DES-A11Y", "Tastatur, sichtbarer Fokus, zugängliche Namen, keine toten Knöpfe, keine rohen Ausnahmen/Prozente; Zustände leer/ladend/ungültig/veraltet/schreibgeschützt/wiederhergestellt", async () => {
+      const dirA = init("Zugang", "enclosure");
+      const pa = await open(browser, await start(dirA));
+      await pa.waitForFunction(() => window.__cad?.viewer?.parts?.size > 0, null, { timeout: 30000 });
+      // Alle sichtbaren Bedienelemente: zugänglicher Name + Handler (React-Props) oder Formularrolle
+      const audit = () => pa.evaluate(() => {
+        const vis = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== "hidden"; };
+        const name = (e) => (e.getAttribute("aria-label") || e.getAttribute("title") || e.textContent || "").trim()
+          || (e.id && document.querySelector(`label[for="${e.id}"]`)?.textContent?.trim()) || e.closest("label")?.textContent?.trim() || e.getAttribute("placeholder") || "";
+        const props = (e) => { const k = Object.keys(e).find((x) => x.startsWith("__reactProps$")); return k ? e[k] : {}; };
+        const noName = [], dead = [];
+        for (const e of document.querySelectorAll("button, input, select, textarea, [role=button]")) {
+          if (!vis(e) || e.type === "hidden") continue;
+          const id = e.getAttribute("data-testid") || e.outerHTML.slice(0, 80);
+          if (!name(e)) noName.push(id);
+          if (e.tagName === "BUTTON" && !e.disabled) {
+            const p = props(e);
+            if (!p.onClick && !p.onMouseDown && !p.onPointerDown && e.type !== "submit" && !e.closest("form")) dead.push(id);
+          }
+        }
+        return { noName, dead, count: document.querySelectorAll("button").length };
+      });
+      const a0 = await audit();
+      assert(!a0.noName.length && !a0.dead.length, JSON.stringify(a0));
+      // Tastatur: Tab wandert durch Bedienelemente, jedes mit sichtbarem Fokusrahmen
+      await pa.mouse.click(5, 300);
+      await pa.evaluate(() => document.activeElement?.blur());
+      const seen = new Set(); let unringed = [];
+      for (let i = 0; i < 25; i++) {
+        await pa.keyboard.press("Tab");
+        const f = await pa.evaluate(() => { const e = document.activeElement; if (!e || e === document.body) return null; const cs = getComputedStyle(e);
+          return { id: e.getAttribute("data-testid") || e.textContent.trim().slice(0, 20) || e.tagName, ring: (cs.outlineStyle !== "none" && parseFloat(cs.outlineWidth) > 0) || cs.boxShadow !== "none", fv: e.matches(":focus-visible") }; });
+        if (!f) continue;
+        seen.add(f.id);
+        if (!f.ring || !f.fv) unringed.push(f.id);
+      }
+      assert(seen.size >= 15 && !unringed.length, `Fokus: ${seen.size} Ziele, ohne Rahmen: ${unringed}`);
+      // Befehlssuche komplett per Tastatur: S, Begriff, Enter, Esc
+      await pa.mouse.move(700, 400);
+      await pa.keyboard.press("s");
+      await pa.waitForSelector("[data-testid=palette-input]");
+      await pa.keyboard.type("Quader");
+      await pa.keyboard.press("Enter");
+      await pa.waitForSelector(".modal[role=dialog]");
+      const dlgName = await pa.getAttribute(".modal[role=dialog]", "aria-label");
+      assert(dlgName === "Quader" || dlgName.includes("Quader"), dlgName);
+      await pa.keyboard.press("Escape");
+      await pa.waitForFunction(() => !document.querySelector(".modal"));
+      // Ladend: Speicherstand zeigt während einer Änderung "speichert…"
+      await pa.evaluate(() => { window.__states = []; const el = document.querySelector("[data-testid=save-state]");
+        new MutationObserver(() => window.__states.push(el.textContent)).observe(el, { childList: true, subtree: true, characterData: true }); });
+      const oldR = await rev(pa);
+      const fp = await pa.$("[data-testid=param-input-depth]");
+      if (fp) { await fp.fill("51"); await fp.press("Enter"); } else throw new Error("Parameterfeld depth fehlt");
+      await waitRevChange(pa, oldR);
+      const states = await pa.evaluate(() => window.__states);
+      assert(states.some((t) => t.includes("speichert")) && (await pa.textContent("[data-testid=save-state]")).includes("gespeichert"), JSON.stringify(states));
+      // Ungültige Eingabe: verständliche Meldung, keine rohe Ausnahme
+      await fp.fill("-5"); await fp.press("Enter");
+      await pa.waitForSelector("[data-testid=param-input-depth-err], [data-testid=errors]", { timeout: 15000 });
+      const em = await pa.textContent("[data-testid=param-input-depth-err], [data-testid=errors]");
+      assert(/Minimum|Zahl|nicht übernommen|muss/.test(em), "verständliche Meldung: " + em);
+      const errText = await pa.evaluate(() => document.body.innerText);
+      assert(!/Traceback|Exception|KeyError|TypeError|ValueError|undefined|\[object Object\]/.test(errText), "rohe Ausnahme sichtbar");
+      // Keine erfundenen Fortschrittsprozente
+      const prog = await pa.evaluate(() => [...document.querySelectorAll("progress, [role=progressbar]")].length);
+      assert(prog === 0, "Fortschrittsbalken ohne echte Grundlage");
+      await pa.screenshot({ path: path.join(__dirname, "zustand-ungueltig.png") });
+      // Ungültig (extern beschädigter Schritt) -> Banner mit Zustand davor
+      const mfile = path.join(dirA, "model.json");
+      const mj = JSON.parse(fs.readFileSync(mfile, "utf8"));
+      mj.parts[0].features.push({ id: "zu_gross", op: "fillet", size: 80, edges: { parallel: "Z" } });
+      fs.writeFileSync(mfile, JSON.stringify(mj, null, 2));
+      await pa.evaluate(() => fetch("/api/reload", { method: "POST", headers: { "X-CAD-UI": "1" } }));
+      await pa.waitForSelector("[data-testid=fail-banner]", { timeout: 20000 });
+      // Wiederhergestellt: model.json zerstört -> Startseite mit Fehler -> wiederherstellen -> Hinweis
+      fs.writeFileSync(mfile, '{"schema_version": 1, "parts": [');
+      // laufend neu laden: beschädigte Datei wird abgewiesen, letzter gültiger Stand bleibt
+      const rl = await pa.evaluate(() => fetch("/api/reload", { method: "POST", headers: { "X-CAD-UI": "1" } }).then((r) => r.json()));
+      assert(!rl.ok, "beschädigte externe Datei nicht übernommen");
+      // neu öffnen (z. B. nach Absturz): Startseite mit Fehler und Wiederherstellen
+      let proc = servers[servers.length - 1]; let ex = new Promise((r) => proc.on("exit", r));
+      await pa.evaluate(() => fetch("/api/shutdown", { method: "POST", headers: { "X-CAD-UI": "1", "Content-Type": "application/json" }, body: "{}" }));
+      await ex;
+      await pa.goto(await start(dirA));
+      await pa.waitForSelector("[data-testid=restore]", { timeout: 20000 });
+      await pa.screenshot({ path: path.join(__dirname, "zustand-beschaedigt.png") });
+      await pa.click("[data-testid=restore]");
+      await pa.waitForSelector("[data-testid=info]", { timeout: 20000 });
+      const inf = await pa.textContent("[data-testid=info]");
+      assert(inf.includes("Wiederhergestellt"), inf);
+      assert(fs.readdirSync(dirA).some((f) => f.startsWith("model.json.defekt-")), "beschädigte Datei als Kopie behalten");
+      // Schreibgeschützt: neuere Schemaversion -> nur lesen, Grund sichtbar
+      const ro = JSON.parse(fs.readFileSync(mfile, "utf8")); ro.schema_version = 99; fs.writeFileSync(mfile, JSON.stringify(ro));
+      proc = servers[servers.length - 1]; ex = new Promise((r) => proc.on("exit", r));
+      await pa.evaluate(() => fetch("/api/shutdown", { method: "POST", headers: { "X-CAD-UI": "1", "Content-Type": "application/json" }, body: "{}" }));
+      await ex;
+      await pa.goto(await start(dirA));
+      await pa.waitForSelector("[data-testid=start]", { timeout: 20000 });
+      const roText = await pa.textContent("[data-testid=start]");
+      assert(/Schemaversion|schema/i.test(roText) && !(await pa.$("[data-testid=restore]")), roText.slice(0, 300));
+      await pa.screenshot({ path: path.join(__dirname, "zustand-schreibgeschuetzt.png") });
+      // Leer: leeres Projekt zeigt Hinweis statt leerer Fläche
+      const dirE = init("Leer", "empty");
+      const pe = await open(browser, await start(dirE));
+      const a1 = await pe.evaluate(() => document.body.innerText);
+      assert(/Keine Teile|noch keine Teile|Grundkörper/i.test(a1), "Leerzustand: " + a1.slice(0, 400));
+      return { fokusziele: seen.size, knoepfe: a0.count, zustaende: ["leer", "ladend", "ungültig", "veraltet (B-18)", "schreibgeschützt", "wiederhergestellt"] };
+    });
+
+    await test("DES-SHOTS", "Screenshots hell/dunkel: Startseite, Werkstück, Drucken, Geisto in 1280×720, 1366×768 @125 %, 1920×1080, 1920×1080 @150 %, 2560×1440; ohne Überlauf, Ansicht gefüllt", async () => {
+      const outDir = path.join(ROOT, "Nachweise", "gestaltung");
+      fs.mkdirSync(outDir, { recursive: true });
+      const dirS = init("Ansicht", "enclosure");
+      const url = await start(dirS);
+      const sizes = [[1280, 720, 1], [1366, 768, 1.25], [1920, 1080, 1], [1920, 1080, 1.5], [2560, 1440, 1]];
+      const rows = [];
+      for (const scheme of ["light", "dark"]) {
+        for (const [w, h, s] of sizes) {
+          const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: s, colorScheme: scheme });
+          const pg = await ctx.newPage();
+          pg.on("pageerror", (e) => console.log("pageerror", e.message));
+          await pg.goto(url);
+          await pg.waitForFunction(() => window.__cad?.viewer?.parts?.size > 0, null, { timeout: 30000 });
+          await pg.waitForTimeout(400);
+          const tag = `${scheme === "light" ? "hell" : "dunkel"}_${w}x${h}_${Math.round(s * 100)}`;
+          const check = async (scene) => {
+            const m = await pg.evaluate(() => {
+              const c = document.querySelector("[data-testid=viewer] canvas"); const r = c ? c.getBoundingClientRect() : { width: 0, height: 0 };
+              const bg = getComputedStyle(document.body).backgroundColor.match(/\d+/g).map(Number);
+              const over = [...document.querySelectorAll(".topbar, .statusbar, .right, .left")].filter((e) => e.scrollWidth > e.clientWidth + 2 && getComputedStyle(e).overflowX === "visible").map((e) => e.className);
+              return { sw: document.documentElement.scrollWidth, iw: innerWidth, cw: Math.round(r.width), ch: Math.round(r.height),
+                top: Math.round(document.querySelector(".topbar").getBoundingClientRect().height), lum: (bg[0] + bg[1] + bg[2]) / 3, over };
+            });
+            assert(m.sw <= m.iw + 1, `${tag} ${scene}: horizontaler Überlauf ${m.sw} > ${m.iw}`);
+            assert(m.cw > w * 0.4 && m.ch > h * 0.45, `${tag} ${scene}: Ansicht zu klein ${m.cw}×${m.ch}`);
+            assert(scheme === "dark" ? m.lum < 80 : m.lum > 200, `${tag}: Hintergrund passt nicht zum Farbschema (${m.lum})`);
+            await pg.screenshot({ path: path.join(outDir, `${tag}_${scene}.png`) });
+            rows.push({ tag, scene, ...m });
+          };
+          await check("werkstueck");
+          await pg.click("[data-testid=print]");
+          await pg.waitForSelector("[data-testid=print-panel]");
+          await pg.waitForTimeout(300);
+          await check("drucken");
+          await pg.click("[data-testid=tab-geisto]");
+          await pg.waitForSelector("[data-testid=geisto-mark]");
+          await check("geisto");
+          await ctx.close();
+        }
+        // Startseite (ohne Projekt) je Schema in 1920×1080
+        const ctx = await browser.newContext({ viewport: { width: 1920, height: 1080 }, colorScheme: scheme });
+        const pg = await ctx.newPage();
+        await pg.goto(await start(null));
+        await pg.waitForSelector("[data-testid=examples]");
+        await pg.screenshot({ path: path.join(outDir, `${scheme === "light" ? "hell" : "dunkel"}_1920x1080_100_start.png`) });
+        await ctx.close();
+      }
+      fs.writeFileSync(path.join(outDir, "screenshots.json"), JSON.stringify(rows, null, 1));
+      return { screenshots: rows.length + 2, top_max: Math.max(...rows.map((r) => r.top)) };
+    });
+
+    await test("ARCH-07-UI", "v1-Projekt: schreibgeschützt mit Hinweis, Vorprüfung, Übernahme als Kopie, Original unverändert", async () => {
+      const dirV = init("Altprojekt", "enclosure");
+      fs.rmSync(path.join(dirV, ".cad"), { recursive: true, force: true });
+      const orig = fs.readFileSync(path.join(dirV, "model.json"));
+      const pv = await open(browser, await start(dirV));
+      await pv.waitForSelector("[data-testid=legacy-box]");
+      assert((await pv.textContent("[data-testid=save-state]")).includes("schreibgeschützt"), "Speicherstand zeigt schreibgeschützt");
+      await pv.click("[data-testid=legacy-check]");
+      await pv.waitForSelector("[data-testid=legacy-pre]");
+      const pre = await pv.textContent("[data-testid=legacy-pre]");
+      assert(pre.includes("Vorprüfung bestanden") && pre.includes("2 Teile"), pre);
+      await pv.screenshot({ path: path.join(__dirname, "v1-uebernahme.png") });
+      await pv.click("[data-testid=legacy-migrate]");
+      await pv.waitForSelector("[data-testid=info]", { timeout: 60000 });
+      const inf = await pv.textContent("[data-testid=info]");
+      assert(inf.includes("Übernommen als Kopie") && inf.includes("Altprojekt (Factory)"), inf);
+      assert(!(await pv.$("[data-testid=legacy-box]")) && (await pv.textContent(".proj")).includes("(Factory)"), "Kopie offen und schreibbar");
+      await setParam(pv, "depth", 57);
+      assert(Buffer.compare(orig, fs.readFileSync(path.join(dirV, "model.json"))) === 0, "Original unverändert");
+      assert(fs.existsSync(path.join(TMP, "Altprojekt (Factory)", ".cad", "migration.json")), "Bericht in der Kopie");
+      return { info: inf.slice(0, 120) };
+    });
+
+    await test("D-10-UI", "Leitfall 3 in der Oberfläche: klemmende Führung beim Rückhub -> Befund (Teil, Revision, Stellung, Profil), berechnete Hypothese, Schichtrichtung, Probekörper, Messung, Vergleich, Bestätigung mit Beleg", async () => {
+      const dirR = init("Führung", "empty");
+      const box = (id, size, at) => ({ id, label: id, features: [{ id: "b", op: "box", size, at }] });
+      const gap = 0.5;
+      fs.writeFileSync(path.join(dirR, "model.json"), JSON.stringify({ schema_version: 1, units: "mm", parameters: {}, parts: [
+        box("bett", [100, 30, 3], [0, 0, 0]), box("wange_l", [100, 3, 8], [0, 2, 3]), box("wange_r", [100, 3, 8], [0, 15 + gap, 3]),
+        box("grat", [10, 0.4, 8], [40, 15 + gap - 0.4, 3]), box("schlitten", [10, 10, 6], [0, 5, 3])],
+        assembly: { joints: [{ id: "lauf", type: "prismatic", parent: "bett", child: "schlitten", axis: "X", min: 0, max: 80 }],
+          motions: [{ id: "hub", joint: "lauf", start: 0, end: 80, steps: 40, pairs: [["schlitten", "wange_r"], ["schlitten", "grat"]] }] } }, null, 2));
+      const pr = await open(browser, await start(dirR));
+      await pr.click("[data-testid=tool-motion]");
+      await pr.waitForSelector("[data-testid=motion-analyze]");
+      await pr.click("[data-testid=motion-analyze]");
+      await pr.waitForSelector("[data-testid=motion-result]", { timeout: 60000 });
+      await pr.click("[data-testid=motion-start]");
+      for (let i = 0; i < 58; i++) await pr.click("[data-testid=motion-step]");
+      const fr = await pr.textContent("[data-testid=motion-frame]");
+      assert(fr.includes("zurück") && fr.includes("44"), fr);
+      await pr.selectOption("[data-testid=finding-part]", "schlitten");
+      await pr.fill("[data-testid=finding-text]", "Schlitten klemmt beim Rückhub");
+      await pr.click("[data-testid=finding-add]");
+      await pr.waitForSelector("[data-testid^=finding-bef-]", { timeout: 60000 });
+      const fid = (await pr.getAttribute("[data-testid^=finding-bef-]", "data-testid")).replace("finding-", "");
+      const card = () => pr.textContent(`[data-testid=finding-${fid}]`);
+      let t = await card();
+      assert(t.includes("Hypothese") && t.includes("Berechnet") && t.includes("0,100") === false && t.includes("0.100") && t.includes("zurück bei 44") && t.includes("Druckprofil"), t);
+      assert((await pr.textContent(`[data-testid=finding-layer-${fid}]`)).includes("Schichtebene"), "Schichtrichtung");
+      await pr.click(`[data-testid=finding-probe-btn-${fid}]`);
+      await pr.waitForSelector(`[data-testid=finding-probe-${fid}]`, { timeout: 60000 });
+      assert(!(await pr.isEnabled(`[data-testid=finding-confirm-${fid}]`)), "Bestätigen ohne Beleg gesperrt");
+      await pr.fill(`[data-testid=finding-mv-${fid}]`, "0,02");
+      await pr.click(`[data-testid=finding-measure-${fid}]`);
+      await pr.waitForSelector("[data-testid^=finding-ev-mess-]");
+      await pr.click(`[data-testid=finding-compare-${fid}]`);
+      await pr.waitForSelector(`[data-testid=finding-cmp-${fid}]`);
+      await pr.check("[data-testid^=finding-ev-mess-]");
+      await pr.fill(`[data-testid=finding-cause-${fid}]`, "Grat verengt den Kanal auf 0,1 mm; gemessen 0,02 mm");
+      await pr.screenshot({ path: path.join(__dirname, "leitfall3-befund.png") });
+      await pr.click(`[data-testid=finding-confirm-${fid}]`);
+      await pr.waitForFunction((id) => document.querySelector(`[data-testid=finding-status-${id}]`)?.textContent === "bestätigte Ursache", fid);
+      t = await card();
+      assert(t.includes("Bestätigt") && t.includes("Messung"), t);
+      assert(fs.readdirSync(path.join(dirR, "exports")).some((d) => d.startsWith("probekoerper-")), "Probekörper-Ordner");
+      await pr.screenshot({ path: path.join(__dirname, "leitfall3-bestaetigt.png") });
+      return { befund: fid, karte: t.slice(0, 160) };
     });
 
     await test("B-UI", "Geisto mit echtem lokalem Modell: Bitte -> Vorschlag -> Vergleich -> Annahme durch den Menschen -> Undo", async () => {

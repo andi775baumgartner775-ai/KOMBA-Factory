@@ -25,8 +25,9 @@ from ..core.errors import EXIT_CONFLICT, EXIT_GEOMETRY, EXIT_INPUT, EXIT_CHECK, 
 from ..core.jsonio import loads_strict
 from ..core.model import Model, dump_model, json_schema, schema_for
 from . import insight
-from .paths import add_recent, canonical, check_within, list_recent, location_warnings, path_key, register_instance
-from .project import Project, create_project
+from . import migrate as MIG
+from .paths import add_recent, canonical, check_within, list_recent, location_warnings, path_key, prepare_output_dir, register_instance
+from .project import Project, _remove_if_empty, create_project
 from .slicing import Fertigung, SliceJobs, presets_for
 from ..ai.assistant import DEFAULT_ENDPOINT, AssistantJobs, list_models
 
@@ -41,6 +42,8 @@ class State:
         self.engine = engine
         self.port = port
         self.remember_recent = False  # nur der Launcher (echte App) setzt das
+        # ARCH-07: v1-Projekte in der App nur lesend öffnen; CLI bleibt v1-kompatibel (ALT-11)
+        self.guard_legacy = False
         self.project: Project | None = None
         self.cli_token = secrets.token_urlsafe(32)
         self.launch_key = secrets.token_urlsafe(24)
@@ -64,7 +67,7 @@ class State:
 
     def open_project(self, path: Path) -> Project:
         with self.lock:
-            newp = Project(path, self.engine)
+            newp = Project(path, self.engine, guard_legacy=self.guard_legacy)
             old = self.project
             self.project = newp
             self.slices.cancel()
@@ -223,7 +226,7 @@ def create_app(state: State) -> FastAPI:
             return {
                 "role": request.state.role,
                 "project": {"name": p.root.name, "path": str(p.root) if request.state.role == "ui" else None,
-                            "read_only": p.read_only, "read_only_reason": p.read_only_reason, "load_error": p.load_error,
+                            "read_only": p.read_only, "read_only_reason": p.read_only_reason, "load_error": p.load_error, "legacy": getattr(p, "legacy", False),
                             "location_warnings": location_warnings(p.root) if request.state.role == "ui" else []},
                 "model": dump_model(p.model) if p.model else None,
                 "history": p.history_info(),
@@ -239,7 +242,22 @@ def create_app(state: State) -> FastAPI:
         """Leichte Abfrage für die Oberfläche (neue Agentenvorschläge, Pins) ohne Geometrieberechnung."""
         def fn() -> Any:
             p = state.project
-            return {"project": None} if p is None else p.change_token()
+            if p is None:
+                return {"project": None}
+            out = dict(p.change_token())
+            # DES-09/10: laufende Aufgaben und kompakter Druckstatus, ohne Geometrie oder Profilauflösung
+            ss = state.slices.status or {}
+            js = state.assistant.status or {}
+            out["tasks"] = {"slice": ss.get("state"), "slice_step": ss.get("step"), "geisto": js.get("state"), "geisto_mode": js.get("mode")}
+            r = state.slices.result
+            if r:
+                g = r.get("summary") or {}
+                out["print"] = {"revision": r.get("revision"), "current": r.get("revision") == p.revision,
+                                "time_s": g.get("model_time_s") or g.get("total_time_s"), "weight_g": g.get("weight_g"),
+                                "layers": g.get("layer_count"), "profile": (r.get("profiles") or {}).get("process", {}).get("name")}
+            else:
+                out["print"] = None
+            return out
         return handle(request, fn)
 
     @app.get("/api/schema")
@@ -804,6 +822,142 @@ def create_app(state: State) -> FastAPI:
             return p.update_annotations(mutate)
         return handle(request, fn, ui_only=True)
 
+    # ------------------------------------------------------------ Leitfall 3: Befunde (D-10)
+    def _profile_record(p: Project) -> dict[str, Any]:
+        try:
+            st = Fertigung(p).status()
+        except CadError:
+            st = {"settings": {}, "profile_state": "ungültig"}
+        se = st.get("settings") or {}
+        pv = st.get("process_values") or {}
+        return {"machine": se.get("machine"), "process": se.get("process"), "filament": se.get("filament"),
+                "fingerprint": st.get("fingerprint"), "state": st.get("profile_state"), "nozzle": st.get("nozzle"),
+                "layer_height": pv.get("layer_height")}
+
+    def _finding(p: Project, fid: str) -> dict[str, Any]:
+        for f in p.annotations().get("findings", []):
+            if f["id"] == fid:
+                return f
+        raise CadError("NOT_FOUND", f"Befund '{fid}' nicht gefunden", ids=[fid])
+
+    def _update_finding(p: Project, fid: str, fn: Any) -> dict[str, Any]:
+        out: dict[str, Any] = {}
+
+        def mutate(a: dict[str, Any]) -> None:
+            for f in a.setdefault("findings", []):
+                if f["id"] == fid:
+                    fn(f)
+                    out.update(f)
+                    return
+            raise CadError("NOT_FOUND", f"Befund '{fid}' nicht gefunden", ids=[fid])
+        p.update_annotations(mutate)
+        return out
+
+    @app.get("/api/findings")
+    def get_findings(request: Request) -> JSONResponse:
+        """Befunde lesen (auch für Agenten: nur lesen)."""
+        return handle(request, lambda: {"findings": state.require_project().annotations().get("findings", [])})
+
+    @app.post("/api/findings")
+    async def post_finding(request: Request) -> JSONResponse:
+        """Beobachtung festhalten (z. B. „klemmt beim Rückhub“) an Teil, Revision, Bewegungsstellung und Druckprofil.
+        Die Analyse liefert eine Hypothese (berechnet oder vermutet); bestätigt ist nichts ohne Messung/Vergleich."""
+        b = await _safe_body(request)
+        if isinstance(b, JSONResponse):
+            return b
+
+        def fn() -> Any:
+            p = state.require_project()
+            m = p.require_model()
+            text = str(b.get("observation", "")).strip()[:500]
+            if not text:
+                raise CadError("SCHEMA_INVALID", "Beobachtung fehlt (was wurde festgestellt?)", path="observation")
+            tol = b.get("tol_min")
+            an = state.engine.call("finding", model_data=dump_model(m), motion=str(b.get("motion", "")), part=str(b.get("part", "")),
+                                   q=float(b.get("q", 0)), phase=b.get("phase"), tol_min=float(tol) if tol is not None else None,
+                                   tol_source=str(b.get("tol_source") or "") or None)
+            now = _dt.datetime.now().isoformat(timespec="seconds")
+            f = {"id": "bef-" + secrets.token_hex(3), "created": now, "revision": p.revision, "part": str(b["part"]),
+                 "motion": an["motion"], "position": an["position"], "profile": _profile_record(p),
+                 "observation": {"text": text, "time": now},
+                 "hypotheses": [{"kind": an["cause_kind"], "text": an["cause"], "source": f"Analyse an {p.revision}"}],
+                 "analysis": {k: an[k] for k in ("pair", "clearance_mm", "overlap_mm3", "collision", "p1", "p2", "stroke_min",
+                                                   "narrow", "tolerance", "layer", "cause_kind", "method", "unit")},
+                 "status": "hypothese", "measurements": [], "probes": [], "comparisons": []}
+            p.update_annotations(lambda a: a.setdefault("findings", []).append(f))
+            return f
+        return handle(request, fn, ui_only=True)
+
+    @app.post("/api/findings/{fid}")
+    async def post_finding_action(fid: str, request: Request) -> JSONResponse:
+        b = await _safe_body(request)
+        if isinstance(b, JSONResponse):
+            return b
+
+        def fn() -> Any:
+            p = state.require_project()
+            f = _finding(p, fid)
+            act = b.get("action")
+            now = _dt.datetime.now().isoformat(timespec="seconds")
+            if act == "measure":
+                try:
+                    val = float(b["value"])
+                except (KeyError, TypeError, ValueError):
+                    raise CadError("SCHEMA_INVALID", "Messwert muss eine Zahl sein", path="value") from None
+                rec = {"id": "mess-" + secrets.token_hex(2), "what": str(b.get("what", "Spiel"))[:120], "value": val,
+                       "unit": str(b.get("unit", "mm"))[:10], "time": now, "revision": p.revision}
+                if b.get("nominal") is not None:
+                    rec["nominal"] = float(b["nominal"])
+                return _update_finding(p, fid, lambda x: x["measurements"].append(rec))
+            if act in ("confirm", "refute"):
+                ev = [str(e) for e in b.get("evidence", [])]
+                known = {m["id"] for m in f["measurements"]} | {c["id"] for c in f["comparisons"]}
+                if not ev or not set(ev) <= known:
+                    raise CadError("PRECONDITION_FAILED", "Bestätigen/Verwerfen nur mit Messwert oder Variantenvergleich als Beleg",
+                                   hint="Probekörper drucken und messen oder Variante vergleichen")
+                cause = str(b.get("cause", "")).strip()[:300]
+                if not cause:
+                    raise CadError("SCHEMA_INVALID", "Ursache bzw. Begründung fehlt", path="cause")
+
+                def setst(x: dict[str, Any]) -> None:
+                    x["status"] = "bestaetigt" if act == "confirm" else "widerlegt"
+                    x["decision"] = {"cause": cause, "evidence": ev, "time": now, "revision": p.revision}
+                return _update_finding(p, fid, setst)
+            if act == "probe":
+                m = p.require_model()
+                an = f["analysis"]
+                center = [(a + c) / 2 for a, c in zip(an["p1"], an["p2"])]
+                parts = list(an["pair"])
+                out = prepare_output_dir(p.root, p.root / "exports" / f"probekoerper-{fid}", ["manifest.json", *[f"probe_{x}.stl" for x in parts]])
+                try:
+                    r = state.engine.call("probe", timeout=120, model_data=dump_model(m), motion=f["motion"], q=f["position"]["q"],
+                                          phase=f["position"]["phase"], parts=parts, center=center, size=float(b.get("size", 16)),
+                                          out_dir=str(out), revision=p.revision or "", root=str(p.root),
+                                          info={"finding": fid, "position": f["position"], "profile": f["profile"]})
+                except BaseException:
+                    _remove_if_empty(out)
+                    raise
+                rec = {"dir": r["dir"], "files": [x["file"] for x in r["bodies"]], "sizes": {x["part"]: x["size"] for x in r["bodies"]},
+                       "revision": p.revision, "time": now}
+                return _update_finding(p, fid, lambda x: x["probes"].append(rec))
+            if act == "compare":
+                prop = b.get("proposal")
+                m, pr = model_for(str(prop) if prop else None)
+                an = state.engine.call("finding", model_data=dump_model(m), motion=f["motion"], part=f["part"], q=f["position"]["q"],
+                                       phase=f["position"]["phase"], tol_min=f["analysis"]["tolerance"]["min_mm"],
+                                       tol_source=f["analysis"]["tolerance"]["source"])
+                prof = _profile_record(p)
+                rec = {"id": "vgl-" + secrets.token_hex(2), "against": prop or p.revision, "time": now,
+                       "before": {"clearance_mm": f["analysis"]["clearance_mm"], "cause_kind": f["analysis"]["cause_kind"],
+                                  "stroke_min": f["analysis"]["stroke_min"]["clearance_mm"]},
+                       "after": {"clearance_mm": an["clearance_mm"], "cause_kind": an["cause_kind"], "cause": an["cause"],
+                                 "stroke_min": an["stroke_min"]["clearance_mm"]},
+                       "same_conditions": prof.get("fingerprint") == f["profile"].get("fingerprint"),
+                       "profile": prof}
+                return _update_finding(p, fid, lambda x: x["comparisons"].append(rec))
+            raise CadError("SCHEMA_INVALID", f"Unbekannte Aktion '{act}'", hint="measure, probe, compare, confirm, refute")
+        return handle(request, fn, ui_only=True)
+
     @app.get("/api/pins/status")
     def pins_status(request: Request) -> JSONResponse:
         def fn() -> Any:
@@ -961,6 +1115,79 @@ def create_app(state: State) -> FastAPI:
             root = create_project(path, str(b.get("template", "empty")))
             p = state.open_project(root)
             return {"name": p.root.name}
+        return handle(request, fn, ui_only=True)
+
+    EXAMPLES = {"enclosure": "Gehäuse mit Deckel", "pruefkoerper": "Druckprüfkörper", "plate": "Grundplatte"}
+
+    @app.post("/api/project/migrate/check")
+    async def project_migrate_check(request: Request) -> JSONResponse:
+        """ARCH-07: Vorprüfung der Übernahme (nur lesen)."""
+        b = await _safe_body(request)
+        if isinstance(b, JSONResponse):
+            return b
+
+        def fn() -> Any:
+            p = state.require_project()
+            return MIG.precheck(p.root, state.engine, Path(b["target"]) if b.get("target") else None)
+        return handle(request, fn, ui_only=True)
+
+    @app.post("/api/project/migrate")
+    async def project_migrate(request: Request) -> JSONResponse:
+        """ARCH-07: v1-Projekt als Kopie übernehmen und die Kopie öffnen. Das Original bleibt unverändert."""
+        b = await _safe_body(request)
+        if isinstance(b, JSONResponse):
+            return b
+
+        def fn() -> Any:
+            p = state.require_project()
+            src = p.root
+            rep = MIG.migrate_copy(src, state.engine, Path(b["target"]) if b.get("target") else None)
+            np_ = state.open_project(Path(rep["target"]))
+            return {"report": rep, "path": str(np_.root), "name": np_.root.name, "source": str(src)}
+        return handle(request, fn, ui_only=True)
+
+    @app.post("/api/project/adopt")
+    def project_adopt(request: Request) -> JSONResponse:
+        """ARCH-07: ausdrückliche Freigabe, das v1-Original hier zu bearbeiten (vorher Sicherung)."""
+        def fn() -> Any:
+            p = state.require_project()
+            if not getattr(p, "legacy", False):
+                raise CadError("PRECONDITION_FAILED", "Projekt ist kein v1-Projekt")
+            r = MIG.adopt_in_place(p.root)
+            p.legacy, p.read_only, p.read_only_reason = False, False, ""
+            if p.model is not None:
+                p._snapshot(p.model)
+            return r
+        return handle(request, fn, ui_only=True)
+
+    @app.get("/api/project/examples")
+    def project_examples(request: Request) -> JSONResponse:
+        def fn() -> Any:
+            return {"examples": [{"template": k, "name": v} for k, v in EXAMPLES.items()], "folder": str(_examples_dir())}
+        return handle(request, fn, ui_only=True)
+
+    @app.post("/api/project/example")
+    async def project_example(request: Request) -> JSONResponse:
+        """DES-12: direkt benutzbares Beispiel – neue Kopie im Beispielordner, sofort geöffnet (nie überschrieben)."""
+        b = await _safe_body(request)
+        if isinstance(b, JSONResponse):
+            return b
+
+        def fn() -> Any:
+            tpl = str(b.get("template", ""))
+            if tpl not in EXAMPLES:
+                raise CadError("NOT_FOUND", f"Unbekanntes Beispiel {tpl!r}")
+            base = _examples_dir()
+            base.mkdir(parents=True, exist_ok=True)
+            name = EXAMPLES[tpl]
+            path = base / name
+            n = 2
+            while path.exists():
+                path = base / f"{name} {n}"
+                n += 1
+            root = create_project(path, tpl)
+            p = state.open_project(root)
+            return {"name": p.root.name, "path": str(p.root)}
         return handle(request, fn, ui_only=True)
 
     @app.post("/api/project/pick-folder")
@@ -1313,6 +1540,11 @@ def create_app(state: State) -> FastAPI:
         return b
 
     return app
+
+
+def _examples_dir() -> Path:
+    env = os.environ.get("KOMBA_FACTORY_EXAMPLES_DIR")
+    return Path(env) if env else Path.home() / "Documents" / "KOMBA Factory" / "Beispiele"
 
 
 class _SelfBackend:

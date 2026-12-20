@@ -53,6 +53,8 @@ button.on { background: var(--accent-soft); border-color: var(--accent); }
 button.mini { padding: 0 5px; font-size: 12px; border-color: transparent; background: transparent; }
 input, select, textarea { font: inherit; border: 1px solid var(--line); border-radius: 3px; padding: 2px 5px; background: var(--panel); color: var(--text); }
 input:focus, select:focus, textarea:focus { border-color: var(--accent); outline: none; }
+/* DES-14: Tastaturfokus immer deutlich sichtbar, auch in Eingabefeldern */
+input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; }
 textarea { width: 100%; }
 input.invalid { border-color: var(--bad); background: var(--bad-soft); }
 .app { display: flex; flex-direction: column; height: 100%; }
@@ -68,6 +70,7 @@ input.invalid { border-color: var(--bad); background: var(--bad-soft); }
 .center { flex: 1; position: relative; min-width: 0; }
 .viewer { position: absolute; inset: 0; }
 .viewer canvas { display: block; outline: none; }
+.viewer canvas:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .panel-h { font-weight: 600; padding: 6px 8px; border-bottom: 1px solid var(--line); background: var(--panel-2); display: flex; align-items: center; gap: 6px; }
 .panel-h .tabs { margin-left: auto; display: flex; gap: 2px; }
 .panel-h .tabs button { padding: 0 6px; font-size: 11px; }
@@ -329,3 +332,40 @@ kbd { font: 11px var(--font-mono); background: var(--panel-2); border: 1px solid
 .qc-part dl { display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 1px 6px; margin: 2px 0 0; }
 .qc-part dt { color: var(--muted); } .qc-part dd { margin: 0; }
 .row { grid-template-columns: 110px minmax(0, 1fr); } .row select, .row input { min-width: 0; max-width: 100%; }
+.viewbtns .sep { width: 8px; } .viewbtns button.on { background: var(--accent-soft); border-color: var(--accent-line); color: var(--ink, inherit); }
+
+.geisto-mark { position: relative; display: inline-flex; width: 20px; height: 20px; align-items: center; justify-content: center; }
+.geisto-mark img { image-rendering: pixelated; }
+.geisto-badge { position: absolute; right: -5px; top: -5px; min-width: 12px; height: 12px; border-radius: 6px; font-size: 9px; line-height: 12px; text-align: center; color: #fff; background: var(--muted); font-weight: 700; }
+.geisto-mark.st-beschaeftigt img { animation: geisto-bob 1.6s ease-in-out infinite; }
+.geisto-mark.st-beschaeftigt .geisto-badge { background: var(--accent); }
+.geisto-mark.st-rueckfrage .geisto-badge { background: var(--warn-ink, #a15c00); }
+.geisto-mark.st-erfolg .geisto-badge { background: var(--ok-ink, #1e7a46); }
+.geisto-mark.st-erfolg img { animation: geisto-pop .5s ease-out 1; }
+.geisto-mark.st-problem .geisto-badge { background: var(--bad-ink, #b3261e); }
+.geisto-mark.st-aus img { filter: grayscale(1); opacity: .6; }
+@keyframes geisto-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
+@keyframes geisto-pop { 0% { transform: scale(.85); } 60% { transform: scale(1.08); } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .geisto-mark img { animation: none !important; } }
+
+.topbar { flex-direction: column; align-items: stretch; gap: 3px; padding: 4px 8px 5px; }
+.projbar, .areas { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+.areas { gap: 6px; }
+.area { display: inline-flex; gap: 2px; align-items: center; padding: 1px 4px 1px 2px; border-radius: var(--radius-s); border: 1px solid transparent; }
+.area.active { border-color: var(--accent-line); background: var(--accent-soft); }
+.area-l { font-size: 10.5px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); padding: 0 4px 0 2px; }
+.chip-state { font-size: 11.5px; color: var(--muted); padding: 1px 6px; border: 1px solid var(--line); border-radius: 10px; white-space: nowrap; }
+.chip-state.busy { color: var(--accent); border-color: var(--accent-line); }
+.chip-state.warn { color: var(--warn-ink); border-color: var(--warn-ink); }
+.chip-state.mono { font-family: var(--font-mono); }
+.areas button { padding: 2px 7px; } .area-l { font-size: 10px; padding: 0 3px 0 1px; } .areas { gap: 4px; }
+.areas button { padding: 2px 6px; font-size: 12.5px; } .area { padding: 1px 3px 1px 2px; }
+
+.finding-new, .finding { border: 1px solid var(--line); border-radius: var(--radius-s); padding: 6px 8px; margin: 6px 0; display: flex; flex-direction: column; gap: 3px; }
+.finding.st-bestaetigt { border-color: var(--ok-ink, #1e7a46); }
+.finding.st-widerlegt { opacity: .75; }
+.finding-acts { display: flex; flex-direction: column; gap: 4px; margin-top: 4px; }
+.finding-acts .row { display: flex; gap: 4px; align-items: center; }
+.finding-acts input:not([type=checkbox]) { min-width: 0; flex: 1; }
+.warn { color: var(--warn-ink, #a15c00); }
+.viewbtns { flex-wrap: wrap-reverse; max-width: calc(100% - 120px); row-gap: 2px; }

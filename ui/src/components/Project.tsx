@@ -58,7 +58,13 @@ export function ProjectDialog(props: { mode: "open" | "new"; template?: string; 
 export function StartScreen(props: { onPick: (mode: "open" | "new", template?: string) => void; loadError?: ApiError[] | null; restore?: () => void; reload?: () => void; onOpened?: () => void }) {
   const [recent, setRecent] = useState<{ path: string; name: string; opened: string }[]>([]);
   const [errors, setErrors] = useState<ApiError[]>([]);
+  const [examples, setExamples] = useState<{ examples: { template: string; name: string }[]; folder: string } | null>(null);
   useEffect(() => { api.get("/api/project/recent").then((r) => setRecent(r.recent)).catch(() => undefined); }, []);
+  useEffect(() => { api.get("/api/project/examples").then(setExamples).catch(() => undefined); }, []);
+  const openExample = async (template: string) => {
+    setErrors([]);
+    try { await api.post("/api/project/example", { template }); props.onOpened?.(); } catch (e) { if (e instanceof ApiFailure) setErrors(e.errors); }
+  };
   const openRecent = async (path: string) => {
     setErrors([]);
     try { await api.post("/api/project/open", { path }); props.onOpened?.(); } catch (e) { if (e instanceof ApiFailure) setErrors(e.errors); }
@@ -83,6 +89,16 @@ export function StartScreen(props: { onPick: (mode: "open" | "new", template?: s
         <button className="card big" data-testid="start-plate" onClick={() => props.onPick("new", "plate")}><b>Grundplatte</b><span>Kleinstes Beispiel mit Bohrung</span></button>
         <button className="card big" data-testid="start-open" onClick={() => props.onPick("open")}><b>Öffnen…</b><span>Vorhandenen Projektordner</span></button>
       </div>
+      {examples && (
+        <div className="recent" data-testid="examples">
+          <h3>Beispiele</h3>
+          <p className="muted small">Öffnet eine eigene Kopie in <span title={examples.folder}>{examples.folder}</span> – das Original bleibt unverändert.</p>
+          <div className="start-grid">
+            {examples.examples.map((x) => <button key={x.template} className="card big" data-testid={`example-${x.template}`} onClick={() => openExample(x.template)}>
+              <b>{x.name}</b><span>{({ enclosure: "Parametrisches Gehäuse, Einsteckdeckel, Anforderungen", pruefkoerper: "Wand, Ausleger, Brücke, Insel, Steg, Kammer – für Drucken", plate: "Kleinstes Beispiel mit Bohrung" } as any)[x.template]}</span></button>)}
+          </div>
+        </div>
+      )}
       {recent.length > 0 && (
         <div className="recent" data-testid="recent">
           <h3>Zuletzt geöffnet</h3>
@@ -370,14 +386,16 @@ export function Palette(props: { commands: { id: string; label: string; key?: st
   return (
     <div className="modal-bg" onMouseDown={(e) => e.target === e.currentTarget && props.onClose()}>
       <div className="palette" data-testid="palette">
-        <input autoFocus placeholder="Befehl suchen…" value={q} onChange={(e) => { setQ(e.target.value); setI(0); }}
+        <input autoFocus data-testid="palette-input" aria-label="Befehl suchen" role="combobox" aria-expanded="true" aria-controls="pal-list" aria-activedescendant={list[i] ? `pal-${list[i].id}` : undefined} placeholder="Befehl suchen…" value={q} onChange={(e) => { setQ(e.target.value); setI(0); }}
           onKeyDown={(e) => {
             if (e.key === "ArrowDown") { setI(Math.min(i + 1, list.length - 1)); e.preventDefault(); }
             if (e.key === "ArrowUp") { setI(Math.max(i - 1, 0)); e.preventDefault(); }
             if (e.key === "Enter" && list[i]) { props.onClose(); list[i].run(); }
             if (e.key === "Escape") props.onClose();
           }} />
-        {list.map((c, k) => <div key={c.id} className={"pal-item" + (k === i ? " sel" : "")} onMouseDown={() => { props.onClose(); c.run(); }}>{c.label}{c.key && <kbd>{c.key}</kbd>}</div>)}
+        <div id="pal-list" role="listbox" aria-label="Befehle">
+        {list.map((c, k) => <div key={c.id} id={`pal-${c.id}`} role="option" aria-selected={k === i} className={"pal-item" + (k === i ? " sel" : "")} onMouseDown={() => { props.onClose(); c.run(); }}>{c.label}{c.key && <kbd>{c.key}</kbd>}</div>)}
+        </div>
       </div>
     </div>
   );

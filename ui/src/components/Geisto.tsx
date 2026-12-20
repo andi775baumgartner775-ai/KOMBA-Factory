@@ -98,6 +98,20 @@ function VariantCompare(props: { ids: string[]; onShow: (id: string) => void; va
   );
 }
 
+export type GeistoState = "bereit" | "beschaeftigt" | "rueckfrage" | "erfolg" | "problem" | "aus";
+const STATE_TEXT: Record<GeistoState, string> = { bereit: "bereit", beschaeftigt: "beschäftigt", rueckfrage: "Rückfrage", erfolg: "Erfolg", problem: "Problem", aus: "Manuell" };
+
+/** DES-07: Zustand mit zurückhaltender Bewegung; bei reduzierter Bewegung statisch (CSS), Zustand immer auch als Text und Zeichen. */
+export function GeistoMark(props: { state: GeistoState }) {
+  const sign = { bereit: "", beschaeftigt: "…", rueckfrage: "?", erfolg: "✓", problem: "!", aus: "" }[props.state];
+  return (
+    <span className={`geisto-mark st-${props.state}`} data-testid="geisto-mark" data-state={props.state} role="img" aria-label={`Geisto: ${STATE_TEXT[props.state]}`}>
+      <img src="/favicon.svg" alt="" width={18} height={18} />
+      {sign && <span className="geisto-badge" aria-hidden="true">{sign}</span>}
+    </span>
+  );
+}
+
 export function GeistoPanel(props: { onShowProposal: (id: string) => void; model: any; context: GeistoContext; mode: GeistoMode; setMode: (m: GeistoMode) => void; quick?: { prompt: string; cursor: any; n: number } | null }) {
   const [info, setInfo] = useState<any>(null);
   const [prompt, setPrompt] = useState("");
@@ -127,9 +141,13 @@ export function GeistoPanel(props: { onShowProposal: (id: string) => void; model
   useEffect(() => { if (props.quick && props.quick.prompt.trim()) start({ prompt: props.quick.prompt, cursor: props.quick.cursor }); }, [props.quick?.n]);
   const job = info?.job;
   const ctx = props.context;
+  const gstate: GeistoState = props.mode === "manuell" ? "aus" : job?.state === "läuft" ? "beschaeftigt"
+    : job?.state === "pausiert" || job?.state === "konflikt" ? "rueckfrage"
+    : job?.state === "fehler" || info?.reachable === false || errors.length ? "problem"
+    : job?.state === "fertig" && (job.proposals?.length ?? 0) > 0 ? "erfolg" : "bereit";
   return (
     <div className="props geisto" data-testid="geisto-panel">
-      <div className="panel-h"><img src="/favicon.svg" alt="" width={16} height={16} style={{ imageRendering: "pixelated" }} /> Geisto
+      <div className="panel-h"><GeistoMark state={gstate} /> Geisto <span className="muted small" data-testid="geisto-statetext">{STATE_TEXT[gstate]}</span>
         <span className="tabs">{(["manuell", "assistiert", "autonom"] as GeistoMode[]).map((m) => <button key={m} data-testid={`geisto-mode-${m}`} className={props.mode === m ? "on" : ""} onClick={() => props.setMode(m)}>{m[0].toUpperCase() + m.slice(1)}</button>)}</span></div>
       <div className="pad small">
         {props.mode === "manuell" ? <div data-testid="geisto-manual-mode">Modus <b>Manuell</b>: keine KI aktiv. Alle Funktionen sind über Werkzeuge, Befehle (S) und Dialoge bedienbar.</div> : <>

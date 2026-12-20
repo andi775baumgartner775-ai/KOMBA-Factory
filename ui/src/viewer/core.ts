@@ -260,6 +260,61 @@ export class ViewerCore {
   /** Explosionsansicht: 0 = aus; Teile rücken um Faktor × Abstand ihres Mittelpunkts vom Gesamtmittelpunkt aus. */
   explode = 0;
   private lastParts: [BuildData | null, ViewOptions] | null = null;
+  /** DES-08: Darstellung – Kanten ein/aus, neutraler Prüfmodus (einheitliches Grau), dezente Kontaktschatten. */
+  display = { edges: true, neutral: false, shadows: true };
+  private shadowGroup: THREE.Group | null = null;
+  private shadowTex: THREE.Texture | null = null;
+  setDisplay(d: Partial<{ edges: boolean; neutral: boolean; shadows: boolean }>) {
+    this.display = { ...this.display, ...d };
+    if (this.lastParts) this.setParts(...this.lastParts);
+  }
+
+  private shadowTexture(): THREE.Texture {
+    if (this.shadowTex) return this.shadowTex;
+    const c = document.createElement("canvas");
+    c.width = c.height = 64;
+    const g = c.getContext("2d")!;
+    const gr = g.createRadialGradient(32, 32, 4, 32, 32, 32);
+    gr.addColorStop(0, "rgba(0,0,0,0.55)");
+    gr.addColorStop(0.6, "rgba(0,0,0,0.22)");
+    gr.addColorStop(1, "rgba(0,0,0,0)");
+    g.fillStyle = gr;
+    g.fillRect(0, 0, 64, 64);
+    this.shadowTex = new THREE.CanvasTexture(c);
+    return this.shadowTex;
+  }
+
+  /** Weicher Schatten unter jedem Teil, das auf der tiefsten Ebene aufsteht (nur Darstellung, nie Geometrie). */
+  private updateShadows() {
+    if (this.shadowGroup) {
+      this.scene.remove(this.shadowGroup);
+      this.shadowGroup.traverse((o) => { if ((o as THREE.Mesh).isMesh) { (o as THREE.Mesh).geometry.dispose(); ((o as THREE.Mesh).material as THREE.Material).dispose(); } });
+      this.shadowGroup = null;
+    }
+    if (!this.display.shadows || this.layerGroup) return;
+    const boxes: THREE.Box3[] = [];
+    for (const po of this.parts.values()) {
+      if (!po.group.visible || po.reference) continue;
+      po.mesh.geometry.computeBoundingBox();
+      boxes.push(po.mesh.geometry.boundingBox!.clone().applyMatrix4(po.matrix));
+    }
+    if (!boxes.length) return;
+    const ground = Math.min(...boxes.map((b) => b.min.z));
+    const g = new THREE.Group();
+    g.userData.kfShadow = true;
+    for (const b of boxes) {
+      if (b.min.z > ground + 0.5) continue;
+      const w = (b.max.x - b.min.x) * 1.25 + 4, h = (b.max.y - b.min.y) * 1.25 + 4;
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: this.shadowTexture(), transparent: true, depthWrite: false, opacity: 0.5 }));
+      m.position.set((b.min.x + b.max.x) / 2, (b.min.y + b.max.y) / 2, ground - 0.02);
+      m.renderOrder = -1;
+      m.raycast = () => undefined;  // nie anwählbar, keine verdeckten Treffer
+      g.add(m);
+    }
+    this.scene.add(g);
+    this.shadowGroup = g;
+  }
+
   setExplode(f: number) {
     this.explode = Math.max(0, Math.min(3, f));
     if (this.lastParts) this.setParts(...this.lastParts);
@@ -338,7 +393,8 @@ export class ViewerCore {
         po.inv.copy(m).invert();
         this.computeWorld(po);
         const mat = po.mesh.material as THREE.MeshStandardMaterial;
-        mat.color.set(failed ? "#d9534f" : pv.color);
+        mat.color.set(failed ? "#d9534f" : this.display.neutral ? "#b9bdc3" : pv.color);
+        po.edges.visible = this.display.edges || reference;
         mat.emissive.set(failed ? 0x400000 : opt.highlight.has(pv.id) ? 0x7a5500 : 0x000000);
         po.group.userData.kfFailed = failed;
         po.group.userData.kfHidden = opt.hidden.has(pv.id);
@@ -346,6 +402,7 @@ export class ViewerCore {
       }
     }
     for (const [id, po] of [...this.parts]) if (!keep.has(id)) { this.removePart(po); this.parts.delete(id); }
+    this.updateShadows();
     this.applySection();
     if (this.firstFit && this.parts.size) { this.firstFit = false; this.fitAll(); this.setView("iso"); }
     this.requestRender();

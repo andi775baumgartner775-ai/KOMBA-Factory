@@ -65,7 +65,7 @@ export function ParamList(props: { model: any; build: BuildData | null; favorite
               {p.expr ? (
                 <span className="muted" title={exprText(p.expr)} data-testid={`pval-${id}`}>{fmt(vals[id])}</span>
               ) : (
-                <NumField value={p.value} min={p.min} max={p.max} disabled={p.locked} testid={`param-input-${id}`} width={64} unit={KIND_UNIT[p.kind ?? "length"]}
+                <NumField value={p.value} min={p.min} max={p.max} disabled={p.locked} testid={`param-input-${id}`} label={`${p.label ?? id} (${id})`} width={64} unit={KIND_UNIT[p.kind ?? "length"]}
                   onPreview={(v) => props.preview(v == null ? null : [{ op: "set_parameter", id, value: v }])}
                   onCommit={(v) => { props.preview(null); return props.commit([{ op: "set_parameter", id, value: v }], `${id} = ${fmt(v)}`); }} />
               )}

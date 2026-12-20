@@ -6,6 +6,8 @@ export function NumField(props: {
   /** Liefert onCommit `false` (auch als Promise), wurde nicht übernommen: das Feld zeigt wieder den Modellwert. */
   value: number | null | undefined; onCommit: (v: number) => void | boolean | Promise<boolean | void>; onPreview?: (v: number | null) => void;
   min?: number | null; max?: number | null; disabled?: boolean; width?: number; testid?: string; unit?: string; autoFocus?: boolean;
+  /** Zugänglicher Name, wenn kein umgebendes Label das Feld benennt (z. B. Parameterliste). */
+  label?: string;
 }) {
   const [text, setText] = useState(props.value == null ? "" : fmt(props.value, 6));
   const [err, setErr] = useState<string | null>(null);
@@ -44,6 +46,7 @@ export function NumField(props: {
   return (
     <span className="numfield">
       <input
+        aria-label={props.label} aria-invalid={err ? true : undefined}
         data-testid={props.testid} type="text" inputMode="decimal" value={text} disabled={props.disabled} autoFocus={props.autoFocus}
         style={{ width: props.width ?? 72 }} className={err ? "invalid" : ""} title={err ?? ""}
         onFocus={(e) => { focused.current = true; cancelled.current = false; e.target.select(); }}
@@ -73,7 +76,7 @@ export function NumField(props: {
         }}
       />
       {props.unit && <span className="unit">{props.unit}</span>}
-      {err && <span className="err-inline">{err}</span>}
+      {err && <span className="err-inline" role="alert" data-testid={props.testid ? `${props.testid}-err` : undefined}>{err}</span>}
     </span>
   );
 }

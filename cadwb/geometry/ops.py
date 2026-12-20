@@ -501,7 +501,23 @@ def op_import_probe(data: bytes, fmt: str) -> dict[str, Any]:
     return probe(data, fmt)
 
 
-OPS = {"islands": op_islands, "split_plan": op_split_plan, "orientations": op_orientations, "ref_candidates": op_ref_candidates, "calibration": op_calibration, "import_probe": op_import_probe, "motion": op_motion, "kinematics": op_kinematics, "build": op_build, "report": op_report, "metrics": op_metrics, "export": op_export, "testfit": op_testfit,
+def op_finding(model_data: dict[str, Any], motion: str, part: str, q: float, phase: str | None = None,
+               tol_min: float | None = None, tol_source: str | None = None) -> dict[str, Any]:
+    from .probe import SLIDE_FIT_MIN, analyze_finding
+    model, mb = _get(model_data)
+    return analyze_finding(model, mb.env, mb, motion, part, float(q), phase,
+                           SLIDE_FIT_MIN if tol_min is None else float(tol_min), tol_source or "Richtwert FDM-Gleitpassung")
+
+
+def op_probe(model_data: dict[str, Any], motion: str, q: float, phase: str | None, parts: list[str], center: list[float],
+             size: float, out_dir: str, revision: str, info: dict[str, Any], root: str | None = None) -> dict[str, Any]:
+    from .probe import export_probe, probe_bodies
+    model, mb = _get(model_data)
+    bodies = probe_bodies(model, mb.env, mb, motion, float(q), phase, parts, center, float(size))
+    return export_probe(Path(out_dir), revision, bodies, info, root=Path(root) if root else None)
+
+
+OPS = {"finding": op_finding, "probe": op_probe, "islands": op_islands, "split_plan": op_split_plan, "orientations": op_orientations, "ref_candidates": op_ref_candidates, "calibration": op_calibration, "import_probe": op_import_probe, "motion": op_motion, "kinematics": op_kinematics, "build": op_build, "report": op_report, "metrics": op_metrics, "export": op_export, "testfit": op_testfit,
        "selector": op_selector, "sketch_refs": op_sketch_refs, "measure": op_measure, "pins": op_pins, "printcheck": op_printcheck, "print_stl": op_print_stl, "ping": op_ping, "sleep": op_sleep}
 
 

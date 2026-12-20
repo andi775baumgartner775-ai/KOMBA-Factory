@@ -27,6 +27,7 @@ export function AssemblyPanel(props: { model: any; build: any; commit: Commit; v
   const [playing, setPlaying] = useState(false);
   const [slow, setSlow] = useState(false);
   const [dir, setDir] = useState(1);
+  const [findKey, setFindKey] = useState(0);
   const fail = (e: unknown) => { if (e instanceof ApiFailure) setErrors(e.errors); else throw e; };
   const kinTimer = useRef<number | null>(null);
 
@@ -147,6 +148,8 @@ export function AssemblyPanel(props: { model: any; build: any; commit: Commit; v
           <div className="muted">{res.method}. Gültig für die Geometrie dieser Revision.</div>
         </div>
       </div>}
+      {res && f && <FindingNew res={res} frame={f} onDone={() => setFindKey(findKey + 1)} />}
+      <Findings key={findKey} />
       <Errors errors={errors} />
     </div>
   );
@@ -244,6 +247,83 @@ function AsmForm(props: { kind: "joint" | "instance" | "group" | "motion"; model
         <Row label="Rückhub"><label><input type="checkbox" checked={ret} onChange={(e) => setRet(e.target.checked)} /> mitprüfen</label></Row>
       </>}
       <div className="btnrow"><button onClick={() => props.onDone()}>Abbrechen</button><button className="primary" data-testid="asm-ok" onClick={ok}>Anlegen</button></div>
+    </div>
+  );
+}
+
+// Leitfall 3 (D-10): Beobachtung -> Hypothese (berechnet/vermutet) -> Beleg (Messung, Probekörper, Variantenvergleich) -> bestätigt/widerlegt.
+const STATUS_DE: Record<string, string> = { beobachtung: "Beobachtung", hypothese: "Hypothese", bestaetigt: "bestätigte Ursache", widerlegt: "widerlegt" };
+
+function FindingNew(props: { res: any; frame: any; onDone: () => void }) {
+  const moving: string[] = props.res.moving ?? [];
+  const [part, setPart] = useState(moving[0] ?? "");
+  const [text, setText] = useState("");
+  const [errors, setErrors] = useState<ApiError[]>([]);
+  const [busy, setBusy] = useState(false);
+  return (
+    <div className="finding-new" data-testid="finding-new">
+      <b>Befund an dieser Stellung</b> <span className="muted small">{props.frame.phase} · {props.res.joint} = {props.frame.q} {props.res.unit}</span>
+      <Row label="Teil"><select data-testid="finding-part" value={part} onChange={(e) => setPart(e.target.value)}>{moving.map((m) => <option key={m}>{m}</option>)}</select></Row>
+      <Row label="Beobachtung"><input data-testid="finding-text" placeholder="z. B. klemmt beim Rückhub" value={text} onChange={(e) => setText(e.target.value)} /></Row>
+      <div className="btnrow"><button data-testid="finding-add" disabled={busy || !text.trim() || !part} onClick={async () => {
+        setBusy(true); setErrors([]);
+        try { await api.post("/api/findings", { part, motion: props.res.motion, q: props.frame.q, phase: props.frame.phase, observation: text }); setText(""); props.onDone(); }
+        catch (e) { if (e instanceof ApiFailure) setErrors(e.errors); } finally { setBusy(false); }
+      }}>{busy ? "Analysiere…" : "Befund festhalten"}</button></div>
+      <Errors errors={errors} />
+    </div>
+  );
+}
+
+function Findings() {
+  const [list, setList] = useState<any[]>([]);
+  const [errors, setErrors] = useState<ApiError[]>([]);
+  const load = () => api.get("/api/findings").then((r) => setList(r.findings)).catch(() => undefined);
+  useEffect(() => { load(); }, []);
+  const act = async (id: string, body: any) => { setErrors([]); try { await api.post(`/api/findings/${id}`, body); await load(); } catch (e) { if (e instanceof ApiFailure) setErrors(e.errors); } };
+  if (!list.length) return null;
+  return (
+    <div className="findings" data-testid="findings">
+      <div className="panel-h">Befunde</div>
+      {list.map((f) => <FindingCard key={f.id} f={f} act={(b) => act(f.id, b)} />)}
+      <Errors errors={errors} />
+    </div>
+  );
+}
+
+function FindingCard(props: { f: any; act: (b: any) => Promise<void> }) {
+  const f = props.f, an = f.analysis;
+  const [mv, setMv] = useState(""), [mw, setMw] = useState("Spiel (Fühlerlehre)");
+  const [cause, setCause] = useState("");
+  const [ev, setEv] = useState<string[]>([]);
+  const [prop, setProp] = useState("");
+  const evidence = [...f.measurements.map((m: any) => ({ id: m.id, label: `${m.what}: ${m.value} ${m.unit}` })),
+    ...f.comparisons.map((c: any) => ({ id: c.id, label: `Vergleich ${c.against}: ${c.before.clearance_mm} → ${c.after.clearance_mm} mm` }))];
+  return (
+    <div className={"finding st-" + f.status} data-testid={`finding-${f.id}`}>
+      <div><span className="chip" data-testid={`finding-status-${f.id}`}>{STATUS_DE[f.status] ?? f.status}</span> <b>{f.part}</b> · {f.position.phase} bei {f.position.q} {an.unit} · {f.revision}</div>
+      <div className="small">Beobachtung: „{f.observation.text}“</div>
+      <div className="small muted">Druckprofil: {[f.profile.machine, f.profile.process, f.profile.filament].filter(Boolean).join(" · ") || "nicht gewählt"}{f.profile.layer_height ? ` · Schicht ${f.profile.layer_height} mm` : ""}</div>
+      {f.hypotheses.map((h: any, i: number) => <div key={i} className="small" data-testid={`finding-hyp-${f.id}`}><span className={h.kind === "berechnet" ? "bad" : "warn"}>{h.kind === "berechnet" ? "Berechnet" : "Vermutet"}:</span> {h.text}</div>)}
+      <div className="small">Arbeitsspiel {an.clearance_mm.toFixed(3)} mm ({an.pair.join(" ↔ ")}) · engstes am Hub {an.stroke_min.clearance_mm.toFixed(3)} mm bei {an.stroke_min.q} ({an.stroke_min.phase}) · Grenze {an.tolerance.min_mm} mm ({an.tolerance.source})</div>
+      {an.layer && <div className="small" data-testid={`finding-layer-${f.id}`}>Schichtrichtung: {an.layer.text}</div>}
+      {f.probes.map((p: any, i: number) => <div key={i} className="small good" data-testid={`finding-probe-${f.id}`}>Probekörper: exports/{p.dir} ({p.files.join(", ")})</div>)}
+      {f.measurements.map((m: any) => <div key={m.id} className="small">Messung: {m.what} = {m.value} {m.unit}{m.nominal != null ? ` (Soll ${m.nominal})` : ""}</div>)}
+      {f.comparisons.map((c: any) => <div key={c.id} className="small" data-testid={`finding-cmp-${f.id}`}>Vergleich mit {c.against}: Spiel {c.before.clearance_mm} → <b>{c.after.clearance_mm} mm</b>, {c.after.cause_kind === "berechnet" ? "Ursache bleibt" : "geometrisch frei"}{c.same_conditions ? " · gleiche Randbedingungen" : " · Profil abweichend"}</div>)}
+      {f.decision && <div className="small"><b>{f.status === "bestaetigt" ? "Bestätigt" : "Widerlegt"}:</b> {f.decision.cause}</div>}
+      {f.status !== "bestaetigt" && f.status !== "widerlegt" && <div className="finding-acts">
+        <button data-testid={`finding-probe-btn-${f.id}`} onClick={() => props.act({ action: "probe" })}>Probekörper (nur diese Stelle)</button>
+        <span className="row"><input value={mw} onChange={(e) => setMw(e.target.value)} aria-label="Messgröße" />
+          <input data-testid={`finding-mv-${f.id}`} value={mv} onChange={(e) => setMv(e.target.value)} placeholder="mm" aria-label="Messwert" style={{ width: 60 }} />
+          <button data-testid={`finding-measure-${f.id}`} disabled={!mv.trim()} onClick={async () => { await props.act({ action: "measure", what: mw, value: Number(mv.replace(",", ".")), unit: "mm" }); setMv(""); }}>Messwert</button></span>
+        <span className="row"><input value={prop} onChange={(e) => setProp(e.target.value)} placeholder="Vorschlag-ID (leer = aktueller Stand)" aria-label="Variante" data-testid={`finding-prop-${f.id}`} />
+          <button data-testid={`finding-compare-${f.id}`} onClick={() => props.act({ action: "compare", proposal: prop.trim() || undefined })}>Variante vergleichen</button></span>
+        {evidence.length > 0 && <div className="small">Beleg: {evidence.map((e) => <label key={e.id}><input type="checkbox" checked={ev.includes(e.id)} data-testid={`finding-ev-${e.id}`}
+          onChange={(x) => setEv(x.target.checked ? [...ev, e.id] : ev.filter((y) => y !== e.id))} /> {e.label} </label>)}</div>}
+        <span className="row"><input data-testid={`finding-cause-${f.id}`} value={cause} onChange={(e) => setCause(e.target.value)} placeholder="Ursache / Begründung" aria-label="Ursache" />
+          <button data-testid={`finding-confirm-${f.id}`} disabled={!ev.length || !cause.trim()} title="Nur mit Messwert oder Variantenvergleich als Beleg" onClick={() => props.act({ action: "confirm", cause, evidence: ev })}>Bestätigen</button>
+          <button data-testid={`finding-refute-${f.id}`} disabled={!ev.length || !cause.trim()} onClick={() => props.act({ action: "refute", cause, evidence: ev })}>Verwerfen</button></span>
+      </div>}
     </div>
   );
 }

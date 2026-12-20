@@ -1,26 +1,11 @@
 [
  {
-  "id": "A04",
-  "name": "Deckel pinnen, Spiel 0,25 vorschlagen, prüfen, verwerfen",
+  "id": "ARCH-07-UI",
+  "name": "v1-Projekt: schreibgeschützt mit Hinweis, Vorprüfung, Übernahme als Kopie, Original unverändert",
   "status": "pass",
-  "ms": 7737,
+  "ms": 13078,
   "detail": {
-   "rim_new": [
-    75.5,
-    45.5
-   ],
-   "proposal": "p-20261220-161604-885f"
-  }
- },
- {
-  "id": "B-18",
-  "name": "Abnahme B: Pin + Strg-Auswahl + Leertaste an Geisto (lokales Ersatzmodell) und externer CLI-Agent am selben Pin; Mensch ändert Maß -> beide veraltet; neuer Vorschlag angenommen + Undo; Autonom: Konflikt vorab, zwei Varianten, Vergleich",
-  "status": "pass",
-  "ms": 26249,
-  "detail": {
-   "varianten": " Variante A: Außenmaß vergrößernVariante B: Wand dünnerinner_w76 → 8076 → 80rim_in_w72,4 → 76,472,4 → 76,4rim_out_w75,6 → 79,675,6 → 79,6width80 → 8480 → 82inner_d–51 → 53rim_in_d–47,4 → 49,4rim_off–2",
-   "ergebnis": "Ergebnis (Bewertung der App, nicht des Modells): nicht belegt",
-   "modellaufrufe": 10
+   "info": "Übernommen als Kopie „Altprojekt (Factory)“. Original unverändert: C:\\Users\\andi7\\AppData\\Local\\Temp\\cadwb-e2e-nEn24l\\Al"
   }
  }
 ]

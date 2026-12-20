@@ -202,3 +202,51 @@ def test_static_collision_includes_instances():
     rep = op_report(d)
     ids = {c["id"]: c["status"] for c in rep["checks"] if c["id"].startswith("collision")}
     assert ids.get("collision.a.b_2") == "fail"
+
+
+# ------------------------------------------------------------ Leitfall 3: klemmende Führung (D-10)
+def rail_model(gap=0.1, print_rot=None):
+    """Schlitten 10 breit in einem Kanal; rechte Wange mit Spiel `gap`, ab X=40 eine Verengung (Grat) auf 0,1 mm."""
+    parts = [box("bett", (100, 30, 3)), box("wange_l", (100, 3, 8), at=(0, 2, 3)),
+             box("wange_r", (100, 3, 8), at=(0, 15 + gap, 3)), box("grat", (10, 0.4, 8), at=(40, 15 + gap - 0.4, 3)),
+             box("schlitten", (10, 10, 6), at=(0, 5, 3), **({"print_pose": {"rotation": print_rot}} if print_rot else {}))]
+    return M(parts, {"joints": [{"id": "lauf", "type": "prismatic", "parent": "bett", "child": "schlitten", "axis": "X", "min": 0, "max": 80}],
+                     "motions": [{"id": "hub", "joint": "lauf", "start": 0, "end": 80, "steps": 40,
+                                  "pairs": [["schlitten", "wange_r"], ["schlitten", "grat"]]}]})
+
+
+def test_finding_separates_computed_cause_from_suspected_friction_and_layer_direction():
+    from cadwb.geometry.ops import op_finding
+    # Rückhub bei X=44: Grat lässt nur 0,1 mm -> berechnete Ursache (unter Toleranzgrenze)
+    r = op_finding(rail_model(gap=0.5), "hub", "schlitten", 44, "zurück")
+    assert r["position"]["phase"] == "zurück" and r["position"]["q"] == pytest.approx(44)
+    assert r["cause_kind"] == "berechnet" and r["pair"] == ["schlitten", "grat"] and r["clearance_mm"] == pytest.approx(0.1, abs=1e-6)
+    assert r["tolerance"]["min_mm"] == pytest.approx(0.2) and "Toleranzgrenze" in r["cause"]
+    assert r["stroke_min"]["clearance_mm"] == pytest.approx(0.1, abs=1e-6)
+    assert r["layer"]["verdict"] == "eben" and r["layer"]["part"] == "schlitten"   # liegend gedruckt: Gleiten in der Schichtebene
+    # Stellung X=10: geometrisch frei (0,5 mm) -> nur Vermutung (Reibung), Engstelle des Hubs bleibt sichtbar
+    r2 = op_finding(rail_model(gap=0.5), "hub", "schlitten", 10, "zurück")
+    assert r2["cause_kind"] == "vermutet" and r2["clearance_mm"] == pytest.approx(0.5, abs=1e-6) and "Messung" in r2["cause"]
+    assert r2["stroke_min"]["clearance_mm"] == pytest.approx(0.1, abs=1e-6) and r2["stroke_min"]["pair"] == ["schlitten", "grat"]
+    # Schlitten stehend gedruckt (X wird zu Z): Gleiten quer über die Schichtkanten
+    r3 = op_finding(rail_model(gap=0.5, print_rot=[0, -90, 0]), "hub", "schlitten", 10, "zurück")
+    assert r3["layer"]["verdict"] == "quer", r3["layer"]
+    # Eigene Toleranzgrenze aus dem Spieltest: 0,05 mm -> Grat gilt nicht mehr als berechnete Ursache
+    r4 = op_finding(rail_model(gap=0.5), "hub", "schlitten", 44, "zurück", tol_min=0.05, tol_source="Spieltest 2026-12")
+    assert r4["cause_kind"] == "vermutet" and r4["tolerance"]["source"] == "Spieltest 2026-12"
+
+
+def test_probe_cuts_only_the_region_in_print_pose(tmp_path):
+    from cadwb.geometry.ops import op_probe
+    m = rail_model(gap=0.5)
+    f = __import__("cadwb.geometry.ops", fromlist=["op_finding"]).op_finding(m, "hub", "schlitten", 44, "zurück")
+    c = [(a + b) / 2 for a, b in zip(f["p1"], f["p2"])]
+    r = op_probe(m, "hub", 44, "zurück", ["schlitten", "grat"], c, 16, str(tmp_path / "probe"), "r1", {"finding": "f1"})
+    files = {b["part"]: b for b in r["bodies"]}
+    assert set(files) == {"schlitten", "grat"} and r["finding"] == "f1"
+    assert all((tmp_path / "probe" / b["file"]).stat().st_size > 84 for b in r["bodies"])
+    # Ausschnitt kleiner als die Teile: Schlitten 10x10x6 -> höchstens 10 x 10 x 6, Grat 10 x 0,4 x 8 -> Länge auf 16 begrenzt
+    assert max(files["schlitten"]["size"]) <= 10 + 1e-6 and files["grat"]["size"][0] <= 10 + 1e-6
+    assert files["schlitten"]["volume"] < 600 and files["schlitten"]["volume"] > 0
+    with pytest.raises(Exception):
+        op_probe(m, "hub", 44, "zurück", ["wange_l"], c, 6, str(tmp_path / "leer"), "r1", {})

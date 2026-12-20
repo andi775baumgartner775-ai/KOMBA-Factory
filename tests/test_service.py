@@ -82,7 +82,8 @@ def test_changes_token_for_live_ui(svc):
     cli = TestClient(c.app, base_url=BASE, headers={"X-CAD-Token": st.cli_token})
     s0 = c.get("/api/state").json()
     t0 = c.get("/api/changes").json()["data"]
-    assert t0 == s0["data"]["changes"] and t0["revision"] == s0["revision"]
+    assert {k: t0[k] for k in s0["data"]["changes"]} == s0["data"]["changes"] and t0["revision"] == s0["revision"]
+    assert t0["tasks"]["slice"] == "leer" and t0["print"] is None, "DES-09/10: laufende Aufgaben, Druckstatus ohne Rechnen"
     assert c.get("/api/changes").json()["data"] == t0, "ohne Änderung stabil"
     assert cli.get("/api/changes").status_code == 200, "auch für Agenten lesbar"
     r = cli.post("/api/proposals", json={"base_revision": t0["revision"], "summary": "Spiel",
@@ -275,3 +276,152 @@ def test_cli_does_not_fill_recent_list(tmp_path):
                          capture_output=True, text=True, encoding="utf-8", timeout=120)
     assert out.returncode == 0
     assert paths.list_recent() == []
+
+
+def _tree_digest(root):
+    import hashlib
+    out = {}
+    for f in sorted(root.rglob("*")):
+        if f.is_file():
+            out[str(f.relative_to(root))] = hashlib.sha256(f.read_bytes()).hexdigest()
+    return out
+
+
+def test_v1_project_migration_via_copy_precheck_and_way_back(tmp_path, worker, monkeypatch):
+    """ARCH-07/18: v1-Projekt öffnet nur lesend, Übernahme über Kopie mit Vor-/Nachprüfung, Original bleibt; Abbruch aufgeräumt."""
+    import shutil as _sh
+    monkeypatch.setenv("CADWB_DEBUG", "1")
+    root = create_project(tmp_path / "Gehäuse v1", "enclosure")
+    _sh.rmtree(root / ".cad")  # so sieht ein v1-Projekt der CAD Workbench aus: keine Factory-Kennung
+    before = _tree_digest(root)
+    st = State(worker, PORT)
+    st.guard_legacy = True  # wie der Launcher der App
+    st.open_project(root)
+    c = TestClient(create_app(st), base_url=BASE)
+    assert c.get(f"/launch?k={st.launch_key}", follow_redirects=False).status_code == 303
+    c.headers.update({"X-CAD-UI": "1"})
+    s = c.get("/api/state").json()["data"]["project"]
+    assert s["legacy"] and s["read_only"] and "Kopie" in s["read_only_reason"]
+    r = c.post("/api/commands", json={"base_revision": c.get("/api/state").json()["revision"], "commands": [{"op": "set_parameter", "id": "depth", "value": 55}]})
+    assert r.json()["errors"][0]["code"] == "READ_ONLY"
+    r = c.post("/api/annotations", json={"action": "add_pin", "pin": {"part": "case", "point": [0, 0, 0], "normal": [0, 0, 1], "comment": "x"}}).json()
+    assert r["errors"][0]["code"] == "READ_ONLY", r
+    assert _tree_digest(root) == before, "Öffnen und abgewiesene Änderungen verändern das Original nicht"
+    # Vorprüfung: nur lesen
+    pre = c.post("/api/project/migrate/check", json={}).json()["data"]
+    assert pre["ok"] and set(pre["parts"]) == {"case", "lid"} and pre["target"].endswith("Gehäuse v1 (Factory)")
+    # Abgebrochene frühere Übernahme (z. B. Stromausfall) liegt als Zwischenordner herum
+    stale = tmp_path / "Gehäuse v1 (Factory).übernahme-läuft"
+    stale.mkdir()
+    (stale / ".komba-uebernahme").write_text("x", encoding="utf-8")
+    (stale / "model.json").write_text("{kaputt", encoding="utf-8")
+    r = c.post("/api/project/migrate", json={}).json()
+    assert r["ok"], r
+    d = r["data"]
+    assert d["report"]["cleaned_interrupted"] and d["report"]["post_check"]["identical"] and not stale.exists()
+    tgt = tmp_path / "Gehäuse v1 (Factory)"
+    assert d["path"] == str(tgt) and (tgt / ".cad" / "factory.json").exists() and (tgt / ".cad" / "migration.json").exists()
+    s2 = c.get("/api/state").json()
+    assert not s2["data"]["project"]["read_only"] and s2["data"]["project"]["name"] == "Gehäuse v1 (Factory)"
+    r = c.post("/api/commands", json={"base_revision": s2["revision"], "commands": [{"op": "set_parameter", "id": "depth", "value": 55}]})
+    assert r.json()["ok"], r.text
+    assert _tree_digest(root) == before, "Rückweg: Original unverändert"
+    # Ziel existiert -> Vorprüfung meldet Konflikt, nichts wird kopiert
+    st.open_project(root)
+    pre2 = c.post("/api/project/migrate/check", json={"target": str(tgt)}).json()["data"]
+    assert not pre2["ok"] and pre2["errors"][0]["code"] == "TARGET_EXISTS"
+    # Ausdrückliche Freigabe am Ort: Sicherung der v1-Dateien, danach schreibbar
+    a = c.post("/api/project/adopt").json()
+    assert a["ok"], a
+    bak = root / ".cad" / Path(a["data"]["backup"]).name
+    assert (bak / "model.json").read_bytes() == (tmp_path / "Gehäuse v1" / "model.json").read_bytes()
+    s3 = c.get("/api/state").json()
+    assert not s3["data"]["project"]["read_only"]
+    r = c.post("/api/commands", json={"base_revision": s3["revision"], "commands": [{"op": "set_parameter", "id": "depth", "value": 56}]})
+    assert r.json()["ok"], r.text
+    st.project.close()
+
+
+def templates_plate():
+    from cadwb.core import templates
+    return templates.plate()
+
+
+def test_newer_format_opens_read_only_and_nothing_is_written(tmp_path, worker, monkeypatch):
+    """ARCH-08: unbekanntes neueres Format -> schreibgeschützt; weder Modell noch Anmerkungen/Historie werden geschrieben."""
+    monkeypatch.setenv("CADWB_DEBUG", "1")
+    root = create_project(tmp_path / "Neu", "plate")
+    d = json.loads((root / "model.json").read_text(encoding="utf-8"))
+    d["schema_version"] = 7
+    (root / "model.json").write_text(json.dumps(d), encoding="utf-8")
+    before = _tree_digest(root)
+    st = State(worker, PORT)
+    st.open_project(root)
+    c = TestClient(create_app(st), base_url=BASE)
+    assert c.get(f"/launch?k={st.launch_key}", follow_redirects=False).status_code == 303
+    c.headers.update({"X-CAD-UI": "1"})
+    s = c.get("/api/state").json()["data"]["project"]
+    assert s["read_only"] and "7" in s["read_only_reason"] and not s["legacy"]
+    r = c.post("/api/annotations", json={"action": "add_pin", "pin": {"part": "plate", "point": [0, 0, 0], "normal": [0, 0, 1], "comment": "x"}}).json()
+    assert r["errors"][0]["code"] == "READ_ONLY"
+    r = c.post("/api/commands", json={"base_revision": "r0", "commands": [{"op": "set_parameter", "id": "width", "value": 90}]}).json()
+    assert not r["ok"]
+    import shutil as _sh
+    (root / ".cad" / "history").mkdir(parents=True, exist_ok=True)
+    _sh.copy2(tmp_path / "Neu" / "model.json", root / ".cad" / "history" / "alt.json")
+    (root / ".cad" / "history" / "alt.json").write_text(json.dumps(templates_plate()), encoding="utf-8")
+    before = _tree_digest(root)
+    assert c.post("/api/restore").json()["errors"][0]["code"] == "READ_ONLY", "neueres Format nie durch älteren Stand ersetzen"
+    assert _tree_digest(root) == before
+    st.project.close()
+
+
+def test_leitfall3_finding_probe_measure_compare_confirm(tmp_path, worker, monkeypatch):
+    """D-10: Befund an Teil/Revision/Stellung/Profil; Hypothese berechnet; Probekörper nur am Ort; bestätigt nur mit Beleg; Variante verglichen."""
+    from tests.test_assembly import rail_model
+    monkeypatch.setenv("CADWB_DEBUG", "1")
+    root = create_project(tmp_path / "Führung", "empty")
+    (root / "model.json").write_text(json.dumps(rail_model(gap=0.5)), encoding="utf-8")
+    st = State(worker, PORT)
+    st.open_project(root)
+    c = TestClient(create_app(st), base_url=BASE)
+    assert c.get(f"/launch?k={st.launch_key}", follow_redirects=False).status_code == 303
+    c.headers.update({"X-CAD-UI": "1"})
+    rev0 = c.get("/api/state").json()["revision"]
+    r = c.post("/api/findings", json={"part": "schlitten", "motion": "hub", "q": 44, "phase": "zurück",
+                                      "observation": "Schlitten klemmt beim Rückhub etwa in der Mitte"}).json()
+    assert r["ok"], r
+    f = r["data"]
+    assert f["revision"] == rev0 and f["position"] == {"index": f["position"]["index"], "q": 44.0, "phase": "zurück"}
+    assert set(f["profile"]) >= {"machine", "process", "filament", "fingerprint", "state"}
+    assert f["status"] == "hypothese" and f["hypotheses"][0]["kind"] == "berechnet" and f["analysis"]["pair"] == ["schlitten", "grat"]
+    assert f["observation"]["text"].startswith("Schlitten klemmt")
+    # Agent darf lesen, aber keinen Befund anlegen oder bestätigen
+    cli = TestClient(c.app, base_url=BASE, headers={"X-CAD-Token": st.cli_token})
+    assert cli.get("/api/findings").json()["data"]["findings"][0]["id"] == f["id"]
+    assert cli.post(f"/api/findings/{f['id']}", json={"action": "measure", "value": 0.05}).status_code == 403
+    # Ohne Beleg nicht bestätigen
+    r = c.post(f"/api/findings/{f['id']}", json={"action": "confirm", "cause": "Grat", "evidence": []}).json()
+    assert r["errors"][0]["code"] == "PRECONDITION_FAILED"
+    # Probekörper nur für den fraglichen Bereich
+    r = c.post(f"/api/findings/{f['id']}", json={"action": "probe", "size": 16}).json()
+    assert r["ok"], r
+    pr = r["data"]["probes"][0]
+    d = root / "exports" / pr["dir"]
+    assert sorted(pr["files"]) == ["probe_grat.stl", "probe_schlitten.stl"] and all((d / x).exists() for x in pr["files"])
+    man = json.loads((d / "manifest.json").read_text(encoding="utf-8"))
+    assert man["finding"] == f["id"] and man["position"]["phase"] == "zurück"
+    # Messwert am Probekörper, dann bestätigen
+    r = c.post(f"/api/findings/{f['id']}", json={"action": "measure", "what": "Spiel am Grat (Fühlerlehre)", "value": 0.0, "nominal": 0.1}).json()
+    mid = r["data"]["measurements"][0]["id"]
+    r = c.post(f"/api/findings/{f['id']}", json={"action": "confirm", "cause": "Grat verengt Kanal auf 0,1 mm, gedruckt 0", "evidence": [mid]}).json()
+    assert r["data"]["status"] == "bestaetigt" and r["data"]["decision"]["evidence"] == [mid]
+    # Nächste Variante: Grat entfernen als Vorschlag, mit gleicher Stellung/Toleranz vergleichen
+    cmds = [{"op": "update_feature", "part": "grat", "id": "b", "set": {"size": [10, 0.1, 8], "at": [40, 15.4, 3]}}]
+    pr2 = c.post("/api/proposals", json={"base_revision": rev0, "summary": "Grat schmaler", "commands": cmds}).json()
+    assert pr2["ok"], pr2
+    r = c.post(f"/api/findings/{f['id']}", json={"action": "compare", "proposal": pr2["data"]["id"]}).json()
+    cmp_ = r["data"]["comparisons"][0]
+    assert cmp_["before"]["clearance_mm"] == pytest.approx(0.1, abs=1e-6) and cmp_["after"]["clearance_mm"] == pytest.approx(0.4, abs=1e-6)
+    assert cmp_["after"]["cause_kind"] == "vermutet" and cmp_["same_conditions"] is True
+    st.project.close()
