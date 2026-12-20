@@ -103,7 +103,7 @@ def test_mcp_stdio_end_to_end(tmp_path):
         s, err = c.tool("schichten_berechnen")
         assert err and s["errors"][0]["code"] in ("PROFILE_MISSING", "ENGINE_MISSING")
         q, err = c.tool("schnellpruefung")
-        assert not err and q["data"]["threshold_deg"] is None and "inseln" in q["data"]["unchecked"]
+        assert not err and q["data"]["threshold_deg"] is None and "duenne_waende" in q["data"]["unchecked"]
     finally:
         c.close()
     # Zwischen den Aufrufen hält der MCP-Server keine Projektsperre: die App kann das Projekt öffnen

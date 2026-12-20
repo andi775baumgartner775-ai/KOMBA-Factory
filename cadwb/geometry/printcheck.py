@@ -24,14 +24,14 @@ BED_TOL = 0.05  # mm: Dreiecke so nah an der tiefsten Stelle gelten als Auflage
 
 CATEGORIES = {
     "auflage": "Auflage auf dem Druckbett",
-    "ueberhang": "Überhang unter Profilschwelle (Stütze oder Brücke nötig)",
+    "ueberhang": "Überhang unter Profilschwelle (Stütze nötig)",
     "grenzwertig": "Überhang nahe der Profilschwelle (bis +15°)",
+    "bruecke": "Brücke: waagrechte Unterseite, an zwei gegenüberliegenden Seiten aufliegend",
+    "zu_duenn": "Wand dünner als eine Linienbreite (Engine lässt sie weg oder füllt sie nicht)",
+    "duenn": "Wand dünner als zwei Linienbreiten (nur eine Wandlinie)",
 }
-UNCHECKED = [
-    {"id": "duenne_waende", "label": "Dünne Wände", "reason": "Schnellprüfung misst keine Wanddicken; Schichtberechnung zeigt Lücken"},
-    {"id": "inseln", "label": "Freie Inseln", "reason": "Erst in den Schichtdaten der Engine erkennbar"},
-    {"id": "bruecken", "label": "Brücken", "reason": "Schnellprüfung unterscheidet Brücke und Überhang nicht; Engine weist Brücken aus"},
-]
+UNCHECKED_WALLS = {"id": "duenne_waende", "label": "Dünne Wände", "reason": "Ohne Prozessprofil keine Linienbreite bekannt (keine eigene Annahme)"}
+UNCHECKED = [UNCHECKED_WALLS]
 
 
 def _b64u32(a: np.ndarray) -> str:
@@ -91,9 +91,149 @@ def part_printcheck(mesh: dict[str, Any], prn: np.ndarray, threshold_deg: float 
     return out
 
 
+def _ray_thickness(wp: np.ndarray, idx: np.ndarray, maxd: float, max_samples: int = 20000) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Wanddicke an Dreiecksmittelpunkten: Strahl nach innen bis zur Gegenseite (nur bis maxd gesucht).
+
+    Liefert (Dreiecksindex, Dicke, Treffer-Dreieck) für Dicken < maxd. Ohne externe Bibliothek: Kandidaten über
+    Hüllquader des kurzen Strahls, dann Möller-Trumbore nur für diese Paare."""
+    c = wp[idx]
+    n = np.cross(c[:, 1] - c[:, 0], c[:, 2] - c[:, 0])
+    ln = np.linalg.norm(n, axis=1)
+    ok = ln > 1e-12
+    nn = np.zeros_like(n)
+    nn[ok] = n[ok] / ln[ok, None]
+    cen = c.mean(axis=1)
+    cand = np.nonzero(ok)[0]
+    if len(cand) > max_samples:
+        cand = cand[np.linspace(0, len(cand) - 1, max_samples).astype(np.int64)]
+    tmin, tmax = c.min(axis=1), c.max(axis=1)
+    res_i, res_d, res_h = [], [], []
+    eps = 1e-4
+    for k in range(0, len(cand), 384):
+        ii = cand[k:k + 384]
+        o = cen[ii] - nn[ii] * eps
+        d = -nn[ii]
+        e = o + d * maxd
+        lo, hi = np.minimum(o, e) - 1e-6, np.maximum(o, e) + 1e-6
+        m = np.all((tmin[None, :, :] <= hi[:, None, :]) & (tmax[None, :, :] >= lo[:, None, :]), axis=2)
+        m[np.arange(len(ii)), ii] = False
+        si, ti = np.nonzero(m)
+        if not len(si):
+            continue
+        O, D = o[si], d[si]
+        v0, v1, v2 = c[ti, 0], c[ti, 1], c[ti, 2]
+        e1, e2 = v1 - v0, v2 - v0
+        pv = np.cross(D, e2)
+        det = np.einsum("ij,ij->i", e1, pv)
+        good = np.abs(det) > 1e-14
+        inv = np.zeros_like(det)
+        inv[good] = 1.0 / det[good]
+        tv = O - v0
+        u = np.einsum("ij,ij->i", tv, pv) * inv
+        qv = np.cross(tv, e1)
+        v = np.einsum("ij,ij->i", D, qv) * inv
+        t = np.einsum("ij,ij->i", e2, qv) * inv
+        hit = good & (u >= -1e-9) & (v >= -1e-9) & (u + v <= 1 + 1e-9) & (t > 1e-6) & (t < maxd)
+        if not hit.any():
+            continue
+        si, ti, t = si[hit], ti[hit], t[hit]
+        order = np.lexsort((t, si))
+        si, ti, t = si[order], ti[order], t[order]
+        first = np.r_[True, si[1:] != si[:-1]]
+        res_i.append(ii[si[first]]); res_d.append(t[first] + eps); res_h.append(ti[first])
+    if not res_i:
+        z = np.zeros(0, dtype=np.int64)
+        return z, np.zeros(0), z
+    return np.concatenate(res_i), np.concatenate(res_d), np.concatenate(res_h)
+
+
+def _face_of(face_ranges: list[list[int]]) -> np.ndarray:
+    tot = sum(r[1] for r in face_ranges)
+    f = np.zeros(tot, dtype=np.int64)
+    for i, (o, k) in enumerate(face_ranges):
+        f[o:o + k] = i
+    return f
+
+
+def thin_walls(mesh: dict[str, Any], prn: np.ndarray, line_width: float) -> dict[str, Any]:
+    pos = _arr(mesh["positions"], np.float32, 3).astype(np.float64)
+    idx = _arr(mesh["indices"], np.uint32, 3).astype(np.int64)
+    wp = pos @ prn[:3, :3].T + prn[:3, 3]
+    ti, th, hit = _ray_thickness(wp, idx, 2 * line_width)
+    fof = _face_of(mesh["face_ranges"])
+    spots: dict[tuple[int, int], dict[str, Any]] = {}
+    for t, d, h in zip(ti.tolist(), th.tolist(), hit.tolist()):
+        key = tuple(sorted((int(fof[t]), int(fof[h]))))
+        cur = spots.get(key)
+        if cur is None or d < cur["thickness"]:
+            cen = wp[idx[t]].mean(axis=0)
+            spots[key] = {"faces": list(key), "thickness": round(d, 3), "point": [round(float(x), 3) for x in cen]}
+    out = sorted(spots.values(), key=lambda x: x["thickness"])
+    for x in out:
+        x["status"] = "zu_duenn" if x["thickness"] < line_width - 1e-6 else "duenn"
+    tri_zu = ti[th < line_width - 1e-6]
+    tri_du = ti[th >= line_width - 1e-6]
+    return {"spots": out[:50], "tri": {"zu_duenn": np.unique(tri_zu), "duenn": np.setdiff1d(np.unique(tri_du), tri_zu)},
+            "min": round(float(th.min()), 3) if len(th) else None}
+
+
+def find_bridges(solid_print: Any, zmin: float) -> list[dict[str, Any]]:
+    """Waagrechte Unterseiten (Normale -Z, nicht auf dem Bett), deren Rand an mindestens zwei nicht
+    benachbarten Kanten auf Material darunter liegt. Spannweite = kleinster Abstand solcher Kanten."""
+    from build123d import Vector as B3V
+    out = []
+    d = 0.3
+    for fi, f in enumerate(solid_print.faces()):
+        try:
+            if f.geom_type.name != "PLANE":
+                continue
+            nrm = f.normal_at()
+            if nrm.Z > -0.999:
+                continue
+            z = f.center().Z
+            if z <= zmin + BED_TOL:
+                continue
+            edges = list(f.outer_wire().edges())
+            sup = []
+            for e in edges:
+                m = e.position_at(0.5)
+                t = e.tangent_at(0.5)
+                perp = B3V(t.Y, -t.X, 0)
+                if perp.length < 1e-9:
+                    continue
+                perp = perp.normalized()
+                a, b = m + perp * d, m - perp * d
+                out_pt = a if f.distance_to(a) > f.distance_to(b) else b
+                q = B3V(out_pt.X, out_pt.Y, z - d)
+                if solid_print.is_inside(q):
+                    sup.append(e)
+            if len(edges) == 1 and sup:
+                bb = f.bounding_box()
+                span = min(bb.size.X, bb.size.Y)
+                out.append({"face": fi, "z": round(z, 3), "span": round(float(span), 2), "art": "umlaufend gestützt",
+                            "area": round(float(f.area), 2), "point": [round(float(v), 3) for v in f.center()]})
+                continue
+            pairs = []
+            for i in range(len(sup)):
+                for j in range(i + 1, len(sup)):
+                    ei, ej = sup[i], sup[j]
+                    vi = {(round(v.X, 4), round(v.Y, 4), round(v.Z, 4)) for v in ei.vertices()}
+                    vj = {(round(v.X, 4), round(v.Y, 4), round(v.Z, 4)) for v in ej.vertices()}
+                    if vi & vj:
+                        continue  # benachbart: Ecke, keine Brücke
+                    pairs.append(float(ei.distance_to(ej)))
+            if pairs:
+                out.append({"face": fi, "z": round(z, 3), "span": round(min(pairs), 2), "art": "zwei Auflager" if len(sup) == 2 else f"{len(sup)} Auflager",
+                            "area": round(float(f.area), 2), "point": [round(float(v), 3) for v in f.center()]})
+        except Exception:  # noqa: BLE001 - eine ungewöhnliche Fläche verhindert die übrige Prüfung nicht
+            continue
+    return out
+
+
 def op_printcheck(model: Any, mb: ModelBuild, tess_cache: dict[Any, Any], threshold_deg: float | None,
-                  limits: dict[str, Any] | None, quality: str = "normal") -> dict[str, Any]:
+                  limits: dict[str, Any] | None, quality: str = "normal", walls: dict[str, Any] | None = None) -> dict[str, Any]:
     parts = {}
+    lw = float(walls["line_width"]) if walls and walls.get("line_width") else None
     for p in model.parts:
         if p.role != "print":
             continue
@@ -106,9 +246,37 @@ def op_printcheck(model: Any, mb: ModelBuild, tess_cache: dict[Any, Any], thresh
         if mesh is None:
             mesh = tessellate_solid(pb.solid, quality)
             tess_cache[tk] = mesh
-        parts[p.id] = {"ok": True, "label": p.label, **part_printcheck(mesh, mb.matrices[p.id]["print"], threshold_deg, limits)}
-    return {"revision": mb.revision, "parts": parts, "categories": CATEGORIES, "unchecked": UNCHECKED,
-            "threshold_deg": threshold_deg, "limits": limits, "kind": "prognose"}
+        prn = mb.matrices[p.id]["print"]
+        res = part_printcheck(mesh, prn, threshold_deg, limits)
+        # Brücken (B-Rep in Drucklage): ihre Dreiecke zählen nicht mehr als Überhang
+        moved = apply_matrix(pb.solid, prn)
+        bridges = find_bridges(moved, res["z_min"])
+        fr = mesh["face_ranges"]
+        btri = np.concatenate([np.arange(fr[b["face"]][0], fr[b["face"]][0] + fr[b["face"]][1]) for b in bridges]) if bridges else np.zeros(0, dtype=np.int64)
+        pos = _arr(mesh["positions"], np.float32, 3).astype(np.float64)
+        idx = _arr(mesh["indices"], np.uint32, 3).astype(np.int64)
+        c = (pos @ prn[:3, :3].T + prn[:3, 3])[idx]
+        area = np.linalg.norm(np.cross(c[:, 1] - c[:, 0], c[:, 2] - c[:, 0]), axis=1) / 2
+        def _set(cat: str, tri: np.ndarray) -> None:
+            res["triangles"][cat] = _b64u32(tri)
+            res["area_mm2"][cat] = round(float(area[tri].sum()), 3)
+            res["count"][cat] = int(len(tri))
+            res["first_z"][cat] = (round(float(c[tri][:, :, 2].min()) - res["z_min"], 3) if len(tri) else None)
+        for cat in ("ueberhang", "grenzwertig"):
+            if cat in res["triangles"]:
+                cur = np.frombuffer(base64.b64decode(res["triangles"][cat]), dtype=np.uint32).astype(np.int64)
+                _set(cat, np.setdiff1d(cur, btri))
+        _set("bruecke", btri)
+        res["bridges"] = bridges
+        if lw:
+            tw = thin_walls(mesh, prn, lw)
+            _set("zu_duenn", tw["tri"]["zu_duenn"])
+            _set("duenn", tw["tri"]["duenn"])
+            res["thin_walls"] = {"spots": tw["spots"], "min_mm": tw["min"], "line_width": lw}
+        parts[p.id] = {"ok": True, "label": p.label, **res}
+    unchecked = [] if lw else [UNCHECKED_WALLS]
+    return {"revision": mb.revision, "parts": parts, "categories": CATEGORIES, "unchecked": unchecked,
+            "threshold_deg": threshold_deg, "limits": limits, "walls": walls, "kind": "prognose"}
 
 
 def write_print_stls(model: Any, mb: ModelBuild, out_dir: Path, parts: list[str] | None) -> dict[str, Any]:

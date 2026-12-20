@@ -236,10 +236,10 @@ def op_pins(model_data: dict[str, Any], pins: list[dict[str, Any]]) -> dict[str,
 
 
 def op_printcheck(model_data: dict[str, Any], threshold_deg: float | None = None,
-                  limits: dict[str, Any] | None = None) -> dict[str, Any]:
+                  limits: dict[str, Any] | None = None, walls: dict[str, Any] | None = None) -> dict[str, Any]:
     from .printcheck import op_printcheck as _pc
     model, mb = _get(model_data)
-    res = _pc(model, mb, _TESS, threshold_deg, limits)
+    res = _pc(model, mb, _TESS, threshold_deg, limits, walls=walls)
     while len(_TESS) > 64:
         _TESS.pop(next(iter(_TESS)))
     return res

@@ -94,14 +94,27 @@ def test_printcheck_known_locations():
     limits = {"area": [[0, 0], [256, 0], [256, 256], [0, 256]], "height": 261.0, "exclude": [], "source": "Test"}
     pc = dispatch("printcheck", {"model_data": md, "threshold_deg": 30.0, "limits": limits})
     k = pc["parts"]["koerper"]
-    # Ausleger 66 + Nase 18 + Brücke 72 + Hohlraumdecke 100 = 256 mm², tiefste Stelle Hohlraumdecke z = 10
-    assert k["area_mm2"]["ueberhang"] == pytest.approx(256.0, abs=1e-6)
-    assert k["first_z"]["ueberhang"] == pytest.approx(10.0)
+    # Unterseiten 256 mm²: Nase 18 (Überhang, z = 12) + Brücken 238 (Ausleger zwischen Säule und Nase 66, Brücke 72,
+    # Hohlraumdecke 100; tiefste z = 10). Die Engine weist an genau diesen Höhen „Bridge“ aus (VERGLEICH_BAMBU.md).
+    assert k["area_mm2"]["ueberhang"] == pytest.approx(18.0, abs=1e-6)
+    assert k["first_z"]["ueberhang"] == pytest.approx(12.0)
+    assert k["area_mm2"]["bruecke"] == pytest.approx(238.0, abs=1e-6) and k["first_z"]["bruecke"] == pytest.approx(10.0)
+    spans = sorted((b["z"], b["span"]) for b in k["bridges"])
+    assert spans == [(10.0, 10.0), (14.0, 12.0), (17.0, 11.0)]
     assert k["area_mm2"]["auflage"] == pytest.approx(2400.0)
     assert k["fits"]["ok"]
     g = pc["parts"]["zu_gross"]
     assert not g["fits"]["ok"] and "300.0" in g["fits"]["reasons"][0]
-    assert {u["id"] for u in pc["unchecked"]} >= {"duenne_waende", "inseln", "bruecken"}
+    assert {u["id"] for u in pc["unchecked"]} == {"duenne_waende"} and "thin_walls" not in k  # ohne Linienbreite keine Annahme
+    # Mit Linienbreite aus dem Profil: Steg 0,4 mm < 0,42 mm entfällt, Wand 1,2 mm ist ausreichend
+    pcw = dispatch("printcheck", {"model_data": md, "threshold_deg": 30.0, "limits": limits, "walls": {"line_width": 0.42, "source": "Test"}})
+    kw = pcw["parts"]["koerper"]
+    assert pcw["unchecked"] == [] and kw["thin_walls"]["min_mm"] == pytest.approx(0.4, abs=1e-3)
+    assert [w["status"] for w in kw["thin_walls"]["spots"]] == ["zu_duenn"] and kw["area_mm2"]["zu_duenn"] == pytest.approx(2 * 14 * 6, rel=1e-6)  # Steg ragt 2 mm in die Grundplatte
+    assert kw["thin_walls"]["spots"][0]["point"][0] == pytest.approx(36.4, abs=0.01)
+    pcw2 = dispatch("printcheck", {"model_data": md, "threshold_deg": 30.0, "limits": limits, "walls": {"line_width": 0.7, "source": "Test"}})
+    st2 = {round(w["thickness"], 2): w["status"] for w in pcw2["parts"]["koerper"]["thin_walls"]["spots"]}
+    assert st2 == {0.4: "zu_duenn", 1.2: "duenn"}  # 1,2 mm < 2 × 0,7 mm: nur eine Wandlinie
     # Ohne Profilschwelle wird kein Überhang behauptet
     pc0 = dispatch("printcheck", {"model_data": md, "threshold_deg": None, "limits": None})
     assert "ueberhang" not in pc0["parts"]["koerper"]["area_mm2"] and pc0["parts"]["koerper"]["fits"] is None
@@ -177,7 +190,7 @@ def test_real_slice_support_rotation_profile_and_staleness(tmp_path, worker):
         assert s["max_z"] == pytest.approx(20.0, abs=0.01)
         assert s["weight_g"] and s["weight_g"] > 0 and s["total_time_s"] > 0
         assert not res["support"]["actual"]  # Stütze im Profil aus -> Engine erzeugt keine
-        assert res["support"]["predicted"]["koerper"]["ueberhang_mm2"] == pytest.approx(256.0)
+        assert res["support"]["predicted"]["koerper"]["ueberhang_mm2"] == pytest.approx(18.0)  # Brücken brauchen keine Stütze
         assert "Bridge" in s["features"]
         n0 = s["layer_count"]
         lay = c.get(f"/api/slice/layer/{n0 // 2}").json()["data"]

@@ -6,8 +6,8 @@ import { fmt } from "../util";
 import { Errors } from "./Project";
 import type { LayerData, PrintOverlay } from "../viewer/core";
 
-export const CHECK_COLORS: Record<string, number> = { auflage: 0x2e9d5a, ueberhang: 0xd93025, grenzwertig: 0xf0a020 };
-export const CHECK_LABEL: Record<string, string> = { auflage: "Auflage", ueberhang: "Überhang", grenzwertig: "Grenzwertig" };
+export const CHECK_COLORS: Record<string, number> = { auflage: 0x2e9d5a, ueberhang: 0xd93025, grenzwertig: 0xf0a020, bruecke: 0x2f6fd6, zu_duenn: 0x8e24aa, duenn: 0xc77dd8 };
+export const CHECK_LABEL: Record<string, string> = { auflage: "Auflage", ueberhang: "Überhang", grenzwertig: "Grenzwertig", bruecke: "Brücke", zu_duenn: "Wand < 1 Linie", duenn: "Wand < 2 Linien" };
 export const FEATURE_COLORS: Record<string, number> = {
   "Outer wall": 0xef8c4c, "Inner wall": 0xf8c27a, "Overhang wall": 0x3b6fd8, "Sparse infill": 0xa8703c,
   "Internal solid infill": 0x9a4cc4, "Top surface": 0xd93025, "Bottom surface": 0x2e9d5a, "Bridge": 0x2aa6c9,
@@ -125,7 +125,7 @@ export function PrintPanel(props: { revision: string | null; readOnly: boolean; 
   const [errors, setErrors] = useState<ApiError[]>([]);
   const [check, setCheck] = useState<any>(null);
   const [checkWarn, setCheckWarn] = useState<string[]>([]);
-  const [cats, setCats] = useState<Set<string>>(new Set(["ueberhang", "grenzwertig", "auflage"]));
+  const [cats, setCats] = useState<Set<string>>(new Set(["ueberhang", "grenzwertig", "auflage", "bruecke", "zu_duenn", "duenn"]));
   const [showOverlay, setShowOverlay] = useState(true);
   const [slice, setSlice] = useState<any>(null);
   const [layerIdx, setLayerIdx] = useState(0);
@@ -255,22 +255,26 @@ export function PrintPanel(props: { revision: string | null; readOnly: boolean; 
         <span className="tabs"><button className={showOverlay ? "on" : ""} data-testid="overlay-toggle" onClick={() => setShowOverlay(!showOverlay)}>Overlay</button></span></div>
       <div className="pad small" data-testid="quickcheck">
         {!check ? <span className="muted">prüfe…</span> : <>
-          <div className="legend">{Object.keys(CHECK_COLORS).filter((c) => c !== "ueberhang" && c !== "grenzwertig" || fert.threshold_deg != null).map((c) => (
+          <div className="legend">{Object.keys(CHECK_COLORS).filter((c) => (c !== "ueberhang" && c !== "grenzwertig" || fert.threshold_deg != null) && (c !== "zu_duenn" && c !== "duenn" || check.walls)).map((c) => (
             <label key={c}><input type="checkbox" checked={cats.has(c)} onChange={() => { const n = new Set(cats); n.has(c) ? n.delete(c) : n.add(c); setCats(n); }} />
               <span className="swatch" style={{ background: hex(CHECK_COLORS[c]) }} /> {CHECK_LABEL[c]}</label>))}</div>
-          <table><thead><tr><th>Teil</th><th>Auflage</th><th>Überhang</th><th>ab z</th><th>Bauraum</th></tr></thead><tbody>
-            {Object.entries(check.parts).map(([id, v]: any) => <tr key={id} data-testid={`qc-${id}`}>
-              <td>{v.label ?? id}</td>
-              {v.ok ? <>
-                <td>{fmt(v.area_mm2.auflage, 0)} mm²</td>
-                <td>{v.area_mm2.ueberhang == null ? <span className="muted">ungeprüft</span> : <>{fmt(v.area_mm2.ueberhang, 0)} mm²</>}</td>
-                <td>{v.first_z?.ueberhang == null ? "–" : `${fmt(v.first_z.ueberhang, 2)} mm`}</td>
-                <td>{v.fits == null ? <span className="muted">ungeprüft</span> : v.fits.ok ? <span className="badge ok">passt</span> : <span className="badge bad" title={v.fits.reasons.join("; ")}>zu groß</span>}</td>
-              </> : <td colSpan={4} className="bad">{v.reason}</td>}
-            </tr>)}</tbody></table>
+          {Object.entries(check.parts).map(([id, v]: any) => <div key={id} className="qc-part" data-testid={`qc-${id}`}>
+            <b>{v.label ?? id}</b>
+            {v.ok ? <dl>
+              <dt>Auflage</dt><dd>{fmt(v.area_mm2.auflage, 0)} mm²</dd>
+              <dt>Überhang</dt><dd>{v.area_mm2.ueberhang == null ? <span className="muted">ungeprüft</span> : <>{fmt(v.area_mm2.ueberhang, 0)} mm²{v.first_z?.ueberhang != null && <span className="muted"> ab z = {fmt(v.first_z.ueberhang, 1)} mm</span>}</>}</dd>
+              <dt>Brücken</dt><dd data-testid={`qc-bridges-${id}`}>{v.bridges?.length ? `${v.bridges.length}, Spannweite bis ${fmt(Math.max(...v.bridges.map((b: any) => b.span)), 1)} mm` : "keine"}</dd>
+              <dt>Wand min.</dt><dd data-testid={`qc-walls-${id}`}>{v.thin_walls == null ? <span className="muted">ungeprüft</span> : v.thin_walls.spots.length ? <span className={v.thin_walls.spots.some((x: any) => x.status === "zu_duenn") ? "bad" : ""}>{fmt(v.thin_walls.min_mm, 2)} mm</span> : `≥ ${fmt(2 * v.thin_walls.line_width, 2)} mm`}</dd>
+              <dt>Bauraum</dt><dd>{v.fits == null ? <span className="muted">ungeprüft</span> : v.fits.ok ? <span className="badge ok">passt</span> : <span className="badge bad" title={v.fits.reasons.join("; ")}>zu groß</span>}</dd>
+            </dl> : <div className="bad">{v.reason}</div>}
+          </div>)}
           {Object.values(check.parts).some((v: any) => v.fits && !v.fits.ok) && <div className="warnbox">{Object.values(check.parts).filter((v: any) => v.fits && !v.fits.ok).map((v: any) => <div key={v.label}>{v.label}: {v.fits.reasons.join("; ")}</div>)}</div>}
+          {Object.entries(check.parts).flatMap(([id, v]: any) => (v.bridges ?? []).map((b: any, i: number) => <div key={`b${id}${i}`} className="small" data-testid={`qc-bridge-${id}-${i}`}>Brücke {v.label ?? id}: Spannweite {fmt(b.span, 1)} mm bei z = {fmt(b.z, 2)} mm ({b.art})</div>))}
+          {Object.entries(check.parts).flatMap(([id, v]: any) => (v.thin_walls?.spots ?? []).slice(0, 5).map((w: any, i: number) => <div key={`w${id}${i}`} className={w.status === "zu_duenn" ? "small bad" : "small"} data-testid={`qc-wall-${id}-${i}`}>Wand {v.label ?? id}: {fmt(w.thickness, 2)} mm {w.status === "zu_duenn" ? `< Linienbreite ${fmt(v.thin_walls.line_width, 2)} mm – entfällt im Druck` : `< 2 Linien – nur eine Wandlinie`}</div>))}
+          {check.walls && <div className="muted">Wanddicken gegen {check.walls.source} = {fmt(check.walls.line_width, 2)} mm.</div>}
           {checkWarn.map((w, i) => <div key={i} className="muted">{w}</div>)}
-          <div className="muted">Ungeprüft in der Schnellprüfung: {check.unchecked.map((u: any) => u.label).join(", ")} – siehe Schichtberechnung.</div>
+          {check.unchecked.length > 0 && <div className="muted">Ungeprüft in der Schnellprüfung: {check.unchecked.map((u: any) => `${u.label} (${u.reason})`).join(", ")}.</div>}
+          <div className="muted">Freie Inseln: siehe Befunde unten (exakt in Drucklage).</div>
           {check.threshold_deg != null && <div className="muted">Schwelle {check.threshold_deg}° aus {check.threshold_source}.</div>}
         </>}
       </div>

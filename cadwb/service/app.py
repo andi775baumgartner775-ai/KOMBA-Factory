@@ -1106,7 +1106,7 @@ def create_app(state: State) -> FastAPI:
             p = state.require_project()
             st = Fertigung(p).status()
             res = state.engine.call("printcheck", timeout=120, model_data=dump_model(p.require_model()),
-                                    threshold_deg=st.get("threshold_deg"), limits=st.get("limits"))
+                                    threshold_deg=st.get("threshold_deg"), limits=st.get("limits"), walls=st.get("walls"))
             res["threshold_source"] = (f"Profil „{st['settings'].get('process')}“: support_threshold_angle"
                                        if st.get("threshold_deg") is not None else None)
             warn = [] if st.get("threshold_deg") is not None else [

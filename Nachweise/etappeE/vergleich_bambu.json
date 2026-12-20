@@ -1,8 +1,41 @@
 {
  "aus": {
   "prognose": {
-   "ueberhang_mm2": 256.0,
-   "ueberhang_ab_z": 10.0,
+   "ueberhang_mm2": 18.0,
+   "ueberhang_ab_z": 12.0,
+   "bruecken": [
+    {
+     "z": 17.0,
+     "spannweite_mm": 11.0,
+     "art": "zwei Auflager"
+    },
+    {
+     "z": 14.0,
+     "spannweite_mm": 12.0,
+     "art": "zwei Auflager"
+    },
+    {
+     "z": 10.0,
+     "spannweite_mm": 10.0,
+     "art": "4 Auflager"
+    }
+   ],
+   "bruecke_mm2": 238.0,
+   "duenne_waende": [
+    {
+     "faces": [
+      25,
+      26
+     ],
+     "thickness": 0.4,
+     "point": [
+      36.4,
+      24.667,
+      4.0
+     ],
+     "status": "zu_duenn"
+    }
+   ],
    "grenzwertig_mm2": 0.0,
    "auflage_mm2": 2400.0,
    "inseln": [
@@ -93,8 +126,41 @@
  },
  "an": {
   "prognose": {
-   "ueberhang_mm2": 256.0,
-   "ueberhang_ab_z": 10.0,
+   "ueberhang_mm2": 18.0,
+   "ueberhang_ab_z": 12.0,
+   "bruecken": [
+    {
+     "z": 17.0,
+     "spannweite_mm": 11.0,
+     "art": "zwei Auflager"
+    },
+    {
+     "z": 14.0,
+     "spannweite_mm": 12.0,
+     "art": "zwei Auflager"
+    },
+    {
+     "z": 10.0,
+     "spannweite_mm": 10.0,
+     "art": "4 Auflager"
+    }
+   ],
+   "bruecke_mm2": 238.0,
+   "duenne_waende": [
+    {
+     "faces": [
+      25,
+      26
+     ],
+     "thickness": 0.4,
+     "point": [
+      36.4,
+      24.667,
+      4.0
+     ],
+     "status": "zu_duenn"
+    }
+   ],
    "grenzwertig_mm2": 0.0,
    "auflage_mm2": 2400.0,
    "inseln": [

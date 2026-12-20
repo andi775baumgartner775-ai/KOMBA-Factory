@@ -614,7 +614,14 @@ async function clickWorld(page, p, opts = {}) { const s = await screen(page, p);
       await pe.waitForTimeout(300);
       await pe.selectOption("[data-testid=sel-filament]", "Bambu PLA Basic @BBL X2D 0.4 nozzle");
       await pe.waitForFunction(() => document.querySelector("[data-testid=profile-state]")?.textContent?.includes("aktuell"), null, { timeout: 15000 });
-      await pe.waitForFunction(() => /256\s*mm²/.test(document.querySelector("[data-testid=qc-koerper]")?.textContent ?? ""), null, { timeout: 20000 });
+      await pe.waitForFunction(() => /18\s*mm²/.test(document.querySelector("[data-testid=qc-koerper]")?.textContent ?? ""), null, { timeout: 20000 });
+      // E-04: Brücken mit Spannweite, dünne Wand gegen Linienbreite des Profils
+      const br = await pe.textContent("[data-testid=qc-bridges-koerper]");
+      assert(br.includes("3") && br.includes("12"), "Brücken: " + br);
+      const wl = await pe.textContent("[data-testid=qc-walls-koerper]");
+      assert(wl.includes("0,4"), "Wand: " + wl);
+      const w0 = await pe.textContent("[data-testid=qc-wall-koerper-0]");
+      assert(w0.includes("0,42") && w0.includes("entfällt"), w0);
       const big = await pe.textContent("[data-testid=qc-zu_gross]");
       assert(big.includes("zu groß"), big);
       const ov = await pe.evaluate(() => { let n = 0; window.__cad.viewer.scene.traverse((o) => { if (o.userData.kfOverlay) n++; }); return n; });

@@ -9,7 +9,9 @@ tatsächlichen Bahnen. Unten steht, wo beides übereinstimmt, wo es abweicht und
 
 | Größe | KOMBA Factory (Prognose) | Engine, Stütze aus | Engine, Stütze an | Bewertung |
 |---|---|---|---|---|
-| Überhangfläche unter Schwelle 30° | 256 mm² an vier Stellen, erste bei z = 10 mm | erste Überhangwand-Bahn Schicht 61 (z = 12.2 mm) | Stütze wächst ab Schicht 1 (z = 0.2 mm) vom Bett auf | an jeder vorhergesagten Höhe enthält die Engine-Schicht Brücken-/Überhangbahnen (Tabelle unten, schichtweise, nicht örtlich zugeordnet) |
+| Überhang unter Schwelle 30° (Stütze nötig) | 18 mm², erste bei z = 12 mm (Unterseite der Nase) | erste Überhangwand-Bahn Schicht 61 (z = 12.2 mm) | Stütze wächst ab Schicht 1 (z = 0.2 mm) vom Bett auf | Engine-Schicht über der Nase enthält Überhang-/Brückenbahnen |
+| Brücken (an zwei Seiten aufliegend) | 238 mm²: z = 17 mm, Spannweite 11 mm (zwei Auflager); z = 14 mm, Spannweite 12 mm (zwei Auflager); z = 10 mm, Spannweite 10 mm (4 Auflager) | „Bridge“ an jeder dieser Höhen (Tabelle unten) | dito | Höhen stimmen schichtweise überein; die Engine-Bahnen sind nicht örtlich zugeordnet |
+| Dünne Wände (Linienbreite aus Profil) | 0.4 mm (unter einer Linie) | – | – | Steg 0,4 mm < Außenwand-Linienbreite 0,42 mm; Engine-Verhalten siehe Bahnarten „Gap infill“ |
 | erste „Brücke“ der Engine | – | Schicht 6 (z = 1.2 mm) | Schicht 6 (z = 1.2 mm) | interne Brücke über der Füllung der Grundplatte – keine Modellstelle, von der Schnellprüfung zu Recht nicht gemeldet |
 | Frei beginnende Schicht (Insel) | z = 12 mm, Schicht 61, 18 mm², Schritt insel | Engine druckt ohne Stütze in die Luft (keine Warnung in der CLI) | Stütze darunter (tatsächlich: ja) | Schichtnummer aus Profilhöhen; nach Schichtberechnung aus den Engine-Schichten |
 | Schichten | – | 100 (max. z 20 mm) | 100 | identisch, da gleiche Schichthöhe |
@@ -33,11 +35,15 @@ wird nicht behauptet, weil die Engine die Teile auf der Platte selbst anordnet.
 
 - **Flächenmaß:** Die Prognose misst Dreiecksflächen des Volumenmodells; die Engine arbeitet mit Bahnen und Linienbreiten.
   Flächen werden deshalb nicht gegeneinander aufgerechnet, nur Lage und erste Schicht.
-- **Brücken:** Die Engine erkennt abgestützte Brücken und druckt sie ohne Stütze; die Schnellprüfung meldet sie als Überhang
-  und kennzeichnet Brücken ausdrücklich als „ungeprüft“.
-- **Dünne Wände und Inseln:** Wanddicken prüft die Schnellprüfung nicht; Inseln erkennt KOMBA Factory geometrisch exakt,
-  die Engine meldet sie in der CLI nicht eigens.
-- **Ausleger mit Stütze an:** In Schicht 86 erzeugt die Engine keine Stützbahn; der Ausleger wird mit Brücken-/Überhangbahnen
-  gedruckt (Engine-Entscheidung, Schwelle und Brückenlogik der Engine). Die Prognose meldet ihn als Überhang – sie ist strenger.
+- **Brücken:** Die Schnellprüfung erkennt Unterseiten, die an zwei nicht benachbarten Kanten auf Material liegen, als
+  Brücke mit Spannweite und zählt sie nicht als Überhang. Die Engine weist an genau diesen Höhen „Bridge“ aus. Die
+  Engine-Bahnen sind dabei nur schichtweise, nicht örtlich zugeordnet.
+- **Ausleger:** Die Unterseite des Auslegers liegt zwischen Säule und Nase; beide Seiten tragen. Prognose und Engine
+  behandeln sie deshalb übereinstimmend als Brücke (Spannweite 11 mm). Die Nase selbst beginnt frei (Insel) und ist der
+  einzige echte Überhang.
+- **Dünne Wände:** Gemessen wird gegen die Außenwand-Linienbreite des gewählten Profils. Ohne Profil bleibt die Prüfung
+  ausdrücklich „ungeprüft“. Ob die Engine eine zu dünne Wand weglässt oder als Lückenfüllung druckt, entscheidet die
+  Engine. Die Bahnart „Gap infill“ taucht in ihrer Ausgabe auf.
+- **Inseln:** KOMBA Factory erkennt sie geometrisch exakt; die Engine meldet sie in der Kommandozeile nicht eigens.
 - **Oberfläche:** Ein Sichtvergleich in der Bambu-Studio-Oberfläche wurde nicht automatisiert; verglichen wird die Ausgabe
   derselben Engine-Version über die Kommandozeile.

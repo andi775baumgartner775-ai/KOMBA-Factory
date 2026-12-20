@@ -322,3 +322,10 @@ kbd { font: 11px var(--font-mono); background: var(--panel-2); border: 1px solid
 .quickask input { width: 100%; }
 .auftrag { display: grid; gap: 6px; } .auftrag textarea { width: 100%; } .auftrag-row { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
 .chip { display: inline-flex; align-items: center; gap: 2px; margin: 1px 4px 1px 0; }
+
+[data-testid=quickcheck] table { width: 100%; table-layout: auto; font-size: 11.5px; } [data-testid=quickcheck] td, [data-testid=quickcheck] th { padding: 2px 4px; }
+
+.qc-part { padding: 4px 0; border-bottom: 1px solid var(--line, #e5e5e5); }
+.qc-part dl { display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 1px 6px; margin: 2px 0 0; }
+.qc-part dt { color: var(--muted); } .qc-part dd { margin: 0; }
+.row { grid-template-columns: 110px minmax(0, 1fr); } .row select, .row input { min-width: 0; max-width: 100%; }

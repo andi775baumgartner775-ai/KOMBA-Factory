@@ -96,6 +96,12 @@ class Fertigung:
                                  ("layer_height", "initial_layer_print_height", "wall_loops", "enable_support", "support_type", "support_threshold_angle",
                                   "sparse_infill_density")}
         out["nozzle"] = (prof["machine"].data.get("nozzle_diameter") or [None])[0]
+        lw = bambu.process_value(prof["process"], "outer_wall_line_width") or bambu.process_value(prof["process"], "line_width")
+        try:
+            lwf = float(lw) if lw is not None and not str(lw).endswith("%") else None
+        except ValueError:
+            lwf = None
+        out["walls"] = {"line_width": lwf, "source": f"Profil „{s.get('process')}“: outer_wall_line_width"} if lwf else None
         return out
 
     def save(self, machine: str | None, process: str | None, filament: str | None, overrides: dict[str, Any]) -> dict[str, Any]:
@@ -327,7 +333,7 @@ def compare_print(project: Any, fert: Fertigung, models: dict[str, Any], slice_t
     for name, model in models.items():
         md = dump_model(model)
         rev = revision_of(model)
-        pc = project.engine.call("printcheck", timeout=120, model_data=md, threshold_deg=st["threshold_deg"], limits=st["limits"])
+        pc = project.engine.call("printcheck", timeout=120, model_data=md, threshold_deg=st["threshold_deg"], limits=st["limits"], walls=st.get("walls"))
         isl = project.engine.call("islands", timeout=120, model_data=md, layer_z=None,
                                   first_layer=num(pv.get("initial_layer_print_height")), layer_height=num(pv.get("layer_height")))
         parts = [pid for pid, v in pc["parts"].items() if v.get("ok") and (not v.get("fits") or v["fits"]["ok"])]

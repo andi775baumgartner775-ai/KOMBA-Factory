@@ -1,51 +1,14 @@
 [
  {
-  "id": "PERF-GPU",
-  "name": "Leistung auf echter Grafikkarte (Chrome sichtbar, 1920×1080): Referenzgehäuse fps, 30-Komponenten-Baugruppe fps, Eingabereaktion P95 bei laufendem Slice",
+  "id": "E-UI",
+  "name": "Drucken: Profil wählen, Schnellprüfung mit Overlay, echte Schichtberechnung, Schichtansicht, Veraltung nach Drehen",
   "status": "pass",
-  "ms": 119713,
+  "ms": 26276,
   "detail": {
-   "gehaeuse": {
-    "fps": 174.9,
-    "frame_p95_ms": 6.8,
-    "frames": 700,
-    "seconds": 4,
-    "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 SUPER (0x00002783) Direct3D11 vs_5_0 ps_5_0, D3D11)",
-    "canvas": [
-     1327,
-     935
-    ],
-    "triangles": 72
-   },
-   "mass_aenderung": {
-    "n": 20,
-    "median_ms": 128,
-    "p95_ms": 210,
-    "max_ms": 218,
-    "gemessen": "Enter-Taste bis neue Geometrie gezeichnet (Übernahme, Aufbau, Tessellierung, Neuzeichnen)"
-   },
-   "baugruppe_30": {
-    "fps": 172.3,
-    "frame_p95_ms": 6.7,
-    "frames": 690,
-    "seconds": 4,
-    "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 SUPER (0x00002783) Direct3D11 vs_5_0 ps_5_0, D3D11)",
-    "canvas": [
-     1327,
-     935
-    ],
-    "triangles": 41040,
-    "komponenten": 30
-   },
-   "slice_profil": "0.08mm High Quality @BBL X2D",
-   "eingabe": {
-    "interaktionen": 88,
-    "p95_ms": 24,
-    "max_ms": 32,
-    "eingaben_waehrend_slice": 45,
-    "eingaben_gesamt": 55,
-    "hinweis": "P95 über alle gemessenen Interaktionen (inkl. Slice-Starts); Browser meldet nur Interaktionen ≥ 16 ms, kürzere zählen mit 16 ms"
-   }
+   "layers": 100,
+   "support_off": "Prognose: nötig laut Schnellprüfung · Tatsächlich: keine",
+   "support_on": "Prognose: nötig laut Schnellprüfung · Tatsächlich: erzeugt ab z = 0,2 mm",
+   "overlay_meshes": 5
   }
  }
 ]
