@@ -317,3 +317,8 @@ kbd { font: 11px var(--font-mono); background: var(--panel-2); border: 1px solid
 .ref-row.sel { background: var(--hover); outline: 1px solid var(--accent); } .ref-row.other { color: var(--muted); }
 
 .finding { border: 1px solid var(--line); border-radius: var(--radius-s); padding: 6px 8px; margin-bottom: 6px; display: grid; gap: 3px; }
+
+.quickask { position: fixed; z-index: 50; width: 320px; background: var(--panel); border: 1px solid var(--accent); border-radius: var(--radius-s); padding: 6px 8px; box-shadow: 0 6px 20px rgba(0,0,0,.18); display: grid; gap: 4px; }
+.quickask input { width: 100%; }
+.auftrag { display: grid; gap: 6px; } .auftrag textarea { width: 100%; } .auftrag-row { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.chip { display: inline-flex; align-items: center; gap: 2px; margin: 1px 4px 1px 0; }

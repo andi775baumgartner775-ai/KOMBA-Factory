@@ -7,6 +7,7 @@ import { ImportDialog, LibraryDialog } from "./components/Library";
 import { LearningDialog } from "./components/Learning";
 import { RefRepairDialog, type Pending } from "./components/RefRepair";
 import { SplitDialog } from "./components/Split";
+import type { GeistoMode } from "./components/Geisto";
 import { Errors, ExportDialog, NotesDialog, Palette, PinDialog, ProjectDialog, ProposalPanel, SettingsDialog, StartScreen, TestfitDialog, VariantDialog, VersionsDialog } from "./components/Project";
 import { fmt } from "./util";
 import { SketchEditor } from "./components/Sketch";
@@ -72,6 +73,16 @@ export default function App() {
   const [rightTab, setRightTab] = useState<"props" | "print" | "geisto" | "asm">("props");
   const [printView, setPrintView] = useState<PrintViewState | null>(null);
   const viewerEl = useRef<HTMLDivElement>(null);
+  const mouse = useRef<{ x: number; y: number; over: boolean }>({ x: 0, y: 0, over: false });
+  const [quickAsk, setQuickAsk] = useState<{ x: number; y: number; pick: Pick | null } | null>(null);
+  const [quick, setQuick] = useState<{ prompt: string; cursor: any; n: number } | null>(null);
+  const [geistoMode, setGeistoModeState] = useState<GeistoMode>(() => { try { return (localStorage.getItem("kf.geisto") as GeistoMode) || "assistiert"; } catch { return "assistiert"; } });
+  const setGeistoMode = (m: GeistoMode) => { setGeistoModeState(m); try { localStorage.setItem("kf.geisto", m); } catch { /* privat */ } };
+  useEffect(() => {
+    const mv = (e: MouseEvent) => { mouse.current = { x: e.clientX, y: e.clientY, over: !!viewerEl.current?.contains(e.target as Node) }; };
+    window.addEventListener("mousemove", mv);
+    return () => window.removeEventListener("mousemove", mv);
+  }, []);
   const viewer = useRef<ViewerCore | null>(null);
   const seq = useRef({ build: 0, preview: 0, report: 0, diff: 0 });
 
@@ -248,17 +259,18 @@ export default function App() {
     if (!v) return;
     const items: any[] = [];
     if (sel.part && sel.entity) items.push({ part: sel.part, kind: sel.entity.kind, index: sel.entity.index });
+    for (const x of sel.extra ?? []) items.push({ part: x.part, kind: x.kind, index: x.index });
     for (const p of measure.picks) items.push({ part: p.part, kind: p.kind, index: p.index });
     v.setSelection(items);
   }, [sel, measure, shown]);
 
   // Auswahl für lokale Agenten lesbar machen (nur lesen; Agenten ändern sie nicht)
+  const postSelection = () => api.post("/api/ui/selection", { part: sel.part, feature: sel.feature, param: sel.param, pin: sel.pin,
+    entity: sel.entity ? { kind: sel.entity.kind, index: sel.entity.index, local_point: sel.entity.localPoint.map((x) => Math.round(x * 100) / 100) } : undefined,
+    extra: sel.extra?.length ? sel.extra.map((x) => ({ part: x.part, kind: x.kind, index: x.index, local_point: x.localPoint.map((v) => Math.round(v * 100) / 100) })) : undefined }).catch(() => undefined);
   useEffect(() => {
     if (!model) return;
-    const t = setTimeout(() => {
-      api.post("/api/ui/selection", { part: sel.part, feature: sel.feature, param: sel.param, pin: sel.pin,
-        entity: sel.entity ? { kind: sel.entity.kind, index: sel.entity.index } : undefined }).catch(() => undefined);
-    }, 250);
+    const t = setTimeout(postSelection, 250);
     return () => clearTimeout(t);
   }, [sel, model != null]);
 
@@ -328,6 +340,14 @@ export default function App() {
       return;
     }
     if (!p) { if (!ev.ctrlKey) setSel({}); return; }
+    if ((ev.ctrlKey || ev.shiftKey) && sel.part && sel.entity) {
+      // Mehrfachauswahl: weitere Elemente als Kontext (z. B. für Geisto), Hauptauswahl bleibt
+      const ex = sel.extra ?? [];
+      const same = (x: any) => x.part === p.part && x.kind === p.kind && x.index === p.index;
+      if (same({ part: sel.part, ...sel.entity })) return;
+      setSel({ ...sel, extra: ex.some(same) ? ex.filter((x) => !same(x)) : [...ex, { part: p.part, kind: p.kind, index: p.index, localPoint: p.localPoint }].slice(-12) });
+      return;
+    }
     setSel({ part: p.part, entity: { kind: p.kind, index: p.index, point: p.point, localPoint: p.localPoint, approx: p.approx, normal: p.normal, localNormal: p.localNormal } });
   };
   onContext.current = (p, x, y) => {
@@ -454,6 +474,12 @@ export default function App() {
       if (!model) return;
       const views: Record<string, string> = { "1": "front", "2": "back", "3": "left", "4": "right", "5": "top", "6": "bottom", "0": "iso" };
       if (views[e.key]) { viewer.current?.setView(views[e.key]); return; }
+      if (e.key === " " && mouse.current.over && geistoMode !== "manuell") {
+        // B-02: Leertaste am Mauszeiger -> Bitte an Geisto mit genau dieser Stelle
+        e.preventDefault();
+        setQuickAsk({ x: mouse.current.x, y: mouse.current.y, pick: viewer.current?.pick(mouse.current.x, mouse.current.y) ?? null });
+        return;
+      }
       const run: Record<string, () => void> = {
         extrude: actions.extrude, sketch: actions.sketch, fillet: actions.fillet, chamfer: actions.chamfer, move: actions.move, measure: actions.measure,
         pin: actions.pin, vis: () => { if (sel.part) toggleHidden(sel.part); }, palette: () => setDialog({ t: "palette" }),
@@ -533,6 +559,7 @@ export default function App() {
           {model && <ParamList model={model} build={shown} favorites={favorites} setFavorites={(f) => updateAnn({ action: "set_favorites", favorites: f })} sel={sel} setSel={setSel} commit={commit} preview={preview} onAdd={() => setDialog({ t: "param" })} />}
           {srv && <ProposalPanel proposals={srv.proposals ?? []} active={activeProp} setActive={setActiveProp} diff={diff} showAfter={showAfter} setShowAfter={setShowAfter} errors={propErrors}
             accept={async (id, hash) => { try { await api.post(`/api/proposals/${id}/accept`, { content_hash: hash }); setActiveProp(null); await refresh(); setInfo("Vorschlag übernommen (ein Undo-Schritt)"); } catch (e) { if (e instanceof ApiFailure) setPropErrors(e.errors); } }}
+            rebuild={async (id) => { try { const n = await api.post(`/api/proposals/${id}/rebuild`); setPropErrors([]); setActiveProp(n.id); await refresh(); } catch (e) { if (e instanceof ApiFailure) setPropErrors(e.errors); } }}
             reject={async (id) => { try { await api.post(`/api/proposals/${id}/reject`); setActiveProp(null); await refresh(); } catch (e) { if (e instanceof ApiFailure) setPropErrors(e.errors); } }} />}
         </div>
         <div className="center">
@@ -596,6 +623,12 @@ export default function App() {
               })}
             </div>
           )}
+          {quickAsk && <QuickAsk at={quickAsk} onClose={() => setQuickAsk(null)} onAsk={async (text) => {
+            const pk = quickAsk.pick;
+            await postSelection();  // aktuelle Auswahl sicher beim Dienst, bevor Geisto startet
+            setQuick({ prompt: text, n: (quick?.n ?? 0) + 1, cursor: pk ? { part: pk.part, kind: pk.kind, index: pk.index, local_point: pk.localPoint.map((x) => Math.round(x * 100) / 100), local_normal: pk.localNormal.map((x) => Math.round(x * 1000) / 1000) } : { leer: true } });
+            setGeistoMode("assistiert"); setRightTab("geisto"); setQuickAsk(null);
+          }} />}
           {(errors.length > 0 || info) && (
             <div className="toast" data-testid="toast">
               {info && <div className="info" onClick={() => setInfo("")}>{info}</div>}
@@ -616,7 +649,9 @@ export default function App() {
             <button data-testid="tab-geisto" className={rightTab === "geisto" ? "on" : ""} onClick={() => setRightTab("geisto")}>Geisto</button>
           </span></div>
           {model && rightTab === "asm" && <AssemblyPanel model={model} build={shown} commit={commit} viewer={viewer.current} onAssemblyMode={() => setMode("assembly")} />}
-          {model && rightTab === "geisto" && <GeistoPanel onShowProposal={(id) => { setActiveProp(id); setShowAfter(true); refresh(); }} />}
+          {model && rightTab === "geisto" && <GeistoPanel model={model} mode={geistoMode} setMode={setGeistoMode} quick={quick}
+            context={{ part: sel.part, feature: sel.feature, entity: sel.entity ? `${sel.entity.kind === "face" ? "Fläche" : sel.entity.kind === "edge" ? "Kante" : "Ecke"} #${sel.entity.index}` : undefined, extra: sel.extra?.length ?? 0, pin: sel.pin }}
+            onShowProposal={(id) => { setActiveProp(id); setShowAfter(true); refresh(); }} />}
           {model && rightTab === "print" && <PrintPanel revision={revision} readOnly={!!srv?.project?.read_only} active onView={setPrintView} commit={commit} findingActions={findingActions} />}
           {model && rightTab === "props" && <Properties model={model} build={shown} sel={sel} setSel={setSel} commit={commit} preview={preview} actions={actions}
             annotations={srv.annotations} pinStatus={pinStatus} updatePin={updateAnn} copyTask={copyTask} />}
@@ -719,6 +754,18 @@ function HelpDialog(props: { onClose: () => void; keymap: Record<string, string>
           <div className="btnrow"><button className="mini" data-testid="key-reset" onClick={() => { props.setKeymap({ ...DEFAULT_KEYS }); setErr(null); }}>Standard wiederherstellen</button>
             <span className="muted small">Kürzel wirken nicht beim Tippen in Feldern.</span></div>
         </div></div>
+    </div>
+  );
+}
+
+function QuickAsk(props: { at: { x: number; y: number; pick: Pick | null }; onAsk: (t: string) => void; onClose: () => void }) {
+  const [t, setT] = useState("");
+  const pk = props.at.pick;
+  return (
+    <div className="quickask" data-testid="geisto-quick" style={{ left: Math.min(props.at.x + 8, window.innerWidth - 340), top: Math.min(props.at.y + 8, window.innerHeight - 110) }}>
+      <div className="small muted">{pk ? `Geisto, hier: ${pk.part} · ${pk.kind === "face" ? "Fläche" : pk.kind === "edge" ? "Kante" : "Ecke"} #${pk.index} bei (${pk.localPoint.map((x) => x.toFixed(1)).join(", ")})` : "Geisto: keine Geometrie unter dem Mauszeiger"}</div>
+      <input autoFocus data-testid="geisto-quick-input" value={t} placeholder="Bitte an dieser Stelle … (Enter, Esc)" onChange={(e) => setT(e.target.value)}
+        onKeyDown={(e) => { if (e.key === "Enter" && t.trim()) props.onAsk(t.trim()); if (e.key === "Escape") props.onClose(); }} />
     </div>
   );
 }

@@ -717,6 +717,23 @@ def create_app(state: State) -> FastAPI:
         # Vorschläge sind immer Agentenvorschläge: Sperren und Grenzen bleiben unangetastet
         return handle(request, lambda: state.require_project().create_proposal(b, "agent"))
 
+    @app.post("/api/proposals/{pid}/rebuild")
+    def rebuild_prop(request: Request, pid: str) -> JSONResponse:
+        """B-17: veralteten Vorschlag auf dem aktuellen Stand neu aufbauen (neuer Vorschlag, gleiche Befehle,
+        gleiche Rechte des Urhebers). Nur der Mensch löst das aus; übernommen wird weiterhin nur per Annahme."""
+        def fn() -> Any:
+            p = state.require_project()
+            old = p.get_proposal(pid)
+            if old.get("tampered"):
+                raise CadError("CONFLICT", "Vorschlag wurde verändert und wird nicht neu aufgebaut", ids=[pid])
+            summary = str(old.get("summary") or "")
+            summary = summary if summary.endswith("(neu aufgebaut)") else (summary + " (neu aufgebaut)")[:200]
+            origin = "user" if old.get("origin") == "user" else "agent"  # Agentenbefehle behalten Agentenrechte
+            new = p.create_proposal({"base_revision": p.revision, "summary": summary, "commands": old.get("commands") or []}, origin)
+            new["rebuilt_from"] = pid
+            return new
+        return handle(request, fn, ui_only=True)
+
     @app.post("/api/proposals/{pid}/accept")
     async def accept_prop(request: Request, pid: str) -> JSONResponse:
         b = await _safe_body(request)
@@ -1011,7 +1028,7 @@ def create_app(state: State) -> FastAPI:
 
         def fn() -> Any:
             p = state.require_project()
-            sel = {k: b[k] for k in ("part", "feature", "param", "pin", "entity") if b.get(k) is not None}
+            sel = {k: b[k] for k in ("part", "feature", "param", "pin", "entity", "extra") if b.get(k) is not None}
             if len(json.dumps(sel)) > 2000:
                 raise CadError("INPUT_TOO_LARGE", "Auswahl zu groß")
             state.ui_selection = {**sel, "revision": p.revision}
@@ -1048,22 +1065,40 @@ def create_app(state: State) -> FastAPI:
             return b
 
         def fn() -> Any:
+            from ..ai import auftrag as AU
             p = state.require_project()
+            auftrag = b.get("auftrag")
             model = b.get("model")
             if not model:
-                models = list_models(state.llm_endpoint)
-                if not models:
+                try:
+                    models = list_models(state.llm_endpoint)
+                except CadError:
+                    if auftrag is None:
+                        raise
+                    models = []  # Vorprüfung des Auftrags läuft auch ohne Modell (Konflikte zuerst)
+                if not models and auftrag is None:
                     raise CadError("SERVICE_UNAVAILABLE", "Lokaler Server läuft, aber kein Sprachmodell ist geladen",
                                    hint="Modell in LM Studio laden (lms load …)")
-                model = models[0]["id"]
+                model = models[0]["id"] if models else ""
             note = {k: v for k, v in state.ui_selection.items() if k != "revision"} if state.ui_selection.get("revision") == p.revision else {}
+            cur = b.get("cursor")
+            if isinstance(cur, dict) and len(json.dumps(cur)) < 1000:
+                note["cursor"] = cur  # B-02: Stelle unter dem Mauszeiger (Leertaste), nur Daten
             factory = state.assistant_backend or (lambda: _SelfBackend(state.port, state.cli_token))
-            return state.assistant.start(factory, state.llm_endpoint, str(model), str(b.get("prompt", ""))[:2000], note)
+            return state.assistant.start(factory, state.llm_endpoint, str(model), str(b.get("prompt", ""))[:2000], note, auftrag=auftrag,
+                                         precheck=lambda a: AU.precheck(p.require_model(), AU.parse_auftrag(a)))
         return handle(request, fn, ui_only=True)
 
     @app.post("/api/assistant/cancel")
     def cancel_assistant(request: Request) -> JSONResponse:
         return handle(request, lambda: state.assistant.cancel(), ui_only=True)
+
+    @app.post("/api/assistant/pause")
+    async def pause_assistant(request: Request) -> JSONResponse:
+        b = await _safe_body(request)
+        if isinstance(b, JSONResponse):
+            return b
+        return handle(request, lambda: state.assistant.pause(bool(b.get("pause", True))), ui_only=True)
 
     @app.get("/api/printcheck")
     def get_printcheck(request: Request) -> JSONResponse:
@@ -1079,6 +1114,72 @@ def create_app(state: State) -> FastAPI:
             if st.get("limits") is None:
                 warn.append("Bauraum ungeprüft: kein Maschinenprofil gewählt")
             return res, warn
+        return handle(request, fn)
+
+    @app.post("/api/workcopy/check")
+    async def post_workcopy_check(request: Request) -> JSONResponse:
+        """B-03/B-12: Arbeitskopie eines Agenten prüfen (Befehle auf aktuellem Stand, nichts wird gespeichert).
+
+        Liefert Bauzustand, Prüfbericht nach Profil, Auftragsbewertung und Verstöße gegen den Auftrag."""
+        b = await _safe_body(request)
+        if isinstance(b, JSONResponse):
+            return b
+        def fn() -> Any:
+            from ..ai import auftrag as AU
+            from ..core.commands import apply_commands, parse_commands
+            p = state.require_project()
+            if str(b.get("base_revision", "")) != p.revision:
+                raise CadError("REVISION_CONFLICT", "Arbeitskopie beruht auf einem älteren Stand", hint="Kontext neu lesen")
+            a = AU.parse_auftrag(b["auftrag"]) if b.get("auftrag") else None
+            base = p.require_model()
+            role = getattr(request.state, "role", None)
+            new = apply_commands(base, parse_commands(b.get("commands") or []), "user" if role == "ui" else "agent")
+            scope = AU.scope_errors(base, new, a) if a else []
+            md = dump_model(new)
+            rep = _try(lambda: state.engine.call("report", model_data=md))
+            build = state.engine.call("metrics", model_data=md)
+            res = {"base_revision": p.revision, "result_revision": revision_of(new), "scope_errors": scope,
+                   "errors": build.get("errors") or [],
+                   "parts": {k: {"size": (v.get("metrics") or {}).get("bbox", {}).get("size"), "volume": (v.get("metrics") or {}).get("volume"),
+                                 "ok": v.get("ok")} for k, v in (build.get("parts") or {}).items()},
+                   "report": None if rep is None else {"summary": rep.get("summary"), "blocking": rep.get("blocking"),
+                                                       "auffaellig": [c for c in rep.get("checks", []) if c.get("status") != "pass"]}}
+            if a:
+                res["auftrag"] = AU.evaluate(new, a, rep)
+            return res
+        return handle(request, fn)
+
+    @app.post("/api/auftrag/precheck")
+    async def post_auftrag_precheck(request: Request) -> JSONResponse:
+        b = await _safe_body(request)
+        if isinstance(b, JSONResponse):
+            return b
+        def fn() -> Any:
+            from ..ai import auftrag as AU
+            p = state.require_project()
+            return AU.precheck(p.require_model(), AU.parse_auftrag(b.get("auftrag")))
+        return handle(request, fn)
+
+    @app.get("/api/variants/compare")
+    def get_props_compare(request: Request, ids: str) -> JSONResponse:
+        """B-14: mehrere Vorschläge (Varianten) nebeneinander: Parameter, Maße, Volumen, Prüfstatus."""
+        def fn() -> Any:
+            p = state.require_project()
+            out = []
+            base_rows: dict[str, Any] = {}
+            for pid in [x for x in ids.split(",") if x][:6]:
+                prop = p.get_proposal(pid)
+                new = p.proposal_model(prop)
+                base = _base_model(p, prop)
+                bo = base_rows.get(prop["base_revision"]) or state.engine.call("build", model_data=dump_model(base), mesh=False)
+                base_rows[prop["base_revision"]] = bo
+                bn = state.engine.call("build", model_data=dump_model(new), mesh=False)
+                rn = _try(lambda: state.engine.call("report", model_data=dump_model(new)))
+                d = insight.diff(base, new, bo, bn, None, rn)
+                out.append({"id": pid, "summary": prop.get("summary"), "status": prop.get("status"), "stale": prop.get("stale"),
+                            "parameters": d["parameters"], "parts": d["parts"],
+                            "report": None if rn is None else {"summary": rn.get("summary"), "blocking": rn.get("blocking")}})
+            return {"variants": out}
         return handle(request, fn)
 
     @app.post("/api/print/compare")

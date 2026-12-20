@@ -188,3 +188,124 @@ def test_real_local_model_creates_valid_proposal(tmp_path, worker):
         assert (st.project.root / "model.json").read_bytes() == before
     finally:
         st.project.close()
+
+
+AUFTRAG = {"ziel": "Innenraum mindestens 80 mm breit, Gehäuse so schmal wie möglich", "teile": ["case", "lid"], "sperren": ["depth"],
+           "hart": [{"id": "innen", "label": "Innenraum Breite", "expr": {"ref": "inner_w"}, "min": 80}],
+           "weich": [{"id": "schmal", "label": "Außenbreite klein", "expr": {"ref": "width"}, "ziel": "min"}],
+           "pruefprofil": "voll", "grenzen": {"iterationen": 3, "aufbauten": 10, "varianten": 2, "minuten": 2}}
+
+
+def test_autonomous_mode_workcopy_variants_limits_scope(tmp_path, worker, fake_llm):
+    """B-03/B-12/B-14: Arbeitskopie, Auftrag mit Sperren/Teilen/Anforderungen, zwei Varianten verschiedener Prinzipien."""
+    _Fake.script = [
+        lambda b: _call("kontext", {}),
+        lambda b: _call("arbeitskopie_pruefen", {"commands": [{"op": "set_parameter", "id": "width", "value": 84}]}),
+        lambda b: _call("arbeitskopie_pruefen", {"commands": [{"op": "set_parameter", "id": "depth", "value": 60}]}),
+        lambda b: _call("variante_abschliessen", {"name": "A", "prinzip": "Außenmaß vergrößern",
+                                                  "commands": [{"op": "set_parameter", "id": "width", "value": 84}]}),
+        lambda b: _call("variante_abschliessen", {"name": "B", "prinzip": "Wand dünner, Außenmaß fast gleich",
+                                                  "commands": [{"op": "set_parameter", "id": "width", "value": 82},
+                                                               {"op": "set_parameter", "id": "wall", "value": 1}]}),
+        lambda b: _call("variante_abschliessen", {"name": "C", "prinzip": "zu viel", "commands": [{"op": "set_parameter", "id": "width", "value": 90}]}),
+        lambda b: {"role": "assistant", "content": "Zwei Varianten angelegt."},
+    ]
+    st, c, agent = _svc(tmp_path, worker, fake_llm)
+    try:
+        before = (st.project.root / "model.json").read_bytes()
+        r = c.post("/api/assistant", json={"prompt": "", "auftrag": AUFTRAG}).json()
+        assert r["ok"] and r["data"]["mode"] == "autonom" and r["data"]["precheck"]["ok"], r
+        j = _wait(c)
+        assert j["state"] == "fertig", j
+        names = {t["function"]["name"] for t in _Fake.seen[0]["tools"]}
+        assert {"arbeitskopie_pruefen", "variante_abschliessen", "auftrag"} <= names and "vorschlag_anlegen" not in names
+        it = [e for e in j["log"] if e["type"] == "iteration"]
+        assert it[0]["gesamt"] in ("erfüllt", "nicht belegt") and not it[0]["scope"]
+        assert any("gesperrt" in s for s in it[1]["scope"])  # gesperrter Parameter -> Verstoß gemeldet
+        assert [v["name"] for v in j["variants"]] == ["A", "B"] and j["iterations"] == 2 and j["builds"] == 4
+        assert all(v["bewertung"]["hart"][0]["status"] == "erfüllt" for v in j["variants"])
+        assert j["variants"][1]["bewertung"]["weich"][0]["value"] == 82
+        last = _Fake.seen[6]  # Antwort auf die dritte Variante: abgelehnt (Grenze)
+        assert _last_tool(last)["errors"][0]["code"] == "LIMIT_REACHED"
+        assert j["ergebnis"] in ("erfüllt", "nicht belegt")
+        assert (st.project.root / "model.json").read_bytes() == before
+        cmp = c.get("/api/variants/compare?ids=" + ",".join(j["proposals"])).json()["data"]["variants"]
+        assert [v["summary"].split("Variante ")[1][0] for v in cmp] == ["A", "B"]
+        assert {p["id"]: p["new"] for p in cmp[1]["parameters"]}["wall"] == 1
+        # Teile-Grenze: Auftrag nur für den Deckel, Breite wirkt aber auf das Gehäuse
+        a2 = dict(AUFTRAG, teile=["lid"])
+        rev = agent.get("/api/context").json()["data"]["revision"]
+        chk = agent.post("/api/workcopy/check", json={"base_revision": rev, "auftrag": a2,
+                                                      "commands": [{"op": "set_parameter", "id": "width", "value": 84}]}).json()["data"]
+        assert any("außerhalb des Auftrags" in s and "case" in s for s in chk["scope_errors"])
+    finally:
+        st.project.close()
+
+
+def test_autonomous_conflict_before_optimization_and_limits(tmp_path, worker, fake_llm):
+    """B-13: unvereinbare harte Anforderung -> Konflikt mit Alternativen, kein Modellaufruf; Iterationsgrenze, Pause."""
+    _Fake.script = [lambda b: _call("arbeitskopie_pruefen", {"commands": [{"op": "set_parameter", "id": "width", "value": 84}]})]
+    st, c, agent = _svc(tmp_path, worker, fake_llm)
+    try:
+        bad = dict(AUFTRAG, sperren=["width", "wall"], hart=[{"id": "innen", "label": "Innenraum Breite", "expr": {"ref": "inner_w"}, "min": 100}])
+        r = c.post("/api/assistant", json={"auftrag": bad}).json()["data"]
+        assert r["state"] == "konflikt" and not r["precheck"]["ok"] and _Fake.seen == []
+        k = r["precheck"]["konflikte"][0]
+        assert "gesperrt" in k["text"] and any("width" in a for a in k["alternativen"]) and any("lockern" in a for a in k["alternativen"])
+        two = dict(AUFTRAG, hart=[{"id": "a", "label": "A", "expr": {"ref": "width"}, "min": 100},
+                                  {"id": "b", "label": "B", "expr": {"ref": "width"}, "max": 90}])
+        pre = c.post("/api/auftrag/precheck", json={"auftrag": two}).json()["data"]
+        assert not pre["ok"] and "unvereinbare" in pre["konflikte"][0]["text"]
+        # Iterationsgrenze und Pause direkt am Assistenten
+        paused = {"on": True}
+        threading.Timer(0.6, lambda: paused.update(on=False)).start()
+        res = A.Assistant(st.assistant_backend(), fake_llm, "fake-modell", "", auftrag=A_parse(AUFTRAG), paused=lambda: paused["on"],
+                          session="t").run()
+        assert res["iterations"] == 3 and "Iterationsgrenze" in res["stop_reason"] and res["variants"] == []
+        assert res["ergebnis"] == "keine erfüllende Variante"
+    finally:
+        st.project.close()
+
+
+def A_parse(a):
+    from cadwb.ai.auftrag import parse_auftrag
+    return parse_auftrag(a).model_dump(mode="json")
+
+
+def test_proposal_retry_reuses_and_batch_is_atomic(tmp_path, worker, fake_llm):
+    """B-11: gleicher Vorschlag erneut -> kein Duplikat; ungültiger Befehl im Stapel -> nichts wird angelegt/geändert."""
+    st, c, agent = _svc(tmp_path, worker, fake_llm)
+    try:
+        rev = agent.get("/api/context").json()["data"]["revision"]
+        body = {"base_revision": rev, "summary": "Breite 90", "commands": [{"op": "set_parameter", "id": "width", "value": 90}]}
+        a = agent.post("/api/proposals", json=body).json()["data"]
+        b = agent.post("/api/proposals", json=body).json()["data"]
+        assert a["id"] == b["id"] and b.get("reused") and len(c.get("/api/proposals").json()["data"]) == 1
+        before = (st.project.root / "model.json").read_bytes()
+        bad = {"base_revision": rev, "summary": "teils falsch", "commands": [{"op": "set_parameter", "id": "width", "value": 95},
+                                                                           {"op": "set_parameter", "id": "gibtsnicht", "value": 1}]}
+        r = agent.post("/api/proposals", json=bad).json()
+        assert not r["ok"] and len(c.get("/api/proposals").json()["data"]) == 1
+        assert (st.project.root / "model.json").read_bytes() == before
+    finally:
+        st.project.close()
+
+
+def test_stale_proposal_rebuild_keeps_user_change_and_agent_rights(tmp_path, worker, fake_llm):
+    """B-17: REVISION_CONFLICT erhält die Änderung des Menschen; Neuaufbau erzeugt einen neuen Vorschlag mit Agentenrechten."""
+    st, c, agent = _svc(tmp_path, worker, fake_llm)
+    try:
+        rev = agent.get("/api/context").json()["data"]["revision"]
+        a = agent.post("/api/proposals", json={"base_revision": rev, "summary": "Breite 90",
+                                               "commands": [{"op": "set_parameter", "id": "width", "value": 90}]}).json()["data"]
+        assert c.post("/api/commands", json={"base_revision": rev, "commands": [{"op": "set_parameter", "id": "depth", "value": 60}]}).json()["ok"]
+        acc = c.post(f"/api/proposals/{a['id']}/accept", json={"content_hash": a["content_hash"]}).json()
+        assert not acc["ok"] and acc["errors"][0]["code"] == "REVISION_CONFLICT"
+        assert agent.post(f"/api/proposals/{a['id']}/rebuild").status_code == 403  # nur der Mensch
+        n = c.post(f"/api/proposals/{a['id']}/rebuild").json()["data"]
+        assert n["rebuilt_from"] == a["id"] and n["origin"] == "agent" and n["summary"].endswith("(neu aufgebaut)")
+        assert c.post(f"/api/proposals/{n['id']}/accept", json={"content_hash": n["content_hash"]}).json()["ok"]
+        m = json.loads((st.project.root / "model.json").read_text(encoding="utf-8"))
+        assert m["parameters"]["width"]["value"] == 90 and m["parameters"]["depth"]["value"] == 60
+    finally:
+        st.project.close()

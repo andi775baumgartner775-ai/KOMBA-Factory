@@ -224,7 +224,7 @@ function PrintCompare(props: { proposal: string }) {
 
 export function ProposalPanel(props: {
   proposals: any[]; active: string | null; setActive: (id: string | null) => void; diff: any; showAfter: boolean; setShowAfter: (b: boolean) => void;
-  accept: (id: string, hash: string) => void; reject: (id: string) => void; errors: ApiError[];
+  accept: (id: string, hash: string) => void; reject: (id: string) => void; errors: ApiError[]; rebuild?: (id: string) => void;
 }) {
   const open = props.proposals.filter((p) => p.status === "valid" || p.status === "invalid");
   const d = props.diff;
@@ -260,7 +260,8 @@ export function ProposalPanel(props: {
               onClick={() => props.accept(d.proposal.id, d.proposal.content_hash)}>Übernehmen</button>
             <button data-testid="proposal-reject" onClick={() => props.reject(d.proposal.id)}>Verwerfen</button>
           </div>
-          {d.proposal.stale && <div className="small bad">Vorschlag basiert auf einem veralteten Stand und kann nicht übernommen werden.</div>}
+          {d.proposal.stale && <div className="small bad" data-testid="proposal-stale">Vorschlag basiert auf einem veralteten Stand und kann nicht übernommen werden. Deine Änderungen bleiben erhalten.
+            {props.rebuild && !d.proposal.tampered && <div><button className="mini" data-testid="proposal-rebuild" onClick={() => props.rebuild!(d.proposal.id)}>Auf aktuellem Stand neu aufbauen</button> (neuer Vorschlag, gleiche Befehle; erst prüfen, dann übernehmen)</div>}</div>}
           <Errors errors={props.errors} />
         </div>
       )}

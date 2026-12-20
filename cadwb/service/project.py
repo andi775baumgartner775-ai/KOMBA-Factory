@@ -360,6 +360,13 @@ class Project:
                                path="base_revision", hint="cad-cli context --json erneut lesen und neu vorschlagen")
             old = self.require_model()
             new = apply_commands(old, batch.commands, origin)  # type: ignore[arg-type]
+            # B-11: dieselbe Änderung auf demselben Stand erneut vorgeschlagen -> vorhandenen Vorschlag wiederverwenden
+            for q in self.list_proposals():
+                if (q.get("base_revision") == batch.base_revision and q.get("result_revision") == revision_of(new)
+                        and q.get("status") in ("valid", "invalid") and not q.get("tampered")):
+                    d = self.get_proposal(q["id"])
+                    d["reused"] = True
+                    return d
             new_data = dump_model(new)
             errors: list[dict[str, Any]] = []
             try:

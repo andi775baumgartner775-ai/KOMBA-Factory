@@ -1465,6 +1465,151 @@ async function clickWorld(page, p, opts = {}) { const s = await screen(page, p);
       return { finding: f0.slice(0, 160), time: tm, weight: wg, islands: isl };
     });
 
+    await test("B-18", "Abnahme B: Pin + Strg-Auswahl + Leertaste an Geisto (lokales Ersatzmodell) und externer CLI-Agent am selben Pin; Mensch ändert Maß -> beide veraltet; neuer Vorschlag angenommen + Undo; Autonom: Konflikt vorab, zwei Varianten, Vergleich", async () => {
+      const http = require("node:http");
+      const seen = [];
+      const lastTool = (b) => { const t = b.messages.filter((m) => m.role === "tool"); return t.length ? JSON.parse(t[t.length - 1].content) : null; };
+      const call = (name, args) => ({ role: "assistant", content: "", tool_calls: [{ id: "c" + name + seen.length, type: "function", function: { name, arguments: JSON.stringify(args) } }] });
+      const srv = http.createServer((req, res) => {
+        let raw = "";
+        req.on("data", (d) => { raw += d; });
+        req.on("end", () => {
+          let out;
+          if (req.method === "GET") out = { data: [{ id: "ersatz-modell" }] };
+          else {
+            const b = JSON.parse(raw); seen.push(b);
+            const n = b.messages.filter((m) => m.role === "assistant").length;
+            const auto = b.messages[0].content.includes("Modus Autonom");
+            let msg;
+            if (auto) {
+              msg = [call("kontext", {}),
+                call("variante_abschliessen", { name: "A", prinzip: "Außenmaß vergrößern", commands: [{ op: "set_parameter", id: "width", value: 84 }] }),
+                call("variante_abschliessen", { name: "B", prinzip: "Wand dünner", commands: [{ op: "set_parameter", id: "width", value: 82 }, { op: "set_parameter", id: "wall", value: 1 }] }),
+                { role: "assistant", content: "Zwei Varianten angelegt." }][Math.min(n, 3)];
+            } else {
+              msg = n === 0 ? call("kontext", {}) : n === 1 ? call("vorschlag_anlegen", { base_revision: lastTool(b).revision, summary: "Spiel 0,25 mm am Deckel", commands: [{ op: "set_parameter", id: "clearance", value: 0.25 }] })
+                : { role: "assistant", content: "Spiel 0,2 → 0,25 mm als Vorschlag angelegt." };
+            }
+            out = { choices: [{ message: msg }] };
+          }
+          const s = JSON.stringify(out);
+          res.writeHead(200, { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(s) });
+          res.end(s);
+        });
+      });
+      await new Promise((r) => srv.listen(0, "127.0.0.1", r));
+      env.KOMBA_FACTORY_LLM_ENDPOINT = `http://127.0.0.1:${srv.address().port}/v1`;
+      const dirB = init("Abnahme B", "enclosure");
+      let pb;
+      try { pb = await open(browser, await start(dirB)); } finally { delete env.KOMBA_FACTORY_LLM_ENDPOINT; }
+      try {
+        const api = (m, p, body) => pb.evaluate(async ([m, p, body]) => (await fetch(p, { method: m, headers: { "X-CAD-UI": "1", "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined })).json(), [m, p, body]);
+        // 1. Pin am Deckel (Montagelage)
+        await pb.selectOption("[data-testid=view-mode]", "assembly");
+        await pb.click("[data-testid=tool-pin]");
+        await clickWorld(pb, [40, 25, 27]);
+        await pb.waitForSelector("[data-testid=dlg-pin]");
+        await pb.fill("[data-testid=pin-text]", "Deckel klemmt: Spiel hier erhöhen");
+        await pb.click("[data-testid=pin-save]");
+        await pb.waitForTimeout(500);
+        const pin = JSON.parse(fs.readFileSync(path.join(dirB, "annotations.json"), "utf8")).pins[0];
+        assert(pin && pin.part === "lid", "Pin am Deckel");
+        // 2. Assistiert: Auswahl + Strg-Klick, Leertaste über dem Modell
+        await pb.click("[data-testid=tab-geisto]");
+        await pb.waitForSelector("[data-testid=geisto-ready]", { timeout: 15000 });
+        await pb.click("[data-testid=geisto-mode-assistiert]");
+        await clickWorld(pb, [65, 40, 27]);
+        await pb.keyboard.down("Control"); await clickWorld(pb, [40, 0, 12]); await pb.keyboard.up("Control");
+        await pb.waitForFunction(() => (document.querySelector("[data-testid=geisto-context]")?.textContent ?? "").includes("1 weitere"), null, { timeout: 5000 })
+          .catch(async () => { throw new Error("Kontext: " + (await pb.textContent("[data-testid=geisto-panel]")).slice(0, 300) + " | " + JSON.stringify(await pb.evaluate(() => window.__cad?.sel ?? null))); });
+        const r0 = await rev(pb);
+        const s = await screen(pb, [60, 40, 27]);
+        await pb.mouse.move(s.x, s.y);
+        await pb.keyboard.press(" ");
+        await pb.waitForSelector("[data-testid=geisto-quick]");
+        const qtxt = await pb.textContent("[data-testid=geisto-quick]");
+        assert(qtxt.includes("lid"), "Stelle unter dem Mauszeiger: " + qtxt);
+        await pb.fill("[data-testid=geisto-quick-input]", "Spiel hier auf 0,25 mm erhöhen");
+        await pb.press("[data-testid=geisto-quick-input]", "Enter");
+        await pb.waitForFunction(() => ["fertig", "fehler"].includes(document.querySelector("[data-testid=geisto-state]")?.textContent ?? ""), null, { timeout: 60000 });
+        assert((await pb.textContent("[data-testid=geisto-state]")) === "fertig", await pb.textContent("[data-testid=geisto-job]"));
+        const first = seen[0].messages[1].content;
+        assert(first.includes("0,25") && first.includes("cursor") && first.includes("extra") && first.includes("lid"), "Kontext an das Modell: " + first.slice(0, 400));
+        const kontext = seen[1].messages.find((m) => m.role === "tool").content;
+        assert(kontext.includes("Deckel klemmt"), "Pin im Kontext des Modells");
+        assert((await rev(pb)) === r0, "Geisto ändert nichts direkt");
+        // 3. Externer CLI-Agent am selben Pin
+        const ctx = cli(["context"], dirB);
+        assert(ctx.data.open_pins.some((p) => p.comment.includes("Deckel klemmt")), "Pin für externe Agenten sichtbar");
+        fs.writeFileSync(path.join(dirB, "ext.json"), JSON.stringify({ base_revision: ctx.revision, summary: "Spiel 0,3 mm (externer Agent)", commands: [{ op: "set_parameter", id: "clearance", value: 0.3 }] }));
+        const ext = cli(["propose", "--file", "ext.json"], dirB);
+        assert(ext.ok, JSON.stringify(ext));
+        let props = (await api("GET", "/api/proposals")).data;
+        assert(props.length === 2 && props.every((p) => !p.stale), "zwei gültige Vorschläge");
+        // 4. Mensch ändert ein Maß -> beide Vorschläge veraltet, Annahme gesperrt
+        await setParam(pb, "depth", 55);
+        props = (await api("GET", "/api/proposals")).data;
+        assert(props.every((p) => p.stale), "beide veraltet: " + JSON.stringify(props.map((p) => [p.id, p.stale])));
+        const acc = await api("POST", `/api/proposals/${ext.data.id}/accept`, { content_hash: props.find((p) => p.id === ext.data.id).content_hash });
+        assert(!acc.ok && acc.errors[0].code === "REVISION_CONFLICT", JSON.stringify(acc).slice(0, 200));
+        // B-17: Änderungen bleiben, Neuaufbau wird angeboten (neuer Vorschlag auf aktuellem Stand, Agentenrechte bleiben)
+        await pb.click(`[data-testid=proposal-${ext.data.id}]`);
+        await pb.waitForSelector("[data-testid=proposal-rebuild]");
+        await pb.click("[data-testid=proposal-rebuild]");
+        await pb.waitForSelector("[data-testid=proposal-accept]:not([disabled])", { timeout: 20000 });
+        props = (await api("GET", "/api/proposals")).data;
+        const rb = props.find((p) => (p.summary ?? "").includes("neu aufgebaut"));
+        assert(rb && !rb.stale && rb.origin === "agent" && cli(["context"], dirB).data.parameters.editable.find((p) => p.id === "depth").value === 55, "Neuaufbau: " + JSON.stringify(rb));
+        await pb.click("[data-testid=proposal-reject]");
+        // 5. Neuer Vorschlag auf aktuellem Stand -> Annahme durch den Menschen -> Undo
+        await pb.fill("[data-testid=geisto-prompt]", "Spiel am Deckel auf 0,25 mm (neuer Stand)");
+        await pb.click("[data-testid=geisto-start]");
+        await pb.waitForFunction(() => document.querySelector("[data-testid=geisto-state]")?.textContent === "fertig" && document.querySelector("[data-testid^=geisto-prop-]"), null, { timeout: 60000 });
+        const r1 = await rev(pb);
+        await pb.click("[data-testid^=geisto-prop-]");
+        await pb.waitForSelector("[data-testid=proposal-accept]:not([disabled])");
+        await pb.click("[data-testid=proposal-accept]");
+        await waitRevChange(pb, r1);
+        const c2 = cli(["context"], dirB).data.parameters.editable;
+        assert(c2.find((p) => p.id === "clearance").value === 0.25 && c2.find((p) => p.id === "depth").value === 55, "angenommen auf neuem Stand");
+        await pb.click("[data-testid=undo]");
+        await pb.waitForFunction((o) => document.querySelector("[data-testid=revision]")?.textContent === o, r1, { timeout: 20000 });
+        // 6. Autonom: Auftrag mit Konflikt -> vorab gemeldet, kein Modellaufruf
+        await pb.click("[data-testid=tab-geisto]");
+        await pb.click("[data-testid=geisto-mode-autonom]");
+        await pb.waitForSelector("[data-testid=auftrag]");
+        await pb.fill("[data-testid=auftrag-ziel]", "Innenraum mindestens 100 mm breit");
+        await pb.click("[data-testid=auftrag-hart-add]");
+        await pb.selectOption("[data-testid=auftrag-hart-ref-0]", "inner_w");
+        await pb.fill("[data-testid=auftrag-hart-min-0]", "100"); await pb.press("[data-testid=auftrag-hart-min-0]", "Enter");
+        await pb.check("[data-testid=auftrag-sperre-width]"); await pb.check("[data-testid=auftrag-sperre-wall]");
+        await pb.click("[data-testid=auftrag-check]");
+        await pb.waitForSelector("[data-testid=auftrag-konflikt-0]");
+        const konf = await pb.textContent("[data-testid=auftrag-konflikt-0]");
+        assert(konf.includes("gesperrt") && konf.includes("lockern"), konf);
+        const nSeen = seen.length;
+        await pb.click("[data-testid=auftrag-start]");
+        await pb.waitForFunction(() => document.querySelector("[data-testid=geisto-state]")?.textContent === "konflikt", null, { timeout: 15000 })
+          .catch(async () => { throw new Error("Autonom-Start: " + (await pb.textContent("[data-testid=geisto-panel]")).slice(-600)); });
+        assert(seen.length === nSeen, "bei Konflikt kein Modellaufruf");
+        // 7. Auftrag lösbar machen: Sperren weg, 80 mm, weiches Ziel schmal, 2 Varianten
+        await pb.uncheck("[data-testid=auftrag-sperre-width]"); await pb.uncheck("[data-testid=auftrag-sperre-wall]");
+        await pb.fill("[data-testid=auftrag-hart-min-0]", "80"); await pb.press("[data-testid=auftrag-hart-min-0]", "Enter");
+        await pb.click("[data-testid=auftrag-weich-add]");
+        await pb.selectOption("[data-testid=auftrag-weich-ref-0]", "width");
+        const r2 = await rev(pb);
+        await pb.click("[data-testid=auftrag-start]");
+        await pb.waitForSelector("[data-testid=variant-table]", { timeout: 60000 });
+        const tab = await pb.textContent("[data-testid=variant-table]");
+        assert(tab.includes("Variante A") && tab.includes("Variante B") && tab.includes("80 → 84") && tab.includes("2 → 1"), tab.slice(0, 400));
+        const erg = await pb.textContent("[data-testid=geisto-ergebnis]");
+        assert(/erfüllt|nicht belegt/.test(erg), erg);
+        assert((await rev(pb)) === r2, "Autonom ändert das Projekt nicht");
+        await pb.screenshot({ path: path.join(__dirname, "abnahmeB-varianten.png") });
+        return { varianten: tab.slice(0, 200), ergebnis: erg, modellaufrufe: seen.length };
+      } finally { srv.close(); }
+    });
+
     await test("B-UI", "Geisto mit echtem lokalem Modell: Bitte -> Vorschlag -> Vergleich -> Annahme durch den Menschen -> Undo", async () => {
       const dirG = init("G Geisto", "enclosure");
       const pg = await open(browser, await start(dirG));

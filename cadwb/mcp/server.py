@@ -11,6 +11,8 @@ Details gibt es auf Anfrage über eigene Werkzeuge.
 """
 from __future__ import annotations
 
+import urllib.parse
+
 import json
 import sys
 from pathlib import Path
@@ -155,6 +157,17 @@ def build_tools() -> list[Tool]:
                   lambda b, a: _short_motion(b.request("POST", "/api/motion", a))))
     T.append(Tool("messreihen_auswerten", "Korrekturvorschläge aus Messreihen (Datenbasis, Streuung). Ändert nie ein Profil.",
                   _schema(), get("/api/learning/analyze")))
+    T.append(Tool("auftrag_vorpruefen", "Auftrag (Ziel, Teile, Sperren, harte/weiche Anforderungen, Prüfprofil, Grenzen) vor der "
+                  "Optimierung prüfen: Konflikte mit Alternativen. Ändert nichts.",
+                  _schema({"auftrag": {"type": "object"}}, ["auftrag"]), lambda b, a: b.request("POST", "/api/auftrag/precheck", a)))
+    T.append(Tool("arbeitskopie_pruefen", "Befehlsliste als Arbeitskopie auf dem aktuellen Stand prüfen (Aufbau, Prüfbericht, "
+                  "Auftragsbewertung, Verstöße). Speichert nichts.",
+                  _schema({"base_revision": {"type": "string"}, "commands": {"type": "array", "items": {"type": "object"}},
+                           "auftrag": {"type": "object"}}, ["base_revision", "commands"]),
+                  lambda b, a: b.request("POST", "/api/workcopy/check", a)))
+    T.append(Tool("varianten_vergleichen", "Mehrere Vorschläge (Varianten) nebeneinander: Parameter, Maße, Prüfstatus.",
+                  _schema({"ids": {"type": "array", "items": {"type": "string"}, "maxItems": 6}}, ["ids"]),
+                  lambda b, a: b.request("GET", "/api/variants/compare?" + urllib.parse.urlencode({"ids": ",".join(a.get("ids") or [])}))))
     return T
 
 

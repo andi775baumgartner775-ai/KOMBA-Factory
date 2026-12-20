@@ -7,6 +7,7 @@ import type { BuildData } from "../viewer/core";
 export interface Selection {
   part?: string; feature?: string; param?: string; pin?: string;
   entity?: { kind: "face" | "edge" | "vertex"; index: number; point: number[]; localPoint: number[]; approx: boolean; normal: number[]; localNormal: number[] };
+  extra?: { part: string; kind: "face" | "edge" | "vertex"; index: number; localPoint: number[] }[];  // Mehrfachauswahl (Strg+Klick)
 }
 
 // ------------------------------------------------------------ Bauteilbaum
