@@ -1,13 +1,11 @@
 [
  {
-  "id": "A-16-UI",
-  "name": "Zeitachse verzweigen: Zweig ab Schritt, im Zweig ändern, zwischen Zweigen umschalten",
+  "id": "C-10-UI",
+  "name": "Netz rekonstruieren: gestufte Platte mit Bohrbild → parametrisches Teil, Abweichung, Netz als Referenz",
   "status": "pass",
-  "ms": 14246,
+  "ms": 64223,
   "detail": {
-   "v0": 23748.672588,
-   "v1": 24000,
-   "v2": 23748.672588
+   "status": "Exakt rekonstruiert: Achse Z, 2 Stufen (0 / 4 / 10 mm), 12 Skizzenelemente; Bohrbilder: 4× ⌀3,4Abweichung max. 0 mm, mit"
   }
  }
 ]

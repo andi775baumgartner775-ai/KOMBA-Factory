@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { api, ApiFailure, type ApiError } from "../api";
 import { Dialog, NumField, Row } from "./Fields";
 import { Errors } from "./Project";
-import { newId } from "../util";
+import { fmt, newId } from "../util";
 
 type Commit = (cmds: any[], summary: string) => Promise<boolean>;
 const STATUS_CLS: Record<string, string> = { "bestätigt": "ok", "unbekannt": "unk", "gemessen": "meas" };
@@ -113,9 +113,29 @@ export function ImportDialog(props: { model: any; commit: Commit; onClose: () =>
   const [thick, setThick] = useState(3);
   const [scale, setScale] = useState(1);
   const [errors, setErrors] = useState<ApiError[]>([]);
+  const [recon, setRecon] = useState<any>(null);
+  const [keepMesh, setKeepMesh] = useState(true);
   const fail = (e: unknown) => { if (e instanceof ApiFailure) setErrors(e.errors); else throw e; };
+  const reconstruct = async () => {
+    if (!file) return;
+    setErrors([]); setBusy(true); setRecon(null);
+    try { setRecon(await api.post("/api/import/reconstruct", { name: file.name, data: file.data, part: pid })); } catch (e) { fail(e); } finally { setBusy(false); }
+  };
+  const takeRecon = async () => {
+    if (!file || !recon) return;
+    setErrors([]); setBusy(true);
+    try {
+      const cmds: any[] = [{ op: "add_part", part: { ...recon.part, id: pid, role: role === "print" ? undefined : "reference" } }];
+      if (keepMesh) {
+        const ids = props.model.parts.map((p: any) => p.id).concat([pid]);
+        const r = await api.post<any>("/api/import", { name: file.name, data: file.data, part: newId(`${pid}_netz`.slice(0, 40), ids), role: "reference", thickness: thick, scale: 1 });
+        cmds.push(...r.commands);
+      }
+      if (await props.commit(cmds, `Rekonstruktion ${file.name}`)) props.onClose();
+    } catch (e) { fail(e); } finally { setBusy(false); }
+  };
   const pick = (f: File) => {
-    setErrors([]); setProbe(null);
+    setErrors([]); setProbe(null); setRecon(null);
     if (f.size > 64 * 1024 * 1024) { setErrors([{ code: "TOO_LARGE", path: "", message: "Datei größer als 64 MB" }]); return; }
     const rd = new FileReader();
     rd.onload = async () => {
@@ -148,6 +168,21 @@ export function ImportDialog(props: { model: any; commit: Commit; onClose: () =>
         {isDxf ? <p>Kontur {probe.size.map((x: number) => x.toFixed(2)).join(" × ")} mm, {probe.elements} Elemente{probe.hole_patterns.length ? `; Bohrbilder: ${probe.hole_patterns.map((h: any) => `${h.count}× ⌀${h.diameter}`).join(", ")}` : ""}</p>
           : <p>Körper {probe.bbox.size.map((x: number) => x.toFixed(2)).join(" × ")} mm, Volumen {probe.volume.toFixed(2)} mm³{probe.triangles ? `, ${probe.triangles} Dreiecke` : ""}{probe.solids ? `, ${probe.solids} Körper` : ""}</p>}
         {probe.notes.map((n: string, i: number) => <div key={i} className="warnbox">{n}</div>)}
+      </div>}
+      {probe && !isDxf && <div className="pad small" data-testid="import-recon">
+        <button data-testid="import-recon-run" disabled={busy} onClick={reconstruct}>Parametrisch rekonstruieren</button>{" "}
+        <span className="muted">2,5D-Körper → Skizzen-Extrusionen; Rest bleibt als Restnetz ausgewiesen</span>
+        {recon && <div data-testid="import-recon-result">
+          <p><b data-testid="import-recon-status" className={recon.status === "teilweise" ? "bad" : "good"}>{recon.status === "exakt" ? "Exakt rekonstruiert" : recon.status === "angenähert" ? "Angenähert rekonstruiert" : "Teilweise rekonstruiert"}</b>:
+            Achse {recon.axis}, {recon.features} Stufen ({recon.levels.map((z: number) => fmt(z, 2)).join(" / ")} mm), {recon.entities} Skizzenelemente
+            {recon.hole_patterns.length ? `; Bohrbilder: ${recon.hole_patterns.map((h: any) => `${h.count}× ⌀${fmt(h.diameter, 2)}`).join(", ")}` : ""}</p>
+          <p data-testid="import-recon-dev">Abweichung max. {fmt(recon.deviation.max, 4)} mm, mittel {fmt(recon.deviation.mean, 4)} mm ({recon.deviation.samples} Stichproben);
+            Restnetz {fmt(recon.residual.missing ?? 0, 2)} mm³ fehlen, {fmt(recon.residual.excess ?? 0, 2)} mm³ zu viel ({fmt(100 * (recon.residual.share ?? 0), 3)} %) · {recon.residual.basis}</p>
+          {recon.notes.map((n: string, i: number) => <div key={i} className="warnbox">{n}</div>)}
+          <label><input type="checkbox" checked={keepMesh} onChange={(e) => setKeepMesh(e.target.checked)} data-testid="import-recon-keep" /> Netz zusätzlich als Referenz behalten (Vergleich, Restnetz)</label>
+          <details><summary>Modellgrenzen</summary><ul>{recon.limits.map((l: string) => <li key={l}>{l}</li>)}</ul><div className="muted">{recon.method}</div></details>
+          <button className="primary" data-testid="import-recon-ok" disabled={busy} onClick={takeRecon}>Rekonstruktion übernehmen</button>
+        </div>}
       </div>}
       {probe && <>
         <Row label="Teil-ID"><input data-testid="import-pid" value={pid} onChange={(e) => setPid(e.target.value)} /></Row>

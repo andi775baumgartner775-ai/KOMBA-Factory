@@ -502,6 +502,11 @@ def op_calibration(out_dir: str, revision: str, root: str | None = None) -> dict
     return export_calibration(Path(out_dir), revision, root=Path(root) if root else None)
 
 
+def op_reconstruct(data: bytes, fmt: str, part_id: str = "rekonstruktion", label: str = "Rekonstruktion") -> dict[str, Any]:
+    from .reconstruct import reconstruct_bytes
+    return reconstruct_bytes(data, fmt, part_id=part_id, label=label)
+
+
 def op_import_probe(data: bytes, fmt: str) -> dict[str, Any]:
     from .importers import probe
     return probe(data, fmt)
@@ -524,7 +529,7 @@ def op_probe(model_data: dict[str, Any], motion: str, q: float, phase: str | Non
 
 
 OPS = {
-    "access": op_access, "finding": op_finding, "probe": op_probe, "islands": op_islands, "split_plan": op_split_plan, "orientations": op_orientations, "ref_candidates": op_ref_candidates, "calibration": op_calibration, "import_probe": op_import_probe, "motion": op_motion, "kinematics": op_kinematics, "build": op_build, "report": op_report, "metrics": op_metrics, "export": op_export, "testfit": op_testfit,
+    "access": op_access, "finding": op_finding, "probe": op_probe, "islands": op_islands, "split_plan": op_split_plan, "orientations": op_orientations, "ref_candidates": op_ref_candidates, "calibration": op_calibration, "import_probe": op_import_probe, "reconstruct": op_reconstruct, "motion": op_motion, "kinematics": op_kinematics, "build": op_build, "report": op_report, "metrics": op_metrics, "export": op_export, "testfit": op_testfit,
        "selector": op_selector, "sketch_refs": op_sketch_refs, "measure": op_measure, "pins": op_pins, "printcheck": op_printcheck, "print_stl": op_print_stl, "ping": op_ping, "sleep": op_sleep}
 
 

@@ -34,7 +34,7 @@ from ..ai.assistant import DEFAULT_ENDPOINT, AssistantJobs, list_models
 STATIC_DIR = Path(__file__).parent / "static"
 MAX_BODY = 2 * 1024 * 1024
 MAX_UPLOAD = 96 * 1024 * 1024  # Base64-Datei bis 64 MB, nur für Importe (nur Oberfläche)
-UPLOAD_PATHS = {"/api/import", "/api/import/probe", "/api/library/import", "/api/notes/photo"}
+UPLOAD_PATHS = {"/api/import", "/api/import/probe", "/api/import/reconstruct", "/api/library/import", "/api/notes/photo"}
 
 
 class State:
@@ -499,6 +499,23 @@ def create_app(state: State) -> FastAPI:
         if len(data) > MAX_FILE:
             raise CadError("TOO_LARGE", f"Datei größer als {MAX_FILE // 2**20} MB")
         return name, data
+
+    @app.post("/api/import/reconstruct")
+    async def post_import_reconstruct(request: Request) -> JSONResponse:
+        """C-10: Netz (STL/3MF) parametrisch rekonstruieren – reine Analyse; Übernahme als Teil durch den Menschen (Befehl add_part)."""
+        if getattr(request.state, "role", None) != "ui":
+            return handle(request, lambda: None, ui_only=True)
+        b = await _safe_body(request, limit=96 * 1024 * 1024)
+        if isinstance(b, JSONResponse):
+            return b
+
+        def fn() -> Any:
+            from ..geometry.importers import FORMATS
+            name, data = _upload(b)
+            pid = str(b.get("part") or "rekonstruktion")
+            return state.engine.call("reconstruct", timeout=300, data=data, fmt=FORMATS[name.rsplit(".", 1)[-1].lower()],
+                                     part_id=pid, label=str(b.get("label") or name.rsplit(".", 1)[0])[:120])
+        return handle(request, fn, ui_only=True)
 
     @app.post("/api/import/probe")
     async def post_import_probe(request: Request) -> JSONResponse:

@@ -2278,6 +2278,36 @@ async function clickWorld(page, p, opts = {}) { const s = await screen(page, p);
       return { v0, v1, v2 };
     });
 
+    await test("C-10-UI", "Netz rekonstruieren: gestufte Platte mit Bohrbild → parametrisches Teil, Abweichung, Netz als Referenz", async () => {
+      const dirR = init("Rekonstruktion", "empty");
+      const p = await open(browser, await start(dirR));
+      await p.click("[data-testid=tool-import]");
+      await p.setInputFiles("[data-testid=import-file]", path.join(__dirname, "fixtures_stufenplatte.stl"));
+      await p.waitForSelector("[data-testid=import-probe]", { timeout: 60000 });
+      await p.fill("[data-testid=import-pid]", "platte");
+      await p.selectOption("[data-testid=import-role]", "print");
+      await p.click("[data-testid=import-recon-run]");
+      await p.waitForSelector("[data-testid=import-recon-result]", { timeout: 120000 });
+      const st = await p.textContent("[data-testid=import-recon-result]");
+      assert(/rekonstruiert/.test(st) && /Achse Z/.test(st) && /2 Stufen/.test(st) && /4× ⌀3,4/.test(st), st);
+      await p.screenshot({ path: path.join(__dirname, "rekonstruktion.png") });
+      const old = await rev(p);
+      await p.click("[data-testid=import-recon-ok]");
+      await p.waitForFunction((o) => document.querySelector("[data-testid=revision]")?.textContent?.trim() !== o || document.querySelector("[data-testid=dlg-import] [data-testid=errors]"), old, { timeout: 120000 });
+      const ierr = await p.$("[data-testid=dlg-import] [data-testid=errors]");
+      if (ierr) throw new Error(await ierr.textContent());
+      const s = await p.evaluate(() => fetch("/api/state", { headers: { "X-CAD-UI": "1" } }).then((r) => r.json()));
+      const parts = s.data.model.parts;
+      const pl = parts.find((x) => x.id === "platte");
+      assert(pl && pl.features.length === 2 && pl.features[0].op === "extrude" && !pl.role, JSON.stringify(pl?.features?.map((f) => f.op)));
+      const ref = parts.find((x) => x.id.startsWith("platte_netz"));
+      assert(ref && ref.role === "reference" && ref.features[0].op === "import", JSON.stringify(parts.map((x) => x.id)));
+      const b = await p.evaluate(() => fetch("/api/build?quality=preview", { headers: { "X-CAD-UI": "1" } }).then((r) => r.json()));
+      const exact = 60 * 40 * 4 + 20 * 20 * 6 - 4 * Math.PI * 1.7 ** 2 * 4;
+      assert(Math.abs(b.data.parts.platte.metrics.volume - exact) / exact < 1e-4, String(b.data.parts.platte.metrics.volume));
+      return { status: st.slice(0, 120) };
+    });
+
     await test("B-UI", "Geisto mit echtem lokalem Modell: Bitte -> Vorschlag -> Vergleich -> Annahme durch den Menschen -> Undo", async () => {
       const dirG = init("G Geisto", "enclosure");
       const pg = await open(browser, await start(dirG));
