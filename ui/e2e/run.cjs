@@ -96,6 +96,15 @@ async function clickWorld(page, p, opts = {}) { const s = await screen(page, p);
       await page.getByLabel("Typ",{exact:true}).selectOption("mechanism");
       await page.getByRole("searchbox").fill("");
       await page.locator("select[name=recipe]").selectOption("hinge");
+      await page.locator("[data-testid=library-scene] canvas").waitFor();
+      const playback = page.getByTestId("motion-play");
+      await playback.click();
+      assert(await playback.getAttribute("aria-label") === "Abspielen", "Animation pausieren");
+      const slider = page.getByRole("slider", {name:"Bewegungsposition"});
+      await slider.fill("0.5");
+      await slider.press("ArrowRight");
+      assert(await slider.inputValue() === "0.501", "Position per Tastatur");
+      await page.screenshot({path:path.join(TMP,"library.png")});
       await page.getByTestId("library-check").click();
       await page.getByTestId("library-result").filter({hasText:"V2"}).waitFor();
       assert(await rev(page) === old, "Prüfung hat Modell verändert");
@@ -117,6 +126,7 @@ async function clickWorld(page, p, opts = {}) { const s = await screen(page, p);
     const urlA = await start(dirA);
     const pa = await open(browser, urlA);
 
+    await pa.screenshot({path:path.join(TMP,"work.png")});
     await test("NAV", "Maus: Verschieben, Orbit, Zoom, Einpassen ohne Kernelaufruf", async () => {
       const v = await pa.locator("[data-testid=viewer] canvas").boundingBox();
       const cx = v.x + v.width / 2, cy = v.y + v.height / 2;
@@ -148,6 +158,7 @@ async function clickWorld(page, p, opts = {}) { const s = await screen(page, p);
       pa.off("request", onReq);
       assert(reqs === 0, `Navigation darf keinen Dienstaufruf ausloesen (${reqs})`);
       for (const k of ["1", "5", "0"]) { await pa.keyboard.press(k); }
+      await pa.waitForTimeout(350);
       return { fps_headless_swiftshader: Math.round(fps), api_requests_during_navigation: reqs };
     });
 
@@ -360,7 +371,7 @@ async function clickWorld(page, p, opts = {}) { const s = await screen(page, p);
       const files = fs.readdirSync(path.join(dirD, "exports", exp[0]));
       assert(files.includes("platte.3mf") && files.includes("platte.stl") && files.includes("stift.stl") && files.includes("assembly.step"), files.join(","));
       // Rueckgaengig
-      await p.click("text=Schliessen");
+      await p.click("text=Schließen");
       old = await rev(p);
       await p.click("[data-testid=undo]");
       await waitRevChange(p, old);
@@ -420,14 +431,14 @@ async function clickWorld(page, p, opts = {}) { const s = await screen(page, p);
       assert(files.includes("case.stl") && files.includes("lid.stl") && !files.some((f) => f.startsWith("platine")), files.join(","));
       const man = JSON.parse(fs.readFileSync(path.join(dirE, "exports", ex[0], "manifest.json"), "utf8"));
       assert(man.excluded.some((e) => e.id === "platine") && man.exported.map((e) => e.id).sort().join() === "case,lid", JSON.stringify(man.excluded));
-      await p.click("text=Schliessen");
+      await p.click("text=Schließen");
       // Spieltest
       const revBefore = await rev(p);
       await p.click("[data-testid=testfit]");
       await p.waitForSelector("[data-testid=testfit-table]", { timeout: 60000 });
       const tf = await p.textContent("[data-testid=testfit-table]");
       assert(tf.includes("10,3") && tf.includes("10,6") && tf.includes("6,4"), tf);
-      await p.click("[data-testid=dlg-testfit] >> text=Schliessen");
+      await p.click("[data-testid=dlg-testfit] >> text=Schließen");
       assert((await rev(p)) === revBefore, "Spieltest aendert Revision nicht");
       // Drucknotiz
       await palette("Drucknotizen");
@@ -437,7 +448,7 @@ async function clickWorld(page, p, opts = {}) { const s = await screen(page, p);
       await p.waitForTimeout(400);
       const ann = JSON.parse(fs.readFileSync(path.join(dirE, "annotations.json"), "utf8"));
       assert(ann.print_notes.length === 1 && ann.print_notes[0].revision === revBefore && ann.favorites.includes("width"), JSON.stringify(ann));
-      await p.click("[data-testid=dlg-notes] >> text=Schliessen");
+      await p.click("[data-testid=dlg-notes] >> text=Schließen");
       // Variante
       await palette("Variante");
       await p.fill("[data-testid=variant-name]", "M4 Variante ü");
@@ -463,6 +474,11 @@ async function clickWorld(page, p, opts = {}) { const s = await screen(page, p);
       await exited;
       const p2 = await open(browser, await start(null), "[data-testid=start]");
       await p2.waitForSelector("[data-testid=recent-0]");
+      await p2.getByRole("button",{name:"Animation pausieren"}).click();
+      await p2.getByRole("button",{name:"Animation abspielen"}).waitFor();
+      await p2.emulateMedia({reducedMotion:"reduce"});
+      await p2.reload();
+      await p2.getByRole("button",{name:"Animation abspielen"}).waitFor();
       const first = await p2.textContent("[data-testid=recent-0]");
       assert(first.startsWith("Halter"), first);
       await p2.screenshot({ path: path.join(process.env.CADWB_RESULTS || __dirname, "start.png") });

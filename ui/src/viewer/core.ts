@@ -45,7 +45,7 @@ interface PartObj {
   edgeWorld: Float32Array; edgeOf: Int32Array; vertWorld: Float32Array; reference: boolean; key: string;
 }
 
-function b64(s: string, T: any): any {
+export function b64(s: string, T: any): any {
   const bin = atob(s);
   const buf = new ArrayBuffer(bin.length);
   const u8 = new Uint8Array(buf);
@@ -53,7 +53,7 @@ function b64(s: string, T: any): any {
   return new T(buf);
 }
 
-function mat4(m: number[][]): THREE.Matrix4 {
+export function mat4(m: number[][]): THREE.Matrix4 {
   const r = new THREE.Matrix4();
   r.set(m[0][0], m[0][1], m[0][2], m[0][3], m[1][0], m[1][1], m[1][2], m[1][3], m[2][0], m[2][1], m[2][2], m[2][3], 0, 0, 0, 1);
   return r;
@@ -86,6 +86,9 @@ export class ViewerCore {
   private section: Section = { enabled: false, axis: "Z", offset: 0, flip: false };
   private gizmoScene = new THREE.Scene();
   private gizmoCam = new THREE.OrthographicCamera(-1.6, 1.6, 1.6, -1.6, 0.1, 10);
+  private grid = new THREE.GridHelper(600, 60, 0x92a6ba, 0xd5dfe8);
+  private flight = 0;
+  showGrid(visible: boolean) { this.grid.visible=visible; this.requestRender(); }
   private firstFit = true;
   private hoverPending: { x: number; y: number } | null = null;
   stats = { frames: 0, interacting: false, t0: 0, fps: 0, lastFrameMs: 0 };
@@ -97,7 +100,7 @@ export class ViewerCore {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.localClippingEnabled = true;
-    this.renderer.setClearColor(0xeef1f5, 1);
+    this.renderer.setClearColor(0xeff4f8, 1);
     container.appendChild(this.renderer.domElement);
     this.renderer.domElement.tabIndex = 0;
     this.camera = new THREE.PerspectiveCamera(35, 1, 0.1, 20000);
@@ -109,7 +112,7 @@ export class ViewerCore {
     d1.position.set(1, -2, 3);
     this.camera.add(d1);
     this.scene.add(this.camera);
-    const grid = new THREE.GridHelper(400, 40, 0xb8c0cc, 0xd5dae2);
+    const grid = this.grid;
     grid.rotation.x = Math.PI / 2;
     (grid.material as THREE.Material).depthWrite = false;
     grid.renderOrder = -1;
@@ -159,6 +162,13 @@ export class ViewerCore {
   dispose() {
     cancelAnimationFrame(this.raf);
     this.ro.disconnect();
+    cancelAnimationFrame(this.flight);
+    for(const scene of [this.scene,this.gizmoScene]) scene.traverse(obj=>{
+      if(obj instanceof THREE.Mesh || obj instanceof THREE.Line || obj instanceof THREE.Sprite || obj instanceof THREE.Points) {
+        if(!(obj instanceof THREE.Sprite))obj.geometry.dispose();
+        for(const m of [obj.material].flat()){m.map?.dispose();m.dispose();}
+      }
+    });
     this.renderer.dispose();
     this.container.removeChild(this.renderer.domElement);
   }
@@ -225,7 +235,7 @@ export class ViewerCore {
     }
     for (const [id, po] of [...this.parts]) if (!keep.has(id)) { this.removePart(po); this.parts.delete(id); }
     this.applySection();
-    if (this.firstFit && this.parts.size) { this.firstFit = false; this.fitAll(); this.setView("iso"); }
+    if (this.firstFit && this.parts.size) { this.firstFit = false; this.setView("iso", false); }
     this.requestRender();
   }
 
@@ -290,10 +300,12 @@ export class ViewerCore {
 
   // ------------------------------------------------------------ Kamera
   fitAll() {
+    cancelAnimationFrame(this.flight);
     const b = this.bounds();
     const c = b.getCenter(new THREE.Vector3());
     const r = b.getSize(new THREE.Vector3()).length() / 2 || 50;
-    const dist = r / Math.sin(THREE.MathUtils.degToRad(this.camera.fov / 2)) * 1.05;
+    const vertical=THREE.MathUtils.degToRad(this.camera.fov/2);
+    const dist = r / Math.sin(Math.atan(Math.tan(vertical)*Math.min(1,this.camera.aspect))) * 1.05;
     const dir = new THREE.Vector3(0, 0, 1).applyQuaternion(this.camera.quaternion);
     this.camera.position.copy(c).addScaledVector(dir, dist);
     this.pivot.copy(c);
@@ -303,7 +315,8 @@ export class ViewerCore {
     this.requestRender();
   }
 
-  setView(name: string) {
+  setView(name: string, animate=true) {
+    const from=this.camera.quaternion.clone(), center=this.pivot.clone(), radius=this.camera.position.distanceTo(center);
     const b = this.bounds();
     const c = b.getCenter(new THREE.Vector3());
     const dirs: Record<string, [THREE.Vector3, THREE.Vector3]> = {
@@ -322,6 +335,18 @@ export class ViewerCore {
     this.camera.quaternion.setFromRotationMatrix(m);
     this.pivot.copy(c);
     this.fitAll();
+    if(!animate || matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+    const to=this.camera.quaternion.clone(), target=this.camera.position.distanceTo(c);
+    const start=performance.now();
+    const step=(now:number)=>{
+      const t=THREE.MathUtils.smoothstep(now-start,0,180);
+      this.pivot.lerpVectors(center,c,t);
+      this.camera.quaternion.slerpQuaternions(from,to,t);
+      this.camera.position.set(0,0,THREE.MathUtils.lerp(radius,target,t)).applyQuaternion(this.camera.quaternion).add(this.pivot);
+      this.requestRender();
+      if(t<1)this.flight=requestAnimationFrame(step);
+    };
+    step(start);
   }
 
   cameraState() {
@@ -330,6 +355,7 @@ export class ViewerCore {
 
   setCameraState(s: any) {
     if (!s) return;
+    cancelAnimationFrame(this.flight);
     this.camera.position.fromArray(s.position);
     this.camera.quaternion.fromArray(s.quaternion);
     this.pivot.fromArray(s.pivot);
@@ -345,6 +371,7 @@ export class ViewerCore {
     const el = this.renderer.domElement;
     el.addEventListener("contextmenu", (e) => e.preventDefault());
     el.addEventListener("pointerdown", (e) => {
+      cancelAnimationFrame(this.flight);
       el.focus();
       if (e.button === 1) {
         e.preventDefault();
@@ -384,7 +411,7 @@ export class ViewerCore {
     };
     el.addEventListener("pointerup", end);
     el.addEventListener("pointercancel", end);
-    el.addEventListener("wheel", (e) => { e.preventDefault(); this.zoom(e.clientX, e.clientY, e.deltaY); }, { passive: false });
+    el.addEventListener("wheel", (e) => { cancelAnimationFrame(this.flight); e.preventDefault(); this.zoom(e.clientX, e.clientY, e.deltaY); }, { passive: false });
     el.addEventListener("auxclick", (e) => e.preventDefault());
   }
 

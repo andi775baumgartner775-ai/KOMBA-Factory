@@ -1,3 +1,5 @@
+import { Brand } from "./components/Showcase";
+import { Plus, FolderOpen, Undo2, Redo2, LibraryBig, Box, Cylinder, ArrowUpFromLine, CircleDot, TriangleRight, Radius, Ruler, MapPin, Slice, ListChecks, Download, ScanLine, Search, PanelLeft, PanelRight, Maximize, Grid3x3 } from "lucide-react";
 import { Library } from "./components/Library";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, ApiFailure, type ApiError } from "./api";
@@ -16,6 +18,15 @@ type DialogState =
 declare global { interface Window { __cad?: any } }
 
 export default function App() {
+  const [leftOpen,left]=useState(()=>window.innerWidth>960);
+  const [rightOpen,right]=useState(()=>window.innerWidth>960);
+  useEffect(()=>{
+    const compact=matchMedia("(max-width:960px)");
+    const resize=()=>{left(!compact.matches);right(!compact.matches);};
+    compact.addEventListener("change",resize);
+    return ()=>compact.removeEventListener("change",resize);
+  },[]);
+  const [grid,showGrid]=useState(true);
   const [srv, setSrv] = useState<any>(null);
   const [build, setBuild] = useState<BuildData | null>(null);
   const [previewBuild, setPreviewBuild] = useState<BuildData | null>(null);
@@ -74,7 +85,7 @@ export default function App() {
       loadReport();
       api.get("/api/pins/status").then((r) => setPinStatus(r.pins ?? {})).catch(() => undefined);
     } catch (e) {
-      if (e instanceof ApiFailure) setErrors(e.errors);
+      setErrors(e instanceof ApiFailure ? e.errors : [{code:"SERVICE_UNAVAILABLE",path:"",message:"Dienst nicht erreichbar. Bitte Seite neu laden."}]);
     }
   }, [loadReport]);
 
@@ -106,7 +117,7 @@ export default function App() {
     }
   }, [revision]);
 
-  // Vorschlag pruefen
+  // Vorschlag prüfen
   useEffect(() => {
     if (!activeProp) { setDiff(null); setPropBuild(null); setShowAfter(false); return; }
     const my = ++seq.current.diff;
@@ -127,7 +138,7 @@ export default function App() {
   const onContext = useRef<(p: Pick | null, x: number, y: number) => void>(() => undefined);
   const onPinClick = useRef<(id: string) => void>(() => undefined);
   useEffect(() => {
-    if (!viewerEl.current || viewer.current) return;
+    if (!model || !viewerEl.current || viewer.current) return;
     const v = new ViewerCore(viewerEl.current, {
       onPick: (p, ev) => onPick.current(p, ev), onHover: (p) => setHover(p),
       onContext: (p, x, y) => onContext.current(p, x, y), onPinClick: (id) => onPinClick.current(id),
@@ -135,7 +146,7 @@ export default function App() {
     viewer.current = v;
     window.__cad = { viewer: v, stats: v.stats };
     return () => { v.dispose(); viewer.current = null; };
-  }, [model != null]);
+  }, [model != null, srv?.project?.path]);
 
   useEffect(() => {
     if (!viewer.current || !shownModel) return;
@@ -146,7 +157,8 @@ export default function App() {
     });
   }, [shown, mode, hidden, highlight, shownModel, activeProp, showAfter, propBuild]);
 
-  useEffect(() => { viewer.current?.setSection(section); }, [section]);
+  useEffect(() => { viewer.current?.setSection(section); }, [section, !!model]);
+  useEffect(() => { viewer.current?.showGrid(grid); }, [grid, !!model, srv?.project?.path]);
 
   useEffect(() => {
     const v = viewer.current;
@@ -166,7 +178,7 @@ export default function App() {
 
   // ------------------------------------------------------------ Aktionen
   const selectedEdgeOp = async (op: "fillet" | "chamfer") => {
-    if (!sel.part || sel.entity?.kind !== "edge") { setErrors([{ code: "NO_SELECTION", path: "", message: "Zuerst eine gerade Kante auswaehlen" }]); return; }
+    if (!sel.part || sel.entity?.kind !== "edge") { setErrors([{ code: "NO_SELECTION", path: "", message: "Zuerst eine gerade Kante auswählen" }]); return; }
     try {
       const r = await api.post("/api/selector", { part: sel.part, edge: sel.entity.index });
       setDialog({ t: "edgeop", op, part: sel.part, selector: r.selector });
@@ -182,7 +194,7 @@ export default function App() {
     const part = model.parts.find((p: any) => p.id === pin.part);
     const text = `Auftrag zu Pin ${pin.id} (Revision ${pin.revision}):\n${pin.comment}\n\nTeil: ${part?.label ?? pin.part} (${pin.part})${pin.feature ? `, Feature ${pin.feature}` : ""}\n` +
       `Lokaler Punkt: (${pin.point.map((x: number) => x.toFixed(3)).join(", ")}) mm, Normale (${pin.normal.map((x: number) => x.toFixed(3)).join(", ")})\n\n` +
-      `Bitte zuerst \`cad-cli context --json\` im Projektordner lesen und die Aenderung nur als Vorschlag ueber \`cad-cli propose --file change.json --json\` einreichen. Annahme erfolgt in der Oberflaeche.`;
+      `Bitte zuerst \`cad-cli context --json\` im Projektordner lesen und die Änderung nur als Vorschlag über \`cad-cli propose --file change.json --json\` einreichen. Annahme erfolgt in der Oberfläche.`;
     try { await navigator.clipboard.writeText(text); setInfo("Auftrag in die Zwischenablage kopiert"); }
     catch { window.prompt("Auftrag kopieren:", text); }
     (window as any).__lastTask = text;
@@ -236,16 +248,16 @@ export default function App() {
   const deleteFeature = async () => {
     if (!sel.part || !sel.feature || !revision) return;
     const cmds = [{ op: "remove_feature", part: sel.part, id: sel.feature }];
-    // Abhaengigkeiten pruefen: Probelauf, ob spaetere Schritte danach scheitern
+    // Abhängigkeiten prüfen: Probelauf, ob spätere Schritte danach scheitern
     try {
       const b = await api.post<BuildData>("/api/preview", { base_revision: revision, commands: cmds, quality: "preview" });
       const bad = b.parts[sel.part]?.steps.filter((s: any) => !s.ok) ?? [];
       if (bad.length) {
-        setErrors([{ code: "HAS_DEPENDENTS", path: `parts/${sel.part}`, message: `Loeschen blockiert: abhaengige Schritte scheitern danach: ${bad.map((s: any) => s.id).join(", ")}`, hint: bad.flatMap((s: any) => s.errors.map((e: any) => e.message)).join("; ") }]);
+        setErrors([{ code: "HAS_DEPENDENTS", path: `parts/${sel.part}`, message: `Löschen blockiert: abhängige Schritte scheitern danach: ${bad.map((s: any) => s.id).join(", ")}`, hint: bad.flatMap((s: any) => s.errors.map((e: any) => e.message)).join("; ") }]);
         return;
       }
     } catch (e) { if (e instanceof ApiFailure) { setErrors(e.errors); return; } }
-    if (await commit(cmds, `Schritt ${sel.feature} loeschen`)) setSel({ part: sel.part });
+    if (await commit(cmds, `Schritt ${sel.feature} löschen`)) setSel({ part: sel.part });
   };
 
   const isolate = (id: string) => {
@@ -265,12 +277,12 @@ export default function App() {
     measure: () => { setTool(tool === "measure" ? null : "measure"); setMeasure({ picks: [] }); },
     pin: () => setTool(tool === "pin" ? null : "pin"),
     deleteFeature,
-    deletePart: () => sel.part && window.confirm(`Teil „${sel.part}“ loeschen? (Rueckgaengig mit Strg+Z)`) && commit([{ op: "remove_part", id: sel.part }], `Teil ${sel.part} loeschen`).then(() => setSel({})),
+    deletePart: () => sel.part && window.confirm(`Teil „${sel.part}“ löschen? (Rückgängig mit Strg+Z)`) && commit([{ op: "remove_part", id: sel.part }], `Teil ${sel.part} löschen`).then(() => setSel({})),
   };
 
   const commands = [
     { id: "new", label: "Neues Projekt", run: () => setDialog({ t: "project", mode: "new" }) },
-    { id: "open", label: "Projekt oeffnen", run: () => setDialog({ t: "project", mode: "open" }) },
+    { id: "open", label: "Projekt öffnen", run: () => setDialog({ t: "project", mode: "open" }) },
     { id: "box", label: "Quader", run: () => setDialog({ t: "primitive", kind: "box" }), enabled: !!model },
     { id: "cyl", label: "Zylinder", run: () => setDialog({ t: "primitive", kind: "cylinder" }), enabled: !!model },
     { id: "extrude", label: "Extrusion", key: "E", run: actions.extrude, enabled: !!model },
@@ -284,19 +296,19 @@ export default function App() {
     { id: "vis", label: "Sichtbarkeit umschalten", key: "V", run: () => sel.part && toggleHidden(sel.part), enabled: !!sel.part },
     { id: "section", label: "Schnittebene ein/aus", run: () => setSection({ ...section, enabled: !section.enabled }), enabled: !!model },
     { id: "param", label: "Parameter anlegen", run: () => setDialog({ t: "param" }), enabled: !!model },
-    { id: "check", label: "Pruefen", run: () => { setReportOpen(true); loadReport(); }, enabled: !!model },
+    { id: "check", label: "Prüfen", run: () => { setReportOpen(true); loadReport(); }, enabled: !!model },
     { id: "export", label: "Export", run: () => setDialog({ t: "export" }), enabled: !!model },
-    { id: "testfit", label: "Spiel testen (Pruefsatz)", run: () => setDialog({ t: "testfit" }), enabled: !!model },
+    { id: "testfit", label: "Spiel testen (Prüfsatz)", run: () => setDialog({ t: "testfit" }), enabled: !!model },
     { id: "settings", label: "Druckraum und Mindestwand", run: () => setDialog({ t: "settings" }), enabled: !!model },
     { id: "notes", label: "Drucknotizen", run: () => setDialog({ t: "notes" }), enabled: !!model },
     { id: "variant", label: "Als Variante speichern", run: () => setDialog({ t: "variant" }), enabled: !!model },
-    { id: "reload", label: "Externen Stand neu laden", run: async () => { try { const r = await api.post("/api/reload"); setInfo(r.changed ? "Externer Stand uebernommen" : "Keine externe Aenderung"); refresh(); } catch (e) { if (e instanceof ApiFailure) setErrors(e.errors); } } },
+    { id: "reload", label: "Externen Stand neu laden", run: async () => { try { const r = await api.post("/api/reload"); setInfo(r.changed ? "Externer Stand übernommen" : "Keine externe Änderung"); refresh(); } catch (e) { if (e instanceof ApiFailure) setErrors(e.errors); } } },
     { id: "screenshot", label: "Screenshot lokal speichern", run: saveScreenshot, enabled: !!model },
     { id: "fit", label: "Alles einpassen", run: () => viewer.current?.fitAll() },
     { id: "print", label: "Ansicht: Drucklage", run: () => setMode("print") },
     { id: "asm", label: "Ansicht: Montagelage", run: () => setMode("assembly") },
     { id: "worker", label: "CAD-Worker neu starten", run: async () => { await api.post("/api/worker/restart").catch(() => undefined); refresh(); } },
-    { id: "help", label: "Tastenkuerzel", run: () => setDialog({ t: "help" }) },
+    { id: "help", label: "Tastenkürzel", run: () => setDialog({ t: "help" }) },
     { id: "quit", label: "Beenden", run: async () => { await api.post("/api/shutdown").catch(() => undefined); setInfo("Beendet. Fenster kann geschlossen werden."); } },
   ];
 
@@ -325,11 +337,19 @@ export default function App() {
   });
 
   // ------------------------------------------------------------ Darstellung
+  const projectDone=async (library:boolean)=>{
+    setBuild(null);setReport(null);setDialog(null);setSel({});setActiveProp(null);setHidden(new Set());setIsolatePrev(null);
+    setMeasure({picks:[]});setTool(null);setMode("assembly");setPreviewBuild(null);
+    setSection({enabled:false,axis:"Z",offset:0,flip:false});setErrors([]);setInfo("");
+    await refresh();
+    if(library)setDialog({t:"library"});
+  };
+  if (!srv) return <div className="loading"><Brand/>{errors.length?<Errors errors={errors}/>:<span>Arbeitsbereich wird geladen …</span>}</div>;
   if (srv && !srv.project) {
     return (
       <div className="app">
-        <StartScreen onPick={(m, tpl) => setDialog({ t: "project", mode: m, template: tpl })} onOpened={refresh} />
-        {dialog?.t === "project" && <ProjectDialog mode={dialog.mode} template={dialog.template} onClose={() => setDialog(null)} onDone={() => { setDialog(null); refresh(); }} />}
+        <StartScreen onPick={(m, tpl) => setDialog({ t: "project", mode: m, template: tpl })} onOpened={()=>projectDone(false)} />
+        {dialog?.t === "project" && <ProjectDialog mode={dialog.mode} template={dialog.template} onClose={() => setDialog(null)} onDone={projectDone} />}
         <Errors errors={errors} />
       </div>
     );
@@ -340,7 +360,7 @@ export default function App() {
         <StartScreen onPick={(m, tpl) => setDialog({ t: "project", mode: m, template: tpl })} loadError={srv.project.load_error ?? [{ code: "READ_ONLY", path: "", message: srv.project.read_only_reason }]}
           restore={srv.project.read_only ? undefined : async () => { try { await api.post("/api/restore"); refresh(); } catch (e) { if (e instanceof ApiFailure) setErrors(e.errors); } }}
           reload={async () => { try { await api.post("/api/reload"); refresh(); } catch (e) { if (e instanceof ApiFailure) setErrors(e.errors); } }} />
-        {dialog?.t === "project" && <ProjectDialog mode={dialog.mode} template={dialog.template} onClose={() => setDialog(null)} onDone={() => { setDialog(null); refresh(); }} />}
+        {dialog?.t === "project" && <ProjectDialog mode={dialog.mode} template={dialog.template} onClose={() => setDialog(null)} onDone={projectDone} />}
         <Errors errors={errors} />
       </div>
     );
@@ -350,46 +370,52 @@ export default function App() {
   return (
     <div className="app">
       <div className="topbar" data-testid="topbar">
-        <b className="brand">CAD Workbench</b>
+        <Brand/>
+        <button title="Neues Projekt" onClick={() => setDialog({ t: "project", mode: "new" })}><Plus/>Neu</button>
+        <button title="Projekt öffnen" onClick={() => setDialog({ t: "project", mode: "open" })}><FolderOpen/>Öffnen</button>
+        <span className="sep"/>
+        <button data-testid="undo" aria-label="Rückgängig" disabled={!hist?.can_undo || busy} onClick={undo} title="Rückgängig (Strg+Z)"><Undo2/></button>
+        <button data-testid="redo" aria-label="Wiederholen" disabled={!hist?.can_redo || busy} onClick={redo} title="Wiederholen (Strg+Y)"><Redo2/></button>
         <span className="proj" title={srv?.project?.path}>{srv?.project?.name}</span>
-        <button onClick={() => setDialog({ t: "project", mode: "new" })}>Neu</button>
-        <button onClick={() => setDialog({ t: "project", mode: "open" })}>Oeffnen</button>
+        <button className="commands" onClick={()=>setDialog({t:"palette"})}><Search/>Befehle <kbd>S</kbd></button>
+        <button data-testid="check" onClick={() => { setReportOpen(true); loadReport(); }}><ListChecks/>Prüfen</button>
+        <button data-testid="export" className="primary" onClick={() => setDialog({ t: "export" })}><Download/>Export</button>
+      </div>
+      <div className="toolstrip">
+        <button className="rail" title="Modellbaum" aria-label="Modellbaum" aria-pressed={leftOpen} onClick={()=>{left(!leftOpen);if(window.innerWidth<=960)right(false); }}><PanelLeft/></button>
+        <span className="sep"/>
+        <button data-testid="tool-library" onClick={() => setDialog({t:"library"})}><LibraryBig/>Bibliothek</button>
+        <button data-testid="tool-box" onClick={() => setDialog({ t: "primitive", kind: "box" })}><Box/>Quader</button>
+        <button data-testid="tool-cylinder" onClick={() => setDialog({ t: "primitive", kind: "cylinder" })}><Cylinder/>Zylinder</button>
+        <button data-testid="tool-extrude" onClick={actions.extrude} title="E"><ArrowUpFromLine/>Extrusion</button>
+        <button data-testid="tool-hole" onClick={actions.hole} disabled={!model?.parts.length}><CircleDot/>Bohrung</button>
+        <button data-testid="tool-chamfer" onClick={actions.chamfer} title="C"><TriangleRight/>Fase</button>
+        <button data-testid="tool-fillet" onClick={actions.fillet} title="F"><Radius/>Rundung</button>
+        <button data-testid="tool-measure" className={tool === "measure" ? "on" : ""} onClick={actions.measure} title="I"><Ruler/>Messen</button>
+        <button data-testid="tool-pin" className={tool === "pin" ? "on" : ""} onClick={actions.pin} title="P"><MapPin/>Pin</button>
+        <button data-testid="tool-section" className={section.enabled ? "on" : ""} onClick={() => setSection({ ...section, enabled: !section.enabled })}><Slice/>Schnitt</button>
         <span className="sep" />
-        <button data-testid="undo" disabled={!hist?.can_undo || busy} onClick={undo} title="Strg+Z">↶ Rueckgaengig</button>
-        <button data-testid="redo" disabled={!hist?.can_redo || busy} onClick={redo} title="Strg+Y">↷ Wiederholen</button>
-        <span className="sep" />
-        <button data-testid="tool-library" onClick={() => setDialog({t:"library"})}>Bibliothek</button>
-        <button data-testid="tool-box" onClick={() => setDialog({ t: "primitive", kind: "box" })}>Quader</button>
-        <button data-testid="tool-cylinder" onClick={() => setDialog({ t: "primitive", kind: "cylinder" })}>Zylinder</button>
-        <button data-testid="tool-extrude" onClick={actions.extrude} title="E">Extrusion</button>
-        <button data-testid="tool-hole" onClick={actions.hole} disabled={!model?.parts.length}>Bohrung</button>
-        <button data-testid="tool-chamfer" onClick={actions.chamfer} title="C">Fase</button>
-        <button data-testid="tool-fillet" onClick={actions.fillet} title="F">Rundung</button>
-        <button data-testid="tool-measure" className={tool === "measure" ? "on" : ""} onClick={actions.measure} title="I">Messen</button>
-        <button data-testid="tool-pin" className={tool === "pin" ? "on" : ""} onClick={actions.pin} title="P">Pin</button>
-        <button data-testid="tool-section" className={section.enabled ? "on" : ""} onClick={() => setSection({ ...section, enabled: !section.enabled })}>Schnitt</button>
-        <span className="sep" />
-        <button data-testid="check" onClick={() => { setReportOpen(true); loadReport(); }}>Pruefen</button>
-        <button data-testid="export" className="primary" onClick={() => setDialog({ t: "export" })}>Export</button>
-        <button data-testid="testfit" onClick={() => setDialog({ t: "testfit" })}>Spiel testen</button>
+        <button data-testid="testfit" onClick={() => setDialog({ t: "testfit" })}><ScanLine/>Spiel testen</button>
         <span className="grow" />
-        <select data-testid="view-mode" value={mode} onChange={(e) => setMode(e.target.value as any)}><option value="assembly">Montagelage</option><option value="print">Drucklage</option></select>
-        <button onClick={() => setDialog({ t: "palette" })} title="S">⌘ Befehle</button>
+        <select aria-label="Darstellung" data-testid="view-mode" value={mode} onChange={(e) => setMode(e.target.value as any)}><option value="assembly">Montagelage</option><option value="print">Drucklage</option></select>
+        <button className="rail" aria-label="Eigenschaften" title="Eigenschaften" aria-pressed={rightOpen} onClick={()=>{right(!rightOpen);if(window.innerWidth<=960)left(false); }}><PanelRight/></button>
       </div>
       <div className="main">
-        <div className="left">
+        <div className="left" hidden={!leftOpen}>
           {model && <Tree model={model} build={build} sel={sel} setSel={setSel} hidden={hidden} toggleHidden={toggleHidden} isolate={isolate} isolated={!!isolatePrev} />}
           {model && <ParamList model={model} build={shown} favorites={favorites} setFavorites={(f) => updateAnn({ action: "set_favorites", favorites: f })} sel={sel} setSel={setSel} commit={commit} preview={preview} onAdd={() => setDialog({ t: "param" })} />}
           {srv && <ProposalPanel proposals={srv.proposals ?? []} active={activeProp} setActive={setActiveProp} diff={diff} showAfter={showAfter} setShowAfter={setShowAfter} errors={propErrors}
-            accept={async (id, hash) => { try { await api.post(`/api/proposals/${id}/accept`, { content_hash: hash }); setActiveProp(null); await refresh(); setInfo("Vorschlag uebernommen (ein Undo-Schritt)"); } catch (e) { if (e instanceof ApiFailure) setPropErrors(e.errors); } }}
+            accept={async (id, hash) => { try { await api.post(`/api/proposals/${id}/accept`, { content_hash: hash }); setActiveProp(null); await refresh(); setInfo("Vorschlag übernommen (ein Undo-Schritt)"); } catch (e) { if (e instanceof ApiFailure) setPropErrors(e.errors); } }}
             reject={async (id) => { try { await api.post(`/api/proposals/${id}/reject`); setActiveProp(null); await refresh(); } catch (e) { if (e instanceof ApiFailure) setPropErrors(e.errors); } }} />}
         </div>
         <div className="center">
+          {busy && <div className="progress" role="progressbar" aria-label="Modell wird berechnet"/>}
           <div className="viewer" ref={viewerEl} data-testid="viewer" />
           <div className="viewbtns" data-testid="viewbtns">
+            <button title="Raster" aria-label="Raster" aria-pressed={grid} onClick={()=>showGrid(!grid)}><Grid3x3 size={15}/></button>
             {[["1", "front", "Vorne"], ["2", "back", "Hinten"], ["3", "left", "Links"], ["4", "right", "Rechts"], ["5", "top", "Oben"], ["6", "bottom", "Unten"], ["0", "iso", "Iso"]].map(([k, v, l]) =>
               <button key={v} data-testid={`view-${v}`} title={`Taste ${k}`} onClick={() => viewer.current?.setView(v)}>{l}</button>)}
-            <button onClick={() => viewer.current?.fitAll()} title="Doppelklick mittlere Maustaste">Einpassen</button>
+            <button onClick={() => viewer.current?.fitAll()} title="Einpassen · Doppelklick mittlere Maustaste" aria-label="Einpassen"><Maximize size={15}/></button>
           </div>
           {section.enabled && (
             <div className="sectionbar" data-testid="sectionbar">
@@ -399,9 +425,9 @@ export default function App() {
               <button onClick={() => setSection({ ...section, flip: !section.flip })}>Blickseite umkehren</button>
             </div>
           )}
-          {(previewBuild || previewErr.length > 0) && <div className="previewbadge" data-testid="preview-badge">{previewErr.length ? <>Vorschau ungueltig: {previewErr[0].message}</> : "Vorschau (noch nicht uebernommen) · Enter uebernimmt, Esc verwirft"}</div>}
-          {activeProp && <div className="previewbadge prop">{showAfter ? "Vorschlag: Nachher (geaenderte Teile hervorgehoben)" : "Vorschlag: Vorher"}</div>}
-          {tool && <div className="toolhint" data-testid="tool-hint">{tool === "measure" ? "Messen: Ecke, Kante oder Flaeche anklicken, dann zweites Element. Esc beendet." : "Pin: Stelle am Modell anklicken. Esc beendet."}</div>}
+          {(previewBuild || previewErr.length > 0) && <div className="previewbadge" data-testid="preview-badge">{previewErr.length ? <>Vorschau ungültig: {previewErr[0].message}</> : "Vorschau (noch nicht übernommen) · Enter übernimmt, Esc verwirft"}</div>}
+          {activeProp && <div className="previewbadge prop">{showAfter ? "Vorschlag: Nachher (geänderte Teile hervorgehoben)" : "Vorschlag: Vorher"}</div>}
+          {tool && <div className="toolhint" data-testid="tool-hint">{tool === "measure" ? "Messen: Ecke, Kante oder Fläche anklicken, dann zweites Element. Esc beendet." : "Pin: Stelle am Modell anklicken. Esc beendet."}</div>}
           {tool === "measure" && measure.picks.length > 0 && (
             <div className="measure" data-testid="measure-result">
               {measure.error ? <Errors errors={measure.error} /> : measure.result ? (
@@ -409,8 +435,8 @@ export default function App() {
                   {measure.result.diameter != null && <div>Durchmesser <b>{fmt(measure.result.diameter, 4)} mm</b> (Kernel)</div>}
                   {measure.result.distance != null && <div>{measure.result.kind === "parallel_planes" ? "Abstand paralleler Ebenen" : measure.result.kind === "point_distance" ? "Punktabstand" : "Kleinster Abstand"} <b data-testid="measure-distance">{fmt(measure.result.distance, 4)} mm</b> (Kernel)</div>}
                   {measure.result.delta && <div className="small">ΔX {fmt(measure.result.delta[0])} · ΔY {fmt(measure.result.delta[1])} · ΔZ {fmt(measure.result.delta[2])}</div>}
-                  {measure.result.length != null && measure.result.diameter == null && <div>Kantenlaenge <b>{fmt(measure.result.length, 4)} mm</b></div>}
-                  {measure.result.area != null && <div>Flaeche {fmt(measure.result.area, 2)} mm²</div>}
+                  {measure.result.length != null && measure.result.diameter == null && <div>Kantenlänge <b>{fmt(measure.result.length, 4)} mm</b></div>}
+                  {measure.result.area != null && <div>Fläche {fmt(measure.result.area, 2)} mm²</div>}
                   {measure.result.approx != null && <div className="small muted">Freie Trefferpunkte: ca. {fmt(measure.result.approx, 2)} mm</div>}
                 </>
               ) : "…"}
@@ -419,7 +445,7 @@ export default function App() {
           {ctx && (
             <div className="ctxmenu" style={{ left: ctx.x, top: ctx.y }} data-testid="ctxmenu" onMouseLeave={() => setCtx(null)}>
               {ctx.pick?.kind === "edge" && <><div onClick={() => { setCtx(null); actions.chamfer(); }}>Fase</div><div onClick={() => { setCtx(null); actions.fillet(); }}>Rundung</div></>}
-              {ctx.pick?.kind === "face" && <><div onClick={() => { setCtx(null); actions.extrude(); }}>Extrusion von dieser Flaeche</div><div onClick={() => { setCtx(null); actions.hole(); }}>Bohrung hier</div><div onClick={() => { setCtx(null); setDialog({ t: "pin", pick: ctx.pick! }); }}>Pin hier setzen</div></>}
+              {ctx.pick?.kind === "face" && <><div onClick={() => { setCtx(null); actions.extrude(); }}>Extrusion von dieser Fläche</div><div onClick={() => { setCtx(null); actions.hole(); }}>Bohrung hier</div><div onClick={() => { setCtx(null); setDialog({ t: "pin", pick: ctx.pick! }); }}>Pin hier setzen</div></>}
               {ctx.pick && <><div onClick={() => { setCtx(null); setSel({ part: ctx.pick!.part }); setDialog({ t: "move" }); }}>Teil verschieben</div><div onClick={() => { setCtx(null); isolate(ctx.pick!.part); }}>Isolieren</div><div onClick={() => { setCtx(null); toggleHidden(ctx.pick!.part); }}>Ausblenden</div></>}
               <div onClick={() => { setCtx(null); viewer.current?.fitAll(); }}>Alles einpassen</div>
               <div onClick={() => { setCtx(null); setDialog({ t: "palette" }); }}>Befehle… (S)</div>
@@ -438,25 +464,25 @@ export default function App() {
             </div>
           )}
         </div>
-        <div className="right">
+        <div className="right" hidden={!rightOpen}>
           {model && <Properties model={model} build={shown} sel={sel} setSel={setSel} commit={commit} preview={preview} actions={actions}
             annotations={srv.annotations} pinStatus={pinStatus} updatePin={updateAnn} copyTask={copyTask} />}
-          {srv?.project?.read_only && <div className="warnbox">Schreibgeschuetzt: {srv.project.read_only_reason}</div>}
+          {srv?.project?.read_only && <div className="warnbox">Schreibgeschützt: {srv.project.read_only_reason}</div>}
         </div>
       </div>
       {model && <Timeline model={model} build={shown} sel={sel} setSel={setSel} />}
       <Report report={report} stale={reportStale} open={reportOpen} toggle={() => setReportOpen(!reportOpen)} onRun={loadReport} />
       <div className="statusbar" data-testid="statusbar">
         <span>Revision <b data-testid="revision">{revision}</b></span>
-        <span>Worker {srv?.worker?.alive === false ? <b className="bad">neu zu starten</b> : "bereit"}{srv?.worker?.restarts ? ` (${srv.worker.restarts} Neustarts)` : ""}</span>
-        {lastMs != null && <span>Build {lastMs} ms</span>}
+        <span>CAD-Kern {srv?.worker?.alive === false ? <b className="bad">neu zu starten</b> : "bereit"}{srv?.worker?.restarts ? ` (${srv.worker.restarts} Neustarts)` : ""}</span>
+        {lastMs != null && <span>Aufbau {lastMs} ms</span>}
         {hover && <span className="muted">{hover.part} · {hover.kind} #{hover.index}{hover.approx ? "" : ""}</span>}
         <span className="grow" />
         {busy && <span>Berechne…</span>}
         <span className="muted">Mittlere Maustaste: Verschieben · Umschalt+Mitte: Orbit · Rad: Zoom · S: Befehle</span>
       </div>
 
-      {dialog?.t === "project" && <ProjectDialog mode={dialog.mode} template={dialog.template} onClose={() => setDialog(null)} onDone={() => { setDialog(null); setSel({}); setActiveProp(null); refresh(); }} />}
+      {dialog?.t === "project" && <ProjectDialog mode={dialog.mode} template={dialog.template} onClose={() => setDialog(null)} onDone={projectDone} />}
       {dialog?.t === "primitive" && <PrimitiveDialog kind={dialog.kind} model={model} selectedPart={sel.part} commit={commit} onClose={() => setDialog(null)} />}
       {dialog?.t === "extrude" && <ExtrudeDialog model={model} pick={pickFromSel()} selectedPart={sel.part} commit={commit} onClose={() => setDialog(null)} />}
       {dialog?.t === "hole" && <HoleDialog model={model} pick={pickFromSel()} selectedPart={sel.part} commit={commit} onClose={() => setDialog(null)} />}
@@ -484,13 +510,13 @@ export default function App() {
 function HelpDialog(props: { onClose: () => void }) {
   const rows = [
     ["Mittlere Maustaste ziehen", "Verschieben"], ["Umschalt + mittlere Maustaste", "Orbit um Trefferpunkt"], ["Mausrad", "Zoom zum Cursor"],
-    ["Doppelklick mittlere Maustaste", "Alles einpassen"], ["Rechtsklick", "Kontextmenue"], ["S", "Befehle durchsuchen"],
+    ["Doppelklick mittlere Maustaste", "Alles einpassen"], ["Rechtsklick", "Kontextmenü"], ["S", "Befehle durchsuchen"],
     ["E / F / C / M", "Extrusion / Rundung / Fase / Verschieben"], ["I / P / V", "Messen / Pin / Sichtbarkeit"],
-    ["1–6, 0", "Vorne, Hinten, Links, Rechts, Oben, Unten, Iso"], ["Strg+Z / Strg+Y / Esc", "Rueckgaengig / Wiederholen / Abbrechen"],
+    ["1–6, 0", "Vorne, Hinten, Links, Rechts, Oben, Unten, Iso"], ["Strg+Z / Strg+Y / Esc", "Rückgängig / Wiederholen / Abbrechen"],
   ];
   return (
     <div className="modal-bg" onMouseDown={(e) => e.target === e.currentTarget && props.onClose()}>
-      <div className="modal"><div className="modal-h"><b>Tastenkuerzel</b><button className="mini" onClick={props.onClose}>✕</button></div>
+      <div className="modal"><div className="modal-h"><b>Tastenkürzel</b><button className="mini" onClick={props.onClose}>✕</button></div>
         <div className="modal-b"><table>{rows.map(([a, b]) => <tr key={a}><td><kbd>{a}</kbd></td><td>{b}</td></tr>)}</table></div></div>
     </div>
   );

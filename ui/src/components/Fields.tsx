@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { exprText, fmt, isNum, parseNum } from "../util";
 
-/** Zahleneingabe: akzeptiert Komma oder Punkt, speichert Zahlen. Bestaetigen mit Enter oder Verlassen. */
+/** Zahleneingabe: akzeptiert Komma oder Punkt, speichert Zahlen. Bestätigen mit Enter oder Verlassen. */
 export function NumField(props: {
   value: number | null | undefined; onCommit: (v: number) => void; onPreview?: (v: number | null) => void;
   min?: number | null; max?: number | null; disabled?: boolean; width?: number; testid?: string; unit?: string; autoFocus?: boolean;
@@ -36,7 +36,7 @@ export function NumField(props: {
           if (props.onPreview) {
             window.clearTimeout(timer.current);
             const t = e.target.value;
-            // Eingaben ~150 ms buendeln, nur den neuesten Folgeauftrag behalten
+            // Eingaben ~150 ms bündeln, nur den neuesten Folgeauftrag behalten
             timer.current = window.setTimeout(() => { const v = parseNum(t); props.onPreview!(v != null && (props.min == null || v >= props.min) && (props.max == null || v <= props.max) ? v : null); }, 150);
           }
         }}
@@ -51,7 +51,7 @@ export function NumField(props: {
   );
 }
 
-/** Feld fuer Laenge: Zahl direkt editierbar; Parameterbezug oder Ausdruck sichtbar, umbindbar oder loesbar. */
+/** Feld für Länge: Zahl direkt editierbar; Parameterbezug oder Ausdruck sichtbar, umbindbar oder lösbar. */
 export function ExprField(props: {
   value: any; resolved?: number; params: string[]; onChange: (v: any) => void; testid?: string; label?: string;
 }) {
@@ -71,21 +71,35 @@ export function ExprField(props: {
     <span className="exprfield">
       <span className="chip" title={`= ${fmt(props.resolved)} mm`} data-testid={props.testid}>{exprText(v)}</span>
       <span className="muted"> = {fmt(props.resolved)}</span>
-      <button className="mini" title="Bezug loesen und als Zahl festlegen" onClick={() => props.resolved != null && props.onChange(props.resolved)}>×</button>
+      <button className="mini" title="Bezug lösen und als Zahl festlegen" onClick={() => props.resolved != null && props.onChange(props.resolved)}>×</button>
     </span>
   );
 }
 
 export function Dialog(props: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; testid?: string; wide?: boolean }) {
-  useEffect(() => {
-    const h = (e: KeyboardEvent) => { if (e.key === "Escape") props.onClose(); };
-    window.addEventListener("keydown", h);
-    return () => window.removeEventListener("keydown", h);
-  }, [props.onClose]);
+  const dialog=useRef<HTMLDivElement>(null);
+  const close=useRef(props.onClose);
+  close.current=props.onClose;
+  useEffect(()=>{
+    const panel=dialog.current!;
+    const previous=document.activeElement as HTMLElement|null;
+    if(!panel.contains(previous)) panel.focus();
+    const h=(e:KeyboardEvent)=>{
+      if(e.key==="Escape"){e.preventDefault();close.current();return;}
+      if(e.key!=="Tab")return;
+      const fields=Array.from(panel.querySelectorAll<HTMLElement>("input,button,select,textarea,summary,a[href]"))
+        .filter(el=>el.tabIndex>=0&&!el.matches(":disabled")&&el.getClientRects().length);
+      const first=fields[0],last=fields.at(-1);
+      if(e.shiftKey && (document.activeElement===first||document.activeElement===panel)){e.preventDefault();last?.focus();}
+      else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}
+    };
+    document.addEventListener("keydown",h);
+    return ()=>{document.removeEventListener("keydown",h);if(previous?.isConnected)previous.focus({preventScroll:true});};
+  },[]);
   return (
     <div className="modal-bg" onMouseDown={(e) => e.target === e.currentTarget && props.onClose()}>
-      <div className={"modal" + (props.wide ? " wide" : "")} data-testid={props.testid} role="dialog" aria-label={props.title}>
-        <div className="modal-h"><b>{props.title}</b><button className="mini" onClick={props.onClose} aria-label="Schliessen">✕</button></div>
+      <div ref={dialog} tabIndex={-1} aria-modal="true" className={"modal" + (props.wide ? " wide" : "")} data-testid={props.testid} role="dialog" aria-label={props.title}>
+        <div className="modal-h"><b>{props.title}</b><button className="mini" onClick={props.onClose} aria-label="Schließen">✕</button></div>
         <div className="modal-b">{props.children}</div>
         {props.footer && <div className="modal-f">{props.footer}</div>}
       </div>

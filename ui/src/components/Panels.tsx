@@ -4,6 +4,20 @@ import type { Commit } from "./Tools";
 import { affectedParts, derivedOf, exprText, fmt, OP_LABEL } from "../util";
 import type { BuildData } from "../viewer/core";
 
+// Keep the versioned enclosure template and editable user data byte-for-byte intact.
+const templateLabels = new Map([
+  ["Gehaeuse","Gehäuse"], ["Gehaeuse Breite X","Gehäusebreite X"],
+  ["Gehaeuse Tiefe Y","Gehäusetiefe Y"], ["Gehaeuse Hoehe Z","Gehäusehöhe Z"],
+  ["Wandstaerke","Wandstärke"], ["Bodenstaerke","Bodenstärke"],
+  ["Zentrierrand Hoehe","Zentrierrand Höhe"], ["Innenraum Hoehe","Innenraum Höhe"],
+  ["Zentrierrand aussen Breite","Zentrierrand außen Breite"],
+  ["Zentrierrand aussen Tiefe","Zentrierrand außen Tiefe"],
+  ["Zusammengebaut Hoehe","Gesamthöhe"], ["Aussenkoerper","Außenkörper"],
+  ["Innenraum (1 mm ueber Oeffnung)","Innenraum (1 mm über Öffnung)"],
+  ["Randhoehe kleiner als freie Innenhoehe","Randhöhe kleiner als freie Innenhöhe"],
+]);
+const displayLabel = (label:string) => templateLabels.get(label) ?? label;
+
 export interface Selection {
   part?: string; feature?: string; param?: string; pin?: string;
   entity?: { kind: "face" | "edge" | "vertex"; index: number; point: number[]; localPoint: number[]; approx: boolean; normal: number[]; localNormal: number[] };
@@ -24,7 +38,7 @@ export function Tree(props: {
           <div key={p.id} className={"tree-item" + (props.sel.part === p.id && !props.sel.feature ? " sel" : "")} data-testid={`tree-${p.id}`}>
             <span className="swatch" style={{ background: p.color ?? "#8899aa", opacity: p.role === "reference" ? 0.4 : 1 }} />
             <span className="grow" onClick={() => props.setSel({ part: p.id })}>
-              {p.label} {p.role === "reference" && <span className="badge">Referenz</span>}
+              {displayLabel(p.label)} {p.role === "reference" && <span className="badge">Referenz</span>}
               {b && !b.ok && <span className="badge bad" title={b.errors.map((e: any) => e.message).join("\n")}>Fehler</span>}
             </span>
             <button className="mini" title="Isolieren / Wiederherstellen" data-testid={`isolate-${p.id}`} onClick={() => props.isolate(p.id)}>{props.isolated ? "◎" : "◉"}</button>
@@ -60,7 +74,7 @@ export function ParamList(props: { model: any; build: BuildData | null; favorite
           <div key={id}>
             <div className={"param" + (props.sel.param === id ? " sel" : "")} data-testid={`param-${id}`}>
               <button className="mini star" data-testid={`fav-${id}`} title="Als Favorit anheften" onClick={() => props.setFavorites(fav ? props.favorites.filter((x) => x !== id) : [...props.favorites, id])}>{fav ? "★" : "☆"}</button>
-              <span className="pname" onClick={() => props.setSel({ param: id })} title={p.label ?? id}>{p.label ?? id}<small>{id}</small></span>
+              <span className="pname" onClick={() => props.setSel({ param: id })} title={p.label ?? id}>{displayLabel(p.label ?? id)}<small>{id}</small></span>
               {p.expr ? (
                 <span className="muted" title={exprText(p.expr)} data-testid={`pval-${id}`}>{fmt(vals[id])}</span>
               ) : (
@@ -100,10 +114,10 @@ export function Properties(props: {
         <textarea data-testid="pin-comment" defaultValue={pin.comment} rows={4} onBlur={(e) => e.target.value !== pin.comment && props.updatePin({ action: "update_pin", id: pin.id, comment: e.target.value })} />
         <div className="btnrow">
           <button className="primary" data-testid="copy-task" onClick={() => props.copyTask(pin.id)}>Auftrag kopieren</button>
-          <button onClick={() => props.updatePin({ action: "update_pin", id: pin.id, resolved: !pin.resolved })}>{pin.resolved ? "Wieder oeffnen" : "Erledigt"}</button>
-          <button onClick={() => { props.updatePin({ action: "remove_pin", id: pin.id }); props.setSel({}); }}>Loeschen</button>
+          <button onClick={() => props.updatePin({ action: "update_pin", id: pin.id, resolved: !pin.resolved })}>{pin.resolved ? "Wieder öffnen" : "Erledigt"}</button>
+          <button onClick={() => { props.updatePin({ action: "remove_pin", id: pin.id }); props.setSel({}); }}>Löschen</button>
         </div>
-        <p className="muted small">Ein Pin ist nur ein Hinweis. Er loest nie selbst eine Geometrieaenderung aus.</p>
+        <p className="muted small">Ein Pin ist nur ein Hinweis. Er löst nie selbst eine Geometrieänderung aus.</p>
       </div>
     );
   }
@@ -125,17 +139,17 @@ export function Properties(props: {
               onCommit={(v) => { props.preview(null); props.commit([{ op: "set_parameter", id, value: v }], `${id} = ${fmt(v)}`); }} unit="mm" /></Row>
             <Row label="Minimum"><NumField value={p.min} onCommit={(v) => props.commit([{ op: "set_parameter_meta", id, min: v }], `Grenze ${id}`)} /> <button className="mini" onClick={() => props.commit([{ op: "set_parameter_meta", id, clear_min: true }], `Grenze ${id}`)}>×</button></Row>
             <Row label="Maximum"><NumField value={p.max} onCommit={(v) => props.commit([{ op: "set_parameter_meta", id, max: v }], `Grenze ${id}`)} /> <button className="mini" onClick={() => props.commit([{ op: "set_parameter_meta", id, clear_max: true }], `Grenze ${id}`)}>×</button></Row>
-            <Row label="Sperre"><label><input type="checkbox" data-testid="param-lock" checked={!!p.locked} onChange={(e) => props.commit([{ op: "set_parameter_meta", id, locked: e.target.checked }], `${e.target.checked ? "Sperre" : "Freigabe"} ${id}`)} /> gesperrt (Agenten duerfen nicht aendern)</label></Row>
+            <Row label="Sperre"><label><input type="checkbox" data-testid="param-lock" checked={!!p.locked} onChange={(e) => props.commit([{ op: "set_parameter_meta", id, locked: e.target.checked }], `${e.target.checked ? "Sperre" : "Freigabe"} ${id}`)} /> gesperrt (Agenten dürfen nicht ändern)</label></Row>
           </>
         )}
         <Row label="Art"><select value={p.kind ?? "length"} onChange={(e) => props.commit([{ op: "set_parameter_meta", id, kind: e.target.value }], `Art ${id}`)}>{["length", "wall", "clearance", "angle", "count", "factor"].map((k) => <option key={k}>{k}</option>)}</select></Row>
         <Row label="Betrifft"><span data-testid="param-affects">{aff.length ? aff.map((a) => model.parts.find((x: any) => x.id === a)?.label ?? a).join(", ") : "keine Teile"}</span></Row>
-        {derivedOf(model, id).length > 0 && <Row label="Abhaengige Werte"><span className="small">{derivedOf(model, id).map((d) => `${d} = ${fmt(vals[d])}`).join(", ")}</span></Row>}
+        {derivedOf(model, id).length > 0 && <Row label="Abhängige Werte"><span className="small">{derivedOf(model, id).map((d) => `${d} = ${fmt(vals[d])}`).join(", ")}</span></Row>}
       </div>
     );
   }
   if (!sel.part) {
-    return <div className="props muted small pad" data-testid="props-empty">Nichts ausgewaehlt. Teil im Baum oder im Modell anklicken. Mittlere Maustaste verschiebt, Umschalt + mittlere Maustaste dreht.</div>;
+    return <div className="props muted small pad" data-testid="props-empty">Nichts ausgewählt. Teil im Baum oder im Modell anklicken. Mittlere Maustaste verschiebt, Umschalt + mittlere Maustaste dreht.</div>;
   }
   const part = model.parts.find((p: any) => p.id === sel.part);
   if (!part) return <div className="props" />;
@@ -145,7 +159,7 @@ export function Properties(props: {
     if (!f) return <div className="props" />;
     const set = (k: string, v: any) => props.commit([{ op: "update_feature", part: part.id, id: f.id, set: { [k]: v } }], `${f.id}.${k}`);
     const vec = (k: string, labels = ["X", "Y", "Z"]) => (
-      <Row label={k === "size" ? "Groesse" : k === "at" ? "Position" : k}>
+      <Row label={k === "size" ? "Größe" : k === "at" ? "Position" : k}>
         <div className="vecexpr">
           {labels.map((a, i) => (
             <div key={a}><small>{a}</small><ExprField value={(f[k] ?? [0, 0, 0])[i]} resolved={resolve((f[k] ?? [0, 0, 0])[i], vals)} params={paramIds} testid={`feat-${k}-${a.toLowerCase()}`}
@@ -158,11 +172,11 @@ export function Properties(props: {
     const step = b?.steps.find((s: any) => s.id === f.id);
     return (
       <div className="props" data-testid="props-feature">
-        <div className="panel-h">{OP_LABEL[f.op] ?? f.op} · {f.label ?? f.id}</div>
+        <div className="panel-h">{OP_LABEL[f.op] ?? f.op} · {displayLabel(f.label ?? f.id)}</div>
         {step && !step.ok && <div className="errbox">{step.errors.map((e: any, i: number) => <div key={i}><b>{e.code}</b> {e.message}{e.hint && <div className="small">{e.hint}</div>}</div>)}</div>}
         <Row label="Bezeichnung"><input defaultValue={f.label ?? ""} onBlur={(e) => e.target.value !== (f.label ?? "") && set("label", e.target.value || null)} /></Row>
         {["box", "add_box", "cut_box"].includes(f.op) && <>{vec("size")}{vec("at")}</>}
-        {["cylinder", "add_cylinder", "cut_cylinder"].includes(f.op) && <>{scalar("diameter", "Durchmesser")}{scalar("height", "Hoehe")}{vec("at")}
+        {["cylinder", "add_cylinder", "cut_cylinder"].includes(f.op) && <>{scalar("diameter", "Durchmesser")}{scalar("height", "Höhe")}{vec("at")}
           <Row label="Achse"><select value={f.axis ?? "Z"} onChange={(e) => set("axis", e.target.value)}><option>X</option><option>Y</option><option>Z</option></select></Row></>}
         {f.op.endsWith("prism") && <>{scalar("height", "Höhe")}{vec("at")}</>}
         {f.op.endsWith("revolve") && vec("at")}
@@ -185,7 +199,7 @@ export function Properties(props: {
           <Row label="Trefferzahl"><NumField value={f.edges.count ?? 1} min={1} max={64} onCommit={(v) => set("edges", { ...f.edges, count: Math.round(v) })} /></Row></>}
         <div className="btnrow">
           {f.op !== "fillet" && f.op !== "chamfer" && <button onClick={props.actions.move}>Verschieben (M)</button>}
-          <button className="danger" data-testid="feat-delete" onClick={props.actions.deleteFeature}>Schritt loeschen</button>
+          <button className="danger" data-testid="feat-delete" onClick={props.actions.deleteFeature}>Schritt löschen</button>
         </div>
       </div>
     );
@@ -198,7 +212,7 @@ export function Properties(props: {
     return (
       <div className="pose" data-testid={`pose-${kind}`}>
         <div className="small"><b>{kind === "assembly" ? "Montagelage" : "Drucklage"}</b> <span className="muted">(Drehung lokal X → Y → Z in Grad, dann Verschiebung)</span>
-          {part[k] && <button className="mini" title="Auf Identitaet zuruecksetzen" onClick={() => props.commit([{ op: "set_pose", part: part.id, kind, pose: null }], "Lage zuruecksetzen")}>↺</button>}</div>
+          {part[k] && <button className="mini" title="Auf Identität zurücksetzen" onClick={() => props.commit([{ op: "set_pose", part: part.id, kind, pose: null }], "Lage zurücksetzen")}>↺</button>}</div>
         <div className="vecexpr">{["X", "Y", "Z"].map((a, i) => <div key={a}><small>R{a}</small><NumField value={rot[i]} width={52} testid={`${kind}-r${a.toLowerCase()}`} onCommit={(v) => { const r = [...rot]; r[i] = v; setPose(r, tr); }} /></div>)}</div>
         <div className="vecexpr">{["X", "Y", "Z"].map((a, i) => <div key={a}><small>T{a}</small><ExprField value={tr[i]} resolved={resolve(tr[i], vals)} params={paramIds} testid={`${kind}-t${a.toLowerCase()}`} onChange={(v) => { const t = [...tr]; t[i] = v; setPose(rot, t); }} /></div>)}</div>
         {kind === "print" && <div className="muted small">Unterkante wird automatisch auf Z = 0 gesetzt.</div>}
@@ -209,10 +223,10 @@ export function Properties(props: {
   const em = ent && b?.mesh ? (ent.kind === "edge" ? b.mesh.edge_meta[ent.index] : ent.kind === "face" ? b.mesh.face_meta[ent.index] : null) : null;
   return (
     <div className="props" data-testid="props-part">
-      <div className="panel-h">{part.label} <small className="muted">{part.id}</small></div>
+      <div className="panel-h">{displayLabel(part.label)} <small className="muted">{part.id}</small></div>
       {ent && (
         <div className="entity" data-testid="props-entity">
-          <b>{ent.kind === "face" ? "Flaeche" : ent.kind === "edge" ? "Kante" : "Ecke"} #{ent.index}</b> <span className="muted small">{(em as any)?.type}{(em as any)?.radius ? ` · r = ${fmt((em as any).radius)} mm` : ""}{(em as any)?.length ? ` · L = ${fmt((em as any).length)} mm` : ""}</span>
+          <b>{ent.kind === "face" ? "Fläche" : ent.kind === "edge" ? "Kante" : "Ecke"} #{ent.index}</b> <span className="muted small">{(em as any)?.type}{(em as any)?.radius ? ` · r = ${fmt((em as any).radius)} mm` : ""}{(em as any)?.length ? ` · L = ${fmt((em as any).length)} mm` : ""}</span>
           <div className="small muted">Punkt {ent.point.map((x) => fmt(x, 2)).join(" / ")}{ent.approx ? " (ca.)" : ""}</div>
           <div className="btnrow">
             {ent.kind === "edge" && <><button data-testid="act-chamfer" onClick={props.actions.chamfer}>Fase (C)</button><button data-testid="act-fillet" onClick={props.actions.fillet}>Rundung (F)</button></>}
@@ -223,7 +237,7 @@ export function Properties(props: {
         </div>
       )}
       <Row label="Bezeichnung"><input data-testid="part-label" defaultValue={part.label} key={part.label} onBlur={(e) => e.target.value && e.target.value !== part.label && props.commit([{ op: "update_part", id: part.id, label: e.target.value }], "Bezeichnung")} /></Row>
-      <Row label="Rolle"><select data-testid="part-role" value={part.role ?? "print"} onChange={(e) => props.commit([{ op: "update_part", id: part.id, role: e.target.value }], `Rolle ${part.id}`)}><option value="print">Druckteil</option><option value="reference">Referenzkoerper (nicht exportiert)</option></select></Row>
+      <Row label="Rolle"><select data-testid="part-role" value={part.role ?? "print"} onChange={(e) => props.commit([{ op: "update_part", id: part.id, role: e.target.value }], `Rolle ${part.id}`)}><option value="print">Druckteil</option><option value="reference">Referenzkörper (nicht exportiert)</option></select></Row>
       <Row label="Farbe"><input type="color" value={part.color ?? "#8899aa"} onChange={(e) => props.commit([{ op: "update_part", id: part.id, color: e.target.value }], "Farbe")} /></Row>
       <Row label="Material"><input defaultValue={part.material_label ?? ""} onBlur={(e) => e.target.value !== (part.material_label ?? "") && props.commit([{ op: "update_part", id: part.id, material_label: e.target.value }], "Material")} /></Row>
       {b?.metrics && <Row label="Masse lokal"><span data-testid="part-size">{b.metrics.bbox.size.map((x: number) => fmt(x)).join(" × ")} mm</span> · <span data-testid="part-volume">{fmt(b.metrics.volume, 2)} mm³</span></Row>}
@@ -234,7 +248,7 @@ export function Properties(props: {
       <div className="btnrow">
         <button onClick={props.actions.move}>Verschieben (M)</button>
         <button onClick={props.actions.duplicate}>Duplizieren</button>
-        <button className="danger" onClick={props.actions.deletePart}>Teil loeschen</button>
+        <button className="danger" onClick={props.actions.deletePart}>Teil löschen</button>
       </div>
     </div>
   );
@@ -257,14 +271,14 @@ export function Timeline(props: { model: any; build: BuildData | null; sel: Sele
   const b = props.build?.parts[part.id];
   return (
     <div className="timeline" data-testid="timeline">
-      <span className="tl-part">{part.label}:</span>
+      <span className="tl-part">{displayLabel(part.label)}:</span>
       {part.features.map((f: any, i: number) => {
         const st = b?.steps.find((s: any) => s.id === f.id);
         const bad = st && !st.ok;
         return (
           <button key={f.id} data-testid={`tl-${f.id}`} className={"tl-step" + (props.sel.feature === f.id && props.sel.part === part.id ? " sel" : "") + (bad ? " bad" : "") + (!st && b && !b.ok ? " skipped" : "")}
             title={bad ? st.errors.map((e: any) => e.message).join("\n") : f.id} onClick={() => props.setSel({ part: part.id, feature: f.id })}>
-            <small>{i + 1}</small> {OP_LABEL[f.op] ?? f.op}<span className="muted"> {f.label ?? f.id}</span>
+            <small>{i + 1}</small> {OP_LABEL[f.op] ?? f.op}<span className="muted"> {displayLabel(f.label ?? f.id)}</span>
           </button>
         );
       })}
@@ -272,39 +286,39 @@ export function Timeline(props: { model: any; build: BuildData | null; sel: Sele
   );
 }
 
-// ------------------------------------------------------------ Pruefbericht
+// ------------------------------------------------------------ Prüfbericht
 export function Report(props: { report: any; stale: boolean; open: boolean; toggle: () => void; onRun: () => void }) {
   const r = props.report;
   const s = r?.summary ?? {};
   return (
     <div className={"report" + (props.open ? " open" : "")} data-testid="report">
       <div className="report-h" onClick={props.toggle}>
-        <b>Pruefbericht</b>
+        <b>Prüfbericht</b>
         {r ? <span className="sumline">
-          <span className="st pass">{s.pass ?? 0} pass</span><span className="st warn">{s.warn ?? 0} warn</span><span className="st fail">{s.fail ?? 0} fail</span>
-          <span className="st unknown">{s.unknown ?? 0} ungeprueft</span><span className="st error">{s.error ?? 0} error</span>
-        </span> : <span className="muted">noch nicht geprueft</span>}
+          <span className="st pass">{s.pass ?? 0} bestanden</span><span className="st warn">{s.warn ?? 0} Warnungen</span><span className="st fail">{s.fail ?? 0} fehlgeschlagen</span>
+          <span className="st unknown">{s.unknown ?? 0} ungeprüft</span><span className="st error">{s.error ?? 0} Fehler</span>
+        </span> : <span className="muted">noch nicht geprüft</span>}
         {props.stale && <span className="badge warn" data-testid="report-stale">veraltet</span>}
         <span className="grow" />
-        <button className="mini" onClick={(e) => { e.stopPropagation(); props.onRun(); }}>Pruefen</button>
+        <button className="mini" onClick={(e) => { e.stopPropagation(); props.onRun(); }}>Prüfen</button>
         <span>{props.open ? "▾" : "▴"}</span>
       </div>
       {props.open && r && (
         <div className="report-b">
           <table>
-            <thead><tr><th>Status</th><th>Pruefung</th><th>Verfahren</th><th>Teile</th><th>Messwert</th><th>Grenzwert</th><th>Hinweis / Abhilfe</th></tr></thead>
+            <thead><tr><th>Status</th><th>Prüfung</th><th>Verfahren</th><th>Teile</th><th>Messwert</th><th>Grenzwert</th><th>Hinweis / Abhilfe</th></tr></thead>
             <tbody>
               {r.checks.map((c: any) => (
                 <tr key={c.id} data-testid={`check-${c.id}`} className={props.stale ? "stale" : ""}>
                   <td><span className={`st ${c.status}`}>{c.status}</span></td>
-                  <td>{c.label ?? c.id}</td><td className="small muted">{c.method}</td><td className="small">{(c.parts ?? []).join(", ")}</td>
+                  <td>{displayLabel(c.label ?? c.id)}</td><td className="small muted">{c.method}</td><td className="small">{(c.parts ?? []).join(", ")}</td>
                   <td>{c.value != null ? (Array.isArray(c.value) ? c.value.map((x: number) => fmt(x)).join(" × ") : fmt(c.value, 4)) : ""} {c.unit ?? ""}</td>
                   <td className="small">{c.limit ?? ""}</td><td className="small">{c.message}{c.remedy ? ` → ${c.remedy}` : ""}{c.note ? <div className="muted">{c.note}</div> : null}</td>
                 </tr>
               ))}
             </tbody>
           </table>
-          <div className="muted small pad">Revision {r.revision}. Eine erfolgreiche Softwarepruefung ist kein Nachweis einer physischen Passung.</div>
+          <div className="muted small pad">Revision {r.revision}. Eine erfolgreiche Softwareprüfung ist kein Nachweis einer physischen Passung.</div>
         </div>
       )}
     </div>

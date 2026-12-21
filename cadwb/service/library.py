@@ -304,3 +304,38 @@ def run(p, action, raw):
         if p.revision != req.base_revision:
             raise CadError("REVISION_CONFLICT", "Projektstand hat sich geändert")
         return fn(p, req)
+
+
+class Preview(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    key: Id
+    values: dict[Id, Number] = Field(default_factory=dict)
+
+
+def preview(engine, raw):
+    """Build the isolated template once. Playback never calls the kernel."""
+    try:
+        req = Preview.model_validate(raw)
+    except ValidationError as exc:
+        raise CadError("SCHEMA_INVALID", str(exc)) from None
+    item = catalog(key=req.key)[0]
+    if req.values.keys() - item["parameters"].keys():
+        raise CadError("SCHEMA_INVALID", "Unbekannter oder gesperrter Parameter")
+    data = deepcopy(item["model"])
+    for key, value in req.values.items():
+        data["parameters"][key]["value"] = value
+    model = parse_model(data)
+    validate_semantics(model)
+    result = engine.call("build", model_data=dump_model(model), quality="normal", mesh=True)
+    if result["errors"]:
+        raise CadError.from_dicts(result["errors"])
+    motion = item["motion"]
+    frames = []
+    if motion:
+        for i in range(121):
+            poses = sample_poses(motion, motion["end"] * i / 120, [0, 0, 0])
+            frames.append({model.parts[j].id: pose for j, pose in poses.items()})
+    return {"frames": frames, "parts": {
+        p.id: {"mesh": result["parts"][p.id]["mesh"], "matrix": result["parts"][p.id]["matrices"]["assembly"]}
+        for p in model.parts
+    }}

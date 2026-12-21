@@ -251,3 +251,25 @@ def test_library_access(svc):
     assert data["best"]["value"]==60
     assert st.project.revision==before
     assert c.post("/api/library/compare",json={**args,"base_revision":"r0"}).status_code==409
+
+
+def test_library_preview(svc):
+    st, c = svc
+    before = st.project.revision
+    url = "/api/library/preview"
+    response = c.post(url, json={"key": "crank_slider"})
+    assert response.status_code == 200, response.text[:500]
+    scene = response.json()["data"]
+    assert len(scene["frames"]) == 121
+    assert scene["frames"][60]["piston"]["translation"][0] == pytest.approx(-16)
+    assert scene["parts"]["drive"]["mesh"]["positions"]
+    static = c.post(url, json={"key": "ref_ball_608"}).json()["data"]
+    assert static["parts"] and static["frames"] == []
+
+    def hinge_mesh(gap):
+        data = c.post(url, json={"key": "hinge", "values": {"gap": gap}}).json()["data"]
+        return data["parts"]["fixed"]["mesh"]["positions"]
+
+    assert hinge_mesh(0.1) != hinge_mesh(0.5)
+    assert c.post(url, json={"key": "hinge", "values": {"bogus": 1}}).status_code == 400
+    assert st.project.revision == before

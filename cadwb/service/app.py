@@ -219,6 +219,8 @@ def create_app(state: State) -> FastAPI:
             return data
 
         def fn() -> Any:
+            if action == "preview":
+                return library.preview(state.engine, data)
             if action not in ("generate", "capture", "compare"):
                 raise CadError("NOT_FOUND", "Unbekannte Bibliotheksoperation")
             with state.lock:

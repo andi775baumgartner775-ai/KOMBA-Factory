@@ -1,3 +1,4 @@
+import { Preview } from "./Preview";
 import { useEffect, useState } from "react";
 import { api } from "../api";
 import { Dialog, Row } from "./Fields";
@@ -11,6 +12,7 @@ type Template = {
 
 export function Library({ revision, model, close, review }: Props) {
   const [items, setItems] = useState<Template[]>([]);
+  const [edited,edit]=useState({key:"",values:"{}"});
   const [query, search] = useState("");
   const [key, select] = useState("hinge");
   const [mode, change] = useState("Einfügen");
@@ -29,6 +31,7 @@ export function Library({ revision, model, close, review }: Props) {
     return (!group || t.group===group) && words.every(word=>text.includes(word));
   });
   const item = visible.find(t => t.id === key) ?? visible[0];
+  useEffect(()=>edit({key:"",values:"{}"}),[item?.id,mode]);
   const inputs = Object.keys(model.parameters).filter(k => model.parameters[k].value != null && !model.parameters[k].locked);
   const refresh = () => api.get<Template[]>("/api/library").then(setItems).catch(e=>fail(e.message));
   useEffect(() => { void refresh(); }, []);
@@ -83,8 +86,16 @@ export function Library({ revision, model, close, review }: Props) {
       {["Einfügen","Varianten","Druckanalyse","Import","Projekt speichern"].map(tab=>
         <button key={tab} type="button" disabled={busy} className={tab===mode?"primary":""}
           onClick={()=>{change(tab);clear();setPhysical(false);}}>{tab}</button>)}
-      <form key={mode} onChange={clear} onSubmit={e=>{e.preventDefault(); void run(e.currentTarget,
+      <form key={mode} className={mode==="Einfügen"&&item?"browse":""} onChange={e=>{
+        clear();
+        const field=e.target;
+        if(field.name.startsWith("param_")&&item){
+          const values=Object.fromEntries(Array.from(e.currentTarget.querySelectorAll<HTMLInputElement>("input[name^=param_]")).map(input=>[input.name.slice(6),input.valueAsNumber]));
+          edit({key:item.id,values:JSON.stringify(values)});
+        }
+      }} onSubmit={e=>{e.preventDefault(); void run(e.currentTarget,
         (e.nativeEvent as SubmitEvent).submitter?.getAttribute("value")==="propose");}}>
+        {mode==="Einfügen" && item && <Preview key={item.id} id={item.id} moving={!!item.motion} values={edited.key===item.id?edited.values:"{}"}/>}
         <fieldset disabled={busy} style={{border:0,padding:"12px 0"}}>
         {mode==="Druckanalyse" ? <p>Wandstärken und Überhänge im aktuellen Projekt untersuchen.</p>
          : mode==="Import" ? <>
@@ -101,13 +112,13 @@ export function Library({ revision, model, close, review }: Props) {
             <option value="">Alle Gruppen</option>
             {groups.map(name=><option key={name}>{name}</option>)}
           </select></Row>
-          <Row label="Suchen"><input type="search" value={query} placeholder="Name, Gruppe, Drucker …" onChange={e=>search(e.target.value)}/> {visible.length} Treffer</Row>
+          <Row label="Suchen"><input type="search" aria-label="Bibliothek durchsuchen" value={query} placeholder="Name, Gruppe, Drucker …" onChange={e=>search(e.target.value)}/> {visible.length} Treffer</Row>
           {!item ? <p>Keine passende Vorlage.</p> : <>
             <Row label="Vorlage"><select style={{maxWidth:"100%"}} name="recipe" value={item.id} onChange={e=>select(e.target.value)}>
               {visible.map(t=><option key={t.id} value={t.id}>{t.group} · {t.label} ({t.id})</option>)}
             </select></Row>
             {item.kind==="reference" && <p><b>Kaufteil</b> · Wird als Referenz eingefügt und beim Druckexport ausgelassen.</p>}
-            <p><b>{item.parts.join(" · ")}</b> {item.note}</p>
+            <p><b>{item.parts.join(" · ")}</b><br/> {item.note}</p>
             <p>{item.motion ? "Kollisionsprüfung in neun Stellungen · "+(item.motion.axis==="bayonet"?"10 mm Hub und 90° Drehung":item.motion.end+(["X","Y","Z","wedge"].includes(item.motion.axis)?" mm":"°")) : "Statische Prüfung"}
               {" · "}{item.passed} erfolgreiche und {item.failed} fehlgeschlagene Druckberichte zur Ausgangsvorlage.</p>
             {item.trials?.map((t,i)=><details key={i}><summary>{t.created} · {t.outcome} · {t.material} {t.printer}</summary>

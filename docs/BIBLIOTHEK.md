@@ -1,5 +1,14 @@
 # KOMBA Factory · Bibliothek, Varianten und Druckanalyse
 
+## 3D-Vorschau
+
+Über **Bibliothek** auf der Startseite lässt sich ein leeres Projekt mit geöffnetem Katalog anlegen. Im Arbeitsbereich öffnet die Schaltfläche **Bibliothek** denselben Katalog im aktuellen Projekt.
+
+- Ziehen dreht die Vorschau. Das Mausrad zoomt. Der runde Pfeil stellt die Ausgangsansicht wieder her.
+- Bei beweglichen Vorlagen lässt sich die Wiedergabe pausieren. Zum Positionieren den Regler ziehen oder mit den Pfeiltasten verstellen. Bei aktivierter Systemeinstellung für reduzierte Bewegung startet die Wiedergabe pausiert.
+- Geänderte Bauteilparameter aktualisieren die Vorschau. Sie zeigt die Vorlage an ihrem eigenen Ursprung. Der Montageversatz und die vorhandenen Projektteile werden erst bei **Prüfen** berücksichtigt.
+- Die Animation folgt vorgegebenen Bewegungsbahnen. Die separate Kollisionsprüfung erfasst neun Stellungen. Zwischenstellungen, Belastbarkeit und reale Druckpassung bleiben gesondert zu prüfen.
+
 ## Erste Konstruktion
 
 1. Ein leeres Projekt öffnen. In **Bibliothek → Einfügen** das Steckscharnier wählen.

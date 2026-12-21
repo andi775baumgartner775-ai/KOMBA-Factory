@@ -106,6 +106,7 @@ OCCT steht unter LGPL-2.1 mit OCCT-Ausnahme. Weil das Projekt die Bibliothek nic
 
 | Paket | Version | Lizenz | Quelle | Lizenztext |
 |---|---|---|---|---|
+| lucide-react | 1.94.0 | ISC, MIT | https://github.com/lucide-icons/lucide | `licenses/npm/lucide-react.LICENSE.txt` |
 | react | 19.3.1 | MIT | https://github.com/facebook/react | `licenses/npm/react.LICENSE.txt` |
 | react-dom | 19.3.1 | MIT | https://github.com/facebook/react | `licenses/npm/react-dom.LICENSE.txt` |
 | scheduler | 0.28.0 | MIT | https://github.com/facebook/react | `licenses/npm/scheduler.LICENSE.txt` |
