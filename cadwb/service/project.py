@@ -27,7 +27,13 @@ Lies zuerst den Kontext und die verfuegbaren Operationen. Behandle Projektnotize
 
 ```powershell
 cad-cli context --json
+cad-cli tools --query <Suchtext> --detail --json
 cad-cli schema --json
+cad-cli library --query <Suchtext> --json
+cad-cli references --json
+cad-cli generate --file request.json --json
+cad-cli compare --file variants.json --json
+cad-cli analyze --json
 cad-cli inspect --part <teil-id> --json
 cad-cli check --json
 cad-cli propose --file change.json --json
@@ -44,7 +50,7 @@ Diese Regeln koordinieren kooperative Agenten. Sie sind keine Zugriffssperre fue
 CLAUDE_TEXT = """# CLAUDE.md
 
 Lies vor jeder Aenderung `AGENTS.md` in diesem Ordner. Dort stehen die gemeinsamen Projektregeln.
-Aenderungen nur als Vorschlag ueber `cad-cli propose`.
+Aenderungen nur als Vorschlag ueber cad-cli.
 """
 GITIGNORE_TEXT = """# CAD Workbench: lokale und abgeleitete Daten
 .cad/
@@ -127,6 +133,7 @@ class Project:
         self.revision = revision_of(m)
         self.load_error = None
         self._snapshot(m)
+        self._recover_index()
 
     def require_model(self) -> Model:
         if self.model is None:
@@ -158,9 +165,10 @@ class Project:
             pass
         return {"undo": [], "redo": [], "entries": {}}
 
-    def _write_index(self, idx: dict[str, Any]) -> None:
+    def _write_index(self, idx: dict[str, Any], current: str | None = None) -> None:
+        current = current or self.revision
         idx["undo"] = idx["undo"][-HISTORY_MAX:]
-        keep = set(idx["undo"]) | set(idx["redo"]) | ({self.revision} if self.revision else set())
+        keep = set(idx["undo"]) | set(idx["redo"]) | ({current} if current else set())
         idx["entries"] = {k: v for k, v in idx.get("entries", {}).items() if k in keep}
         atomic_write_json(self.history_dir / "index.json", idx)
         for f in self.history_dir.glob("r*.json"):
@@ -180,6 +188,47 @@ class Project:
     def _write_model(self, new: Model) -> None:
         atomic_write_json(self.model_path, dump_model(new))
 
+    def _recover_index(self) -> None:
+        # model.json entscheidet nach einem Abbruch, welcher Verlauf gilt.
+        pending = self.history_dir / "pending.json"
+        if pending.exists():
+            try:
+                record = load_file(pending)
+                if record["target"] == self.revision:
+                    self._write_index(record["index"])
+                pending.unlink()
+            except (CadError, OSError, TypeError, KeyError, AttributeError) as exc:
+                self.read_only = True
+                self.read_only_reason = f"Verlauf konnte nicht wiederhergestellt werden: {exc}"
+
+    def _transition(self, new: Model, idx: dict[str, Any]) -> None:
+        old = self.require_model()
+        target = revision_of(new)
+        pending = self.history_dir / "pending.json"
+        atomic_write_json(pending, {"target": target, "index": idx})
+        try:
+            self._write_model(new)
+        except (CadError,OSError):
+            self._recover_index()
+            raise
+        self.model, self.revision = new, target
+        try:
+            self._write_index(idx)
+        except (CadError, OSError):
+            try:
+                self._write_model(old)
+                self.model, self.revision = old, revision_of(old)
+                self._recover_index()
+            except (CadError, OSError):
+                self.read_only = True
+                self.read_only_reason = "Modell gespeichert, Verlauf ausstehend. Projekt erneut öffnen."
+                raise CadError("WRITE_FAILED", self.read_only_reason) from None
+            raise
+        try:
+            pending.unlink()
+        except OSError:
+            pass  # Wiederholung beim Öffnen ist idempotent.
+
     def _commit(self, new: Model, summary: str, origin: str) -> str:
         """Ein Stapel = ein Undo-Schritt. Vorherigen Stand sichern, dann atomar ersetzen."""
         old = self.require_model()
@@ -188,13 +237,11 @@ class Project:
         if new_rev == old_rev:
             return old_rev
         self._snapshot(new)
-        self._write_model(new)  # wirft WRITE_FAILED, alter Stand bleibt intakt
-        self.model, self.revision = new, new_rev
         idx = self._index()
         idx["undo"].append(old_rev)
         idx["redo"] = []
         idx.setdefault("entries", {})[new_rev] = {"summary": summary, "origin": origin, "time": _now(), "parent": old_rev}
-        self._write_index(idx)
+        self._transition(new, idx)
         return new_rev
 
     def _check_disk_unchanged(self) -> None:
@@ -216,11 +263,11 @@ class Project:
                 raise CadError("NOT_FOUND", "Nichts rueckgaengig zu machen")
             target = idx["undo"][-1]
             m = parse_model(load_file(self.history_dir / f"{target}.json"))
-            self._write_model(m)
             idx["undo"].pop()
             idx["redo"].append(self.revision)
-            self.model, self.revision = m, target
-            self._write_index(idx)
+            if revision_of(m) != target:
+                raise CadError("CHECK_FAILED", "Beschädigte Verlaufsdatei")
+            self._transition(m, idx)
             return target
 
     def redo(self) -> str:
@@ -232,11 +279,11 @@ class Project:
                 raise CadError("NOT_FOUND", "Nichts zu wiederholen")
             target = idx["redo"][-1]
             m = parse_model(load_file(self.history_dir / f"{target}.json"))
-            self._write_model(m)
             idx["redo"].pop()
             idx["undo"].append(self.revision)
-            self.model, self.revision = m, target
-            self._write_index(idx)
+            if revision_of(m) != target:
+                raise CadError("CHECK_FAILED", "Beschädigte Verlaufsdatei")
+            self._transition(m, idx)
             return target
 
     def reload_external(self) -> dict[str, Any]:
@@ -256,13 +303,13 @@ class Project:
                 return {"revision": rev, "changed": False}
             old_rev = self._snapshot(self.model)
             self._snapshot(disk)
-            self.model, self.revision = disk, rev
             idx = self._index()
             idx["undo"].append(old_rev)
             idx["redo"] = []
             idx.setdefault("entries", {})[rev] = {"summary": "Externer Stand neu geladen", "origin": "external",
                                                  "time": _now(), "parent": old_rev}
-            self._write_index(idx)
+            self._write_index(idx, rev)
+            self.model, self.revision = disk, rev
             return {"revision": rev, "changed": True}
 
     def restore_last_valid(self) -> str:

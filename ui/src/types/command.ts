@@ -98,8 +98,8 @@ export type Translation = [unknown, unknown, unknown];
  * @maxItems 200
  */
 export type Features = [
-  BoxFeature | CylinderFeature | HoleFeature | EdgeFeature,
-  ...(BoxFeature | CylinderFeature | HoleFeature | EdgeFeature)[]
+  BoxFeature | CylinderFeature | HoleFeature | EdgeFeature | ProfileFeature | SphereFeature | ImportFeature,
+  ...(BoxFeature | CylinderFeature | HoleFeature | EdgeFeature | ProfileFeature | SphereFeature | ImportFeature)[]
 ];
 export type Id5 = string;
 export type Label3 = string | null;
@@ -142,36 +142,69 @@ export type Op8 = "fillet" | "chamfer";
 export type Type = "line";
 export type Parallel = "X" | "Y" | "Z";
 export type Count = number;
-export type Op9 = "update_part";
 export type Id9 = string;
 export type Label7 = string | null;
+export type Op9 = "prism" | "add_prism" | "cut_prism" | "revolve" | "add_revolve" | "cut_revolve";
+/**
+ * @minItems 3
+ * @maxItems 512
+ */
+export type Points = [[unknown, unknown], [unknown, unknown], [unknown, unknown], ...[unknown, unknown][]];
+export type Height = Expr1 | null;
+/**
+ * @minItems 3
+ * @maxItems 3
+ */
+export type At4 = [unknown, unknown, unknown];
+export type Id10 = string;
+export type Label8 = string | null;
+export type Op10 = "sphere" | "add_sphere" | "cut_sphere";
+/**
+ * @minItems 3
+ * @maxItems 3
+ */
+export type At5 = [unknown, unknown, unknown];
+export type Id11 = string;
+export type Label9 = string | null;
+export type Op11 = "step" | "stl";
+export type Data = string;
+export type Solid = number | null;
+/**
+ * @minItems 3
+ * @maxItems 3
+ */
+export type At6 = [unknown, unknown, unknown];
+export type Op12 = "update_part";
+export type Id12 = string;
+export type Label10 = string | null;
 export type Role1 = ("print" | "reference") | null;
 export type Color1 = string | null;
 export type MaterialLabel1 = string | null;
-export type Op10 = "remove_part";
-export type Id10 = string;
-export type Op11 = "duplicate_part";
-export type Id11 = string;
+export type Op13 = "remove_part";
+export type Id13 = string;
+export type Op14 = "duplicate_part";
+export type Id14 = string;
 export type NewId = string;
-export type Label8 = string | null;
+export type Label11 = string | null;
 /**
  * @minItems 3
  * @maxItems 3
  */
 export type Offset = [unknown, unknown, unknown];
-export type Op12 = "add_feature";
+export type Op15 = "add_feature";
 export type Part1 = string;
-export type Feature = BoxFeature | CylinderFeature | HoleFeature | EdgeFeature;
-export type Op13 = "update_feature";
+export type Feature =
+  BoxFeature | CylinderFeature | HoleFeature | EdgeFeature | ProfileFeature | SphereFeature | ImportFeature;
+export type Op16 = "update_feature";
 export type Part2 = string;
-export type Id12 = string;
-export type Op14 = "remove_feature";
+export type Id15 = string;
+export type Op17 = "remove_feature";
 export type Part3 = string;
-export type Id13 = string;
-export type Op15 = "set_pose";
+export type Id16 = string;
+export type Op18 = "set_pose";
 export type Part4 = string;
 export type Kind2 = "assembly" | "print";
-export type Op16 = "set_settings";
+export type Op19 = "set_settings";
 /**
  * Mindestwandstaerke fuer FDM-Hinweise in mm
  */
@@ -180,16 +213,16 @@ export type MinWall = number | null;
  * Nutzbare Druckflaeche B x T x H in mm
  */
 export type Bed = [unknown, unknown, unknown] | null;
-export type Op17 = "set_requirement";
-export type Id14 = string;
-export type Label9 = string;
+export type Op20 = "set_requirement";
+export type Id17 = string;
+export type Label12 = string;
 export type Min2 = number | null;
 export type Max2 = number | null;
 export type Hard = boolean;
-export type Op18 = "remove_requirement";
-export type Id15 = string;
-export type Op19 = "set_manual_check";
-export type Id16 = string;
+export type Op21 = "remove_requirement";
+export type Id18 = string;
+export type Op22 = "set_manual_check";
+export type Id19 = string;
 export type Text = string;
 
 export interface AddParameter {
@@ -296,27 +329,53 @@ export interface EdgeSelector {
 export interface At3 {
   [k: string]: "min" | "max" | Expr1;
 }
-export interface UpdatePart {
-  op: Op9;
+/**
+ * Geschlossenes XY-Profil oder radialer Querschnitt (Radius, Z) um die Z-Achse.
+ */
+export interface ProfileFeature {
   id: Id9;
   label?: Label7;
+  op: Op9;
+  points: Points;
+  height?: Height;
+  at?: At4;
+}
+export interface SphereFeature {
+  id: Id10;
+  label?: Label8;
+  op: Op10;
+  diameter: Expr1;
+  at?: At5;
+}
+export interface ImportFeature {
+  id: Id11;
+  label?: Label9;
+  op: Op11;
+  data: Data;
+  solid?: Solid;
+  at?: At6;
+}
+export interface UpdatePart {
+  op: Op12;
+  id: Id12;
+  label?: Label10;
   role?: Role1;
   color?: Color1;
   material_label?: MaterialLabel1;
 }
 export interface RemovePart {
-  op: Op10;
-  id: Id10;
+  op: Op13;
+  id: Id13;
 }
 export interface DuplicatePart {
-  op: Op11;
-  id: Id11;
+  op: Op14;
+  id: Id14;
   new_id: NewId;
-  label?: Label8;
+  label?: Label11;
   offset?: Offset;
 }
 export interface AddFeature {
-  op: Op12;
+  op: Op15;
   part: Part1;
   feature: Feature;
 }
@@ -324,21 +383,21 @@ export interface AddFeature {
  * Felder eines Features teilweise ersetzen. 'id' und 'op' sind unveraenderlich.
  */
 export interface UpdateFeature {
-  op: Op13;
+  op: Op16;
   part: Part2;
-  id: Id12;
+  id: Id15;
   set: Set;
 }
 export interface Set {
   [k: string]: unknown;
 }
 export interface RemoveFeature {
-  op: Op14;
+  op: Op17;
   part: Part3;
-  id: Id13;
+  id: Id16;
 }
 export interface SetPose {
-  op: Op15;
+  op: Op18;
   part: Part4;
   kind: Kind2;
   pose?: Pose | null;
@@ -347,7 +406,7 @@ export interface SetPose {
  * Nur UI.
  */
 export interface SetSettings {
-  op: Op16;
+  op: Op19;
   settings: Settings;
 }
 export interface Settings {
@@ -358,26 +417,26 @@ export interface Settings {
  * Nur UI: Anforderung anlegen oder ersetzen.
  */
 export interface SetRequirement {
-  op: Op17;
+  op: Op20;
   requirement: Requirement;
 }
 export interface Requirement {
-  id: Id14;
-  label: Label9;
+  id: Id17;
+  label: Label12;
   expr: Expr1;
   min?: Min2;
   max?: Max2;
   hard?: Hard;
 }
 export interface RemoveRequirement {
-  op: Op18;
-  id: Id15;
+  op: Op21;
+  id: Id18;
 }
 export interface SetManualCheck {
-  op: Op19;
+  op: Op22;
   check: ManualCheck;
 }
 export interface ManualCheck {
-  id: Id16;
+  id: Id19;
   text: Text;
 }

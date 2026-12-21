@@ -237,3 +237,17 @@ def test_cli_does_not_fill_recent_list(tmp_path):
                          capture_output=True, text=True, timeout=120)
     assert out.returncode == 0
     assert paths.list_recent() == []
+
+
+def test_library_access(svc):
+    st,c=svc
+    cli={"X-CAD-Token":st.cli_token}
+    assert c.post("/api/library/capture",headers=cli,json={}).status_code==403
+    assert len(c.get("/api/library?query=Steckscharnier",headers=cli).json()["data"])==1
+    assert c.get("/api/analysis",headers=cli).json()["data"]["parts"]["lid"]["samples"]>0
+    before=st.project.revision
+    args=dict(base_revision=before,parameter="width",values=[5,60,90],propose=True)
+    data=c.post("/api/library/compare",headers=cli,json=args).json()["data"]
+    assert data["best"]["value"]==60
+    assert st.project.revision==before
+    assert c.post("/api/library/compare",json={**args,"base_revision":"r0"}).status_code==409

@@ -71,8 +71,8 @@ export type Translation = [unknown, unknown, unknown];
  * @maxItems 200
  */
 export type Features = [
-  BoxFeature | CylinderFeature | HoleFeature | EdgeFeature,
-  ...(BoxFeature | CylinderFeature | HoleFeature | EdgeFeature)[]
+  BoxFeature | CylinderFeature | HoleFeature | EdgeFeature | ProfileFeature | SphereFeature | ImportFeature,
+  ...(BoxFeature | CylinderFeature | HoleFeature | EdgeFeature | ProfileFeature | SphereFeature | ImportFeature)[]
 ];
 export type Id1 = string;
 export type Label2 = string | null;
@@ -115,17 +115,49 @@ export type Op3 = "fillet" | "chamfer";
 export type Type = "line";
 export type Parallel = "X" | "Y" | "Z";
 export type Count = number;
+export type Id5 = string;
+export type Label6 = string | null;
+export type Op4 = "prism" | "add_prism" | "cut_prism" | "revolve" | "add_revolve" | "cut_revolve";
+/**
+ * @minItems 3
+ * @maxItems 512
+ */
+export type Points = [[unknown, unknown], [unknown, unknown], [unknown, unknown], ...[unknown, unknown][]];
+export type Height = Expr1 | null;
+/**
+ * @minItems 3
+ * @maxItems 3
+ */
+export type At4 = [unknown, unknown, unknown];
+export type Id6 = string;
+export type Label7 = string | null;
+export type Op5 = "sphere" | "add_sphere" | "cut_sphere";
+/**
+ * @minItems 3
+ * @maxItems 3
+ */
+export type At5 = [unknown, unknown, unknown];
+export type Id7 = string;
+export type Label8 = string | null;
+export type Op6 = "step" | "stl";
+export type Data = string;
+export type Solid = number | null;
+/**
+ * @minItems 3
+ * @maxItems 3
+ */
+export type At6 = [unknown, unknown, unknown];
 /**
  * @maxItems 100
  */
 export type Parts = Part[];
-export type Id5 = string;
-export type Label6 = string;
+export type Id8 = string;
+export type Label9 = string;
 export type Min1 = number | null;
 export type Max1 = number | null;
 export type Hard = boolean;
 export type Requirements = Requirement[];
-export type Id6 = string;
+export type Id9 = string;
 export type Text = string;
 export type ManualChecks = ManualCheck[];
 /**
@@ -256,12 +288,49 @@ export interface At3 {
   [k: string]: "min" | "max" | Expr1;
 }
 /**
+ * Geschlossenes XY-Profil oder radialer Querschnitt (Radius, Z) um die Z-Achse.
+ *
+ * This interface was referenced by `CADWorkbenchModelJsonSchemaVersion1`'s JSON-Schema
+ * via the `definition` "ProfileFeature".
+ */
+export interface ProfileFeature {
+  id: Id5;
+  label?: Label6;
+  op: Op4;
+  points: Points;
+  height?: Height;
+  at?: At4;
+}
+/**
+ * This interface was referenced by `CADWorkbenchModelJsonSchemaVersion1`'s JSON-Schema
+ * via the `definition` "SphereFeature".
+ */
+export interface SphereFeature {
+  id: Id6;
+  label?: Label7;
+  op: Op5;
+  diameter: Expr1;
+  at?: At5;
+}
+/**
+ * This interface was referenced by `CADWorkbenchModelJsonSchemaVersion1`'s JSON-Schema
+ * via the `definition` "ImportFeature".
+ */
+export interface ImportFeature {
+  id: Id7;
+  label?: Label8;
+  op: Op6;
+  data: Data;
+  solid?: Solid;
+  at?: At6;
+}
+/**
  * This interface was referenced by `CADWorkbenchModelJsonSchemaVersion1`'s JSON-Schema
  * via the `definition` "Requirement".
  */
 export interface Requirement {
-  id: Id5;
-  label: Label6;
+  id: Id8;
+  label: Label9;
   expr: Expr1;
   min?: Min1;
   max?: Max1;
@@ -272,7 +341,7 @@ export interface Requirement {
  * via the `definition` "ManualCheck".
  */
 export interface ManualCheck {
-  id: Id6;
+  id: Id9;
   text: Text;
 }
 /**

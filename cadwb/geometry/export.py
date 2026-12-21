@@ -73,6 +73,26 @@ def verify_step(path: Path) -> dict[str, Any]:
             "solid_sizes": [[round(float(x), 4) for x in (_bbox(s)[1] - _bbox(s)[0])] for s in solids]}
 
 
+def export_3mf(path: Path, solid: Any) -> dict[str, Any]:
+    from build123d import Mesher
+    writer = Mesher()
+    writer.add_shape(solid, linear_deflection=STL_TOL, angular_deflection=STL_ANG)
+    writer.write(str(path))
+    check = Mesher()
+    check.model.QueryReader("3mf").ReadFromFile(str(path))
+    meshes = check.model.GetMeshObjects()
+    if check.mesh_count != 1 or not meshes.MoveNext() or check.model.GetUnit() != writer.model.GetUnit():
+        raise CadError("CHECK_FAILED", f"Ungültige 3MF-Ausgabe {path.name}")
+    mesh = meshes.GetCurrentMeshObject()
+    vertices = np.array([v.Coordinates[:3] for v in mesh.GetVertices()])
+    size = np.ptp(vertices,axis=0)
+    lo, hi = _bbox(solid)
+    if not mesh.IsValid() or not mesh.IsManifoldAndOriented() or np.max(np.abs(size-(hi-lo))) > STL_TOL+0.001:
+        raise CadError("CHECK_FAILED", f"3MF-Netzprüfung fehlgeschlagen: {path.name}")
+    return {"file": path.name, "triangles": mesh.GetTriangleCount(), "ok": True,
+            "bbox":{"size":size.round(4).tolist()}, "closed":True}
+
+
 def unique_dir(base: Path) -> Path:
     """Vorhandene Ausgaben werden nie ersetzt: naechsten freien Ordnernamen waehlen."""
     if not base.exists():
@@ -93,10 +113,14 @@ def export_model(model: Model, mb: ModelBuild, out_dir: Path, parts: list[str] |
         unknown = set(parts) - {p.id for p in model.parts}
         if unknown:
             raise CadError("NOT_FOUND", f"Unbekannte Teile: {', '.join(sorted(unknown))}", ids=sorted(unknown))
+    if not any(p.role == "print" for p in selected):
+        raise CadError("CHECK_FAILED", "Kein Druckteil ausgewählt")
+    if not formats or set(formats) - {"stl", "step","3mf"}:
+        raise CadError("SCHEMA_INVALID", "Mindestens ein gültiges Exportformat wählen")
     out_dir = unique_dir(out_dir)
     out_dir.mkdir(parents=True)
     exported, excluded, files = [], [], []
-    used_names: set[str] = set()
+    used_names = {"assembly", "con", "aux", "prn", "nul"} | {f"{k}{i}" for k in ("com", "lpt") for i in range(1, 10)}
     step_solids = []
     for p in model.parts:
         if p.role != "print":
@@ -126,6 +150,10 @@ def export_model(model: Model, mb: ModelBuild, out_dir: Path, parts: list[str] |
             v["ok"] = v["closed"] and v["oriented"] and v["normals_agree"] > 0.99 and dev <= STL_TOL + 1e-3
             entry["stl"] = {"file": fp.name, **v}
             files.append(fp.name)
+        if "3mf" in formats:
+            fp = out_dir / f"{name}.3mf"
+            entry["3mf"] = export_3mf(fp, apply_matrix(pb.solid, prn))
+            files.append(fp.name)
         if "step" in formats:
             ws = apply_matrix(pb.solid, asm)
             ws.label = p.label
@@ -133,6 +161,8 @@ def export_model(model: Model, mb: ModelBuild, out_dir: Path, parts: list[str] |
             if step_per_part:
                 fp = out_dir / f"{name}.step"
                 export_step(apply_matrix(pb.solid, prn), str(fp))
+                if verify_step(fp)["solids"] != 1:
+                    raise CadError("CHECK_FAILED", f"Ungültiges STEP-Einzelteil {fp.name}")
                 entry["step_file"] = fp.name
                 files.append(fp.name)
         exported.append(entry)
@@ -148,6 +178,8 @@ def export_model(model: Model, mb: ModelBuild, out_dir: Path, parts: list[str] |
         asm_info = {"file": fp.name, **verify_step(fp)}
         asm_info["ok"] = asm_info["solids"] == len(step_solids)
         files.append(fp.name)
+    if (asm_info and not asm_info["ok"]) or any(not e["stl"]["ok"] for e in exported if "stl" in e):
+        raise CadError("CHECK_FAILED", "Exportprüfung fehlgeschlagen. Dateien nicht fertigen.")
     manifest = {
         "revision": mb.revision, "units": "mm", "kernel": kernel_versions(),
         "tessellation": {"linear_mm": STL_TOL, "angular_rad": STL_ANG},

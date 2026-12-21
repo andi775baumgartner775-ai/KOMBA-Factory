@@ -346,6 +346,85 @@
       "title": "HoleFeature",
       "type": "object"
     },
+    "ImportFeature": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-z][a-z0-9_]{0,47}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Label"
+        },
+        "op": {
+          "enum": [
+            "step",
+            "stl"
+          ],
+          "title": "Op",
+          "type": "string"
+        },
+        "data": {
+          "maxLength": 1400000,
+          "minLength": 8,
+          "title": "Data",
+          "type": "string"
+        },
+        "solid": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Solid"
+        },
+        "at": {
+          "default": [
+            0,
+            0,
+            0
+          ],
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "$ref": "#/$defs/Expr"
+            },
+            {
+              "$ref": "#/$defs/Expr"
+            },
+            {
+              "$ref": "#/$defs/Expr"
+            }
+          ],
+          "title": "At",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "op",
+        "data"
+      ],
+      "title": "ImportFeature",
+      "type": "object"
+    },
     "ManualCheck": {
       "additionalProperties": false,
       "properties": {
@@ -530,13 +609,24 @@
               "mapping": {
                 "add_box": "#/$defs/BoxFeature",
                 "add_cylinder": "#/$defs/CylinderFeature",
+                "add_prism": "#/$defs/ProfileFeature",
+                "add_revolve": "#/$defs/ProfileFeature",
+                "add_sphere": "#/$defs/SphereFeature",
                 "box": "#/$defs/BoxFeature",
                 "chamfer": "#/$defs/EdgeFeature",
                 "cut_box": "#/$defs/BoxFeature",
                 "cut_cylinder": "#/$defs/CylinderFeature",
+                "cut_prism": "#/$defs/ProfileFeature",
+                "cut_revolve": "#/$defs/ProfileFeature",
+                "cut_sphere": "#/$defs/SphereFeature",
                 "cylinder": "#/$defs/CylinderFeature",
                 "fillet": "#/$defs/EdgeFeature",
-                "hole": "#/$defs/HoleFeature"
+                "hole": "#/$defs/HoleFeature",
+                "prism": "#/$defs/ProfileFeature",
+                "revolve": "#/$defs/ProfileFeature",
+                "sphere": "#/$defs/SphereFeature",
+                "step": "#/$defs/ImportFeature",
+                "stl": "#/$defs/ImportFeature"
               },
               "propertyName": "op"
             },
@@ -552,6 +642,15 @@
               },
               {
                 "$ref": "#/$defs/EdgeFeature"
+              },
+              {
+                "$ref": "#/$defs/ProfileFeature"
+              },
+              {
+                "$ref": "#/$defs/SphereFeature"
+              },
+              {
+                "$ref": "#/$defs/ImportFeature"
               }
             ]
           },
@@ -618,6 +717,102 @@
         }
       },
       "title": "Pose",
+      "type": "object"
+    },
+    "ProfileFeature": {
+      "additionalProperties": false,
+      "description": "Geschlossenes XY-Profil oder radialer Querschnitt (Radius, Z) um die Z-Achse.",
+      "properties": {
+        "id": {
+          "pattern": "^[a-z][a-z0-9_]{0,47}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Label"
+        },
+        "op": {
+          "enum": [
+            "prism",
+            "add_prism",
+            "cut_prism",
+            "revolve",
+            "add_revolve",
+            "cut_revolve"
+          ],
+          "title": "Op",
+          "type": "string"
+        },
+        "points": {
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "$ref": "#/$defs/Expr"
+              },
+              {
+                "$ref": "#/$defs/Expr"
+              }
+            ],
+            "type": "array"
+          },
+          "maxItems": 512,
+          "minItems": 3,
+          "title": "Points",
+          "type": "array"
+        },
+        "height": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Expr"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Height"
+        },
+        "at": {
+          "default": [
+            0,
+            0,
+            0
+          ],
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "$ref": "#/$defs/Expr"
+            },
+            {
+              "$ref": "#/$defs/Expr"
+            },
+            {
+              "$ref": "#/$defs/Expr"
+            }
+          ],
+          "title": "At",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "op",
+        "points"
+      ],
+      "title": "ProfileFeature",
       "type": "object"
     },
     "Requirement": {
@@ -718,6 +913,70 @@
         }
       },
       "title": "Settings",
+      "type": "object"
+    },
+    "SphereFeature": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-z][a-z0-9_]{0,47}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Label"
+        },
+        "op": {
+          "enum": [
+            "sphere",
+            "add_sphere",
+            "cut_sphere"
+          ],
+          "title": "Op",
+          "type": "string"
+        },
+        "diameter": {
+          "$ref": "#/$defs/Expr"
+        },
+        "at": {
+          "default": [
+            0,
+            0,
+            0
+          ],
+          "maxItems": 3,
+          "minItems": 3,
+          "prefixItems": [
+            {
+              "$ref": "#/$defs/Expr"
+            },
+            {
+              "$ref": "#/$defs/Expr"
+            },
+            {
+              "$ref": "#/$defs/Expr"
+            }
+          ],
+          "title": "At",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "op",
+        "diameter"
+      ],
+      "title": "SphereFeature",
       "type": "object"
     },
     "Expr": {

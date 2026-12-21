@@ -81,8 +81,29 @@ async function clickWorld(page, p, opts = {}) { const s = await screen(page, p);
 
 (async () => {
   execFileSync("npx", ["vite", "build"], { cwd: path.join(ROOT, "ui"), stdio: "ignore" });
-  const browser = await pw.chromium.launch({ args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader"] });
+  const browser = await pw.chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader"] });
   try {
+    await test("LIB", "Scharnier prüfen, übernehmen und als digitale Vorlage sichern", async () => {
+      const page = await open(browser, await start(init("Bibliothek", "empty")));
+      const old = await rev(page);
+      await page.getByTestId("tool-library").click();
+      await page.locator("select[name=recipe]").selectOption("hinge");
+      await page.getByTestId("library-check").click();
+      await page.getByTestId("library-result").filter({hasText:"V2"}).waitFor();
+      assert(await rev(page) === old, "Prüfung hat Modell verändert");
+      await page.getByTestId("library-propose").click();
+      await page.getByTestId("proposal-accept").click();
+      await waitRevChange(page, old);
+      await page.getByTestId("tool-library").click();
+      await page.getByTestId("library").getByText("Druckanalyse", { exact:true }).click();
+      await page.getByText("Drucklage prüfen", {exact:true}).click();
+      await page.getByText("dünnste Stichprobe", {exact:false}).first().waitFor();
+      await page.getByTestId("library").getByText("Projekt speichern", { exact:true }).click();
+      await page.fill("input[name=label]", "Scharnier Test");
+      await page.getByText("Lokal speichern", {exact:true}).click();
+      await page.getByText("In der lokalen Bibliothek gespeichert.").waitFor();
+      await page.close();
+    });
     // ---------------------------------------------------------------- A02 + Navigation
     const dirA = init("A Gehäuse", "enclosure");
     const urlA = await start(dirA);
@@ -324,17 +345,18 @@ async function clickWorld(page, p, opts = {}) { const s = await screen(page, p);
       await p.keyboard.press("Escape");
       // Export
       await p.click("[data-testid=export]");
+      await p.getByLabel("3MF je Teil in Drucklage").check();
       await p.click("[data-testid=export-run]");
       await p.waitForSelector("[data-testid=export-result]", { timeout: 60000 });
       const exp = fs.readdirSync(path.join(dirD, "exports"));
       const files = fs.readdirSync(path.join(dirD, "exports", exp[0]));
-      assert(files.includes("platte.stl") && files.includes("stift.stl") && files.includes("assembly.step"), files.join(","));
+      assert(files.includes("platte.3mf") && files.includes("platte.stl") && files.includes("stift.stl") && files.includes("assembly.step"), files.join(","));
       // Rueckgaengig
       await p.click("text=Schliessen");
       old = await rev(p);
       await p.click("[data-testid=undo]");
       await waitRevChange(p, old);
-      await p.screenshot({ path: path.join(__dirname, "a14.png") });
+      await p.screenshot({ path: path.join(process.env.CADWB_RESULTS || __dirname, "a14.png") });
       return { measured_mm: dist, files };
     });
 
@@ -435,7 +457,7 @@ async function clickWorld(page, p, opts = {}) { const s = await screen(page, p);
       await p2.waitForSelector("[data-testid=recent-0]");
       const first = await p2.textContent("[data-testid=recent-0]");
       assert(first.startsWith("Halter"), first);
-      await p2.screenshot({ path: path.join(__dirname, "start.png") });
+      await p2.screenshot({ path: path.join(process.env.CADWB_RESULTS || __dirname, "start.png") });
       await p2.click("[data-testid=recent-0]");
       await p2.waitForFunction(() => document.querySelector("[data-testid=revision]")?.textContent?.startsWith("r"), null, { timeout: 30000 });
       await p2.waitForSelector("[data-testid=location-warning]");
@@ -444,7 +466,7 @@ async function clickWorld(page, p, opts = {}) { const s = await screen(page, p);
   } finally {
     await browser.close();
     for (const s of servers) s.kill();
-    fs.writeFileSync(path.join(__dirname, "results.json"), JSON.stringify(results, null, 1));
+    fs.writeFileSync(path.join(process.env.CADWB_RESULTS || __dirname, "results.json"), JSON.stringify(results, null, 1));
     const failed = results.filter((r) => r.status !== "pass").length;
     console.log(`\n${results.length - failed}/${results.length} bestanden. Temp: ${TMP}`);
     process.exit(failed ? 1 : 0);

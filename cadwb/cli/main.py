@@ -287,12 +287,127 @@ def testfit() -> None:
 
 
 @app.command()
-def export(format: list[str] = typer.Option(["stl", "step"], "--format", help="stl und/oder step"),
+def export(format: list[str] = typer.Option(["stl", "step"], "--format", help="stl, step oder 3mf"),
            part: Optional[list[str]] = typer.Option(None, "--part", help="Nur diese Teile"),
            step_per_part: bool = typer.Option(False, help="Zusaetzlich STEP je Teil"),
            confirm: bool = typer.Option(False, help="Trotz Montage- oder Druckraumhinweisen exportieren")) -> None:
     """Exportiert den bestaetigten Stand nach exports/<revision>/ (nie ueberschreibend)."""
     _run("POST", "/api/export", {"formats": format, "parts": part or None, "step_per_part": step_per_part, "confirm": confirm})
+
+
+@app.command()
+def analyze(proposal: Optional[str] = None) -> None:
+    """Wandstärken stichprobenartig schätzen, sechs Drucklagen vergleichen."""
+    _run("GET","/api/analysis"+_q(proposal=proposal))
+
+
+@app.command()
+def tools(query: str = "", detail: bool = False) -> None:
+    """Kompakter Index aller Feature- und Befehlsnamen, optional inklusive Feldern."""
+    from typing import get_args
+    from ..core.model import Feature
+    from ..core.commands import Command, AGENT_FORBIDDEN
+    result = []
+    for group, union in (("feature", Feature), ("command", Command)):
+        for cls in get_args(get_args(union)[0]):
+            fields = cls.model_fields
+            for op in get_args(fields["op"].annotation):
+                if query.casefold() not in op.casefold():
+                    continue
+                item = {"op":op, "group":group, "ui_only":op in AGENT_FORBIDDEN}
+                if detail:
+                    item["required"] = [k for k,v in fields.items() if k != "op" and v.is_required()]
+                    item["optional"] = [k for k,v in fields.items() if not v.is_required()]
+                    if op.endswith("prism"):
+                        item["required"].append("height")
+                        item["optional"].remove("height")
+                    if op.endswith("revolve"):
+                        item["optional"].remove("height")
+                    if op == "stl":
+                        item["optional"].remove("solid")
+                    if op == "hole":
+                        item["constraint"] = "Entweder through=true oder depth setzen"
+                result.append(item)
+    _emit({"ok":True,"data":result})
+
+
+@app.command()
+def library(query: str = "", key: Optional[str] = None) -> None:
+    """Durchsucht Vorlagen und Druckberichte. --key liefert die vollständige Vorlage."""
+    _run("GET", "/api/library" + _q(query=query, key=key), need_project=False)
+
+
+def _library_request(action: str, file: Path) -> None:
+    from ..core.jsonio import load_file
+    try:
+        data = load_file(file)
+    except OSError as exc:
+        _emit({"ok":False,"errors":CadError("JSON_INVALID",str(exc)).to_list()})
+        return
+    except CadError as exc:
+        _emit({"ok": False, "errors": exc.to_list()})
+        return
+    _run("POST", "/api/library/" + action, data)
+
+
+@app.command()
+def generate(file: Path = typer.Option(..., "--file", "-f", exists=True, dir_okay=False)) -> None:
+    """Vorlage im Projekt prüfen, optional als Vorschlag speichern."""
+    _library_request("generate", file)
+
+
+@app.command()
+def compare(file: Path = typer.Option(..., "--file", "-f", exists=True, dir_okay=False)) -> None:
+    """Varianten eines Parameters nach Warnungen und Druckvolumen vergleichen."""
+    _library_request("compare", file)
+
+
+def _references() -> dict[str, Any]:
+    from importlib.resources import files
+    return json.loads(files("cadwb.core").joinpath("references.json").read_text(encoding="utf-8"))
+
+
+@app.command()
+def references(query: str = "") -> None:
+    """Herstellerteile mit Abmessungen, Quell-URL, Lizenz und Prüfsumme suchen."""
+    data = _references()
+    data["items"] = [t for t in data["items"] if query.casefold() in t["name"].casefold()]
+    _emit({"ok": True, "data": data})
+
+
+@app.command("import-step")
+def import_step_cmd(base_revision: str = typer.Option(...), part: str = typer.Option(...),
+                    file: Optional[Path] = typer.Option(None, exists=True, dir_okay=False),
+                    reference: Optional[str] = None, solid: Optional[int] = None,
+                    printable: bool = False) -> None:
+    """Lokales STEP oder ein explizit gewähltes Herstellerteil als Vorschlag einbetten."""
+    import base64
+    import hashlib
+    try:
+        if bool(file) == bool(reference):
+            raise CadError("SCHEMA_INVALID", "Entweder --file oder --reference angeben")
+        if file:
+            with file.open("rb") as stream:
+                raw = stream.read(1050001)
+            label = file.name
+        else:
+            entry = next((e for e in _references()["items"] if e["name"]==reference),None)
+            if not entry:
+                raise CadError("NOT_FOUND","Herstellerteil nicht gefunden")
+            with urllib.request.urlopen(entry["url"],timeout=25) as stream:
+                raw = stream.read(1050001)
+            if hashlib.sha256(raw).hexdigest()!=entry["sha256"]:
+                raise CadError("CHECK_FAILED","Herstellerdatei stimmt nicht mit der geprüften Version überein")
+            label = "Prusa MK3S / "+entry["name"]
+        if len(raw)>1050000:
+            raise CadError("INPUT_TOO_LARGE","STEP größer als 1.050.000 Bytes")
+        feature = dict(id="source",op="step",data=base64.b64encode(raw).decode("ascii"),solid=solid)
+        obj = dict(id=part,label=label,role="print" if printable else "reference",features=[feature])
+        _run("POST","/api/proposals",dict(base_revision=base_revision,summary="STEP-Import "+label,
+            commands=[dict(op="add_part",part=obj)]),human=lambda r: print(r["data"]["id"],r["data"]["status"]))
+    except (OSError,CadError) as exc:
+        error = exc if isinstance(exc,CadError) else CadError("NOT_FOUND",str(exc))
+        _emit({"ok":False,"errors":error.to_list()})
 
 
 def main() -> None:

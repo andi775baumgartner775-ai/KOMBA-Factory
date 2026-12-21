@@ -164,6 +164,9 @@ export function Properties(props: {
         {["box", "add_box", "cut_box"].includes(f.op) && <>{vec("size")}{vec("at")}</>}
         {["cylinder", "add_cylinder", "cut_cylinder"].includes(f.op) && <>{scalar("diameter", "Durchmesser")}{scalar("height", "Hoehe")}{vec("at")}
           <Row label="Achse"><select value={f.axis ?? "Z"} onChange={(e) => set("axis", e.target.value)}><option>X</option><option>Y</option><option>Z</option></select></Row></>}
+        {f.op.endsWith("prism") && <>{scalar("height", "Höhe")}{vec("at")}</>}
+        {f.op.endsWith("revolve") && vec("at")}
+        {f.op.endsWith("sphere") && <>{scalar("diameter", "Durchmesser")}{vec("at")}</>}
         {f.op === "hole" && <>{scalar("diameter", "Durchmesser")}{vec("at")}
           <Row label="Richtung"><select value={f.direction ?? "-Z"} onChange={(e) => set("direction", e.target.value)}>{["+X", "-X", "+Y", "-Y", "+Z", "-Z"].map((x) => <option key={x}>{x}</option>)}</select></Row>
           <Row label="Durchgehend"><input type="checkbox" checked={!!f.through} onChange={(e) => props.commit([{ op: "update_feature", part: part.id, id: f.id, set: e.target.checked ? { through: true, depth: null } : { through: null, depth: 5 } }], "Bohrungsart")} /></Row>

@@ -156,4 +156,7 @@ def atomic_write_text(path: Path, text: str) -> None:
 
 
 def atomic_write_json(path: Path, obj: Any) -> None:
-    atomic_write_text(path, pretty_dumps(obj))
+    text = pretty_dumps(obj)
+    if len(text.encode("utf-8")) > MAX_JSON_BYTES:
+        raise CadError("INPUT_TOO_LARGE", f"{path.name} würde die lesbare Dateigröße überschreiten")
+    atomic_write_text(path, text)

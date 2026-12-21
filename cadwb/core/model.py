@@ -172,8 +172,35 @@ class EdgeFeature(_FeatureBase):
     edges: EdgeSelector
 
 
-START_OPS = {"box", "cylinder"}
-Feature = Annotated[Union[BoxFeature, CylinderFeature, HoleFeature, EdgeFeature], Field(discriminator="op")]
+class ImportFeature(_FeatureBase):
+    op: Literal["step", "stl"]
+    data: str = Field(min_length=8, max_length=1400000)
+    solid: StrictInt | None = Field(default=None, ge=0)
+    at: Vec3 = (0.0, 0.0, 0.0)
+
+
+class ProfileFeature(_FeatureBase):
+    """Geschlossenes XY-Profil oder radialer Querschnitt (Radius, Z) um die Z-Achse."""
+    op: Literal["prism", "add_prism", "cut_prism", "revolve", "add_revolve", "cut_revolve"]
+    points: list[tuple[Expr, Expr]] = Field(min_length=3, max_length=512)
+    height: Expr | None = None
+    at: Vec3 = (0.0, 0.0, 0.0)
+
+    @model_validator(mode="after")
+    def check_height(self) -> "ProfileFeature":
+        if self.op.endswith("prism") != (self.height is not None):
+            raise ValueError("Nur Extrusionen benötigen eine Höhe")
+        return self
+
+
+class SphereFeature(_FeatureBase):
+    op: Literal["sphere", "add_sphere", "cut_sphere"]
+    diameter: Expr
+    at: Vec3 = (0.0, 0.0, 0.0)
+
+
+START_OPS = {"box", "cylinder", "prism", "revolve", "sphere", "step", "stl"}
+Feature = Annotated[Union[BoxFeature, CylinderFeature, HoleFeature, EdgeFeature, ProfileFeature, SphereFeature, ImportFeature], Field(discriminator="op")]
 
 
 class Part(Strict):
@@ -189,7 +216,7 @@ class Part(Strict):
     @model_validator(mode="after")
     def _check(self) -> "Part":
         if self.features[0].op not in START_OPS:
-            raise ValueError("Erstes Feature muss ein Startkoerper sein (box oder cylinder)")
+            raise ValueError("Erstes Feature muss ein Startkoerper sein")
         seen = set()
         for i, f in enumerate(self.features):
             if i > 0 and f.op in START_OPS:

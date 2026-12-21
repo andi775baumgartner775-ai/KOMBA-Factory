@@ -5,7 +5,7 @@ from typing import Any
 
 from .errors import CadError, Issue
 from .expr import Env
-from .model import BoxFeature, CylinderFeature, EdgeFeature, HoleFeature, Model, collect_refs
+from .model import ProfileFeature, SphereFeature, BoxFeature, CylinderFeature, EdgeFeature, HoleFeature, Model, collect_refs
 
 
 def _positive(env: Env, e: Any, path: str, ids: list[str], issues: list[Issue], what: str) -> None:
@@ -44,6 +44,19 @@ def validate_semantics(model: Model) -> Env:
             elif isinstance(f, CylinderFeature):
                 _positive(env, f.diameter, f"{base}/diameter", ids, issues, "Durchmesser")
                 _positive(env, f.height, f"{base}/height", ids, issues, "Hoehe")
+            elif isinstance(f, SphereFeature):
+                _positive(env, f.diameter, base + "/diameter", ids, issues, "Durchmesser")
+            elif isinstance(f, ProfileFeature):
+                if f.height is not None:
+                    _positive(env, f.height, base + "/height", ids, issues, "Höhe")
+                for x, y in f.points:
+                    try:
+                        a = env.evaluate(x)
+                        env.evaluate(y)
+                        if f.height is None and a < 0:
+                            issues.append(Issue("OUT_OF_RANGE", "Radius darf nicht negativ sein", base, ids))
+                    except CadError as e:
+                        issues.extend(e.issues)
             elif isinstance(f, HoleFeature):
                 _positive(env, f.diameter, f"{base}/diameter", ids, issues, "Bohrungsdurchmesser")
                 if f.depth is not None:

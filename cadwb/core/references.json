@@ -1,0 +1,292 @@
+{
+  "source": "Prusa Research / Original Prusa i3 MK3S",
+  "license": "https://github.com/prusa3d/Original-Prusa-i3/blob/529e5ad6892ce3b25015b7cca7f0481b8335a76c/LICENSE",
+  "items": [
+    {
+      "name": "LCD-knob.stp",
+      "sha256": "c1c5f91083005951436a171d6ef9743a9b83d07151789362c4b00940115284f6",
+      "solids": 1,
+      "valid": true,
+      "volume_mm3": 2298.5625,
+      "size_mm": [
+        31.298,
+        36.141,
+        8.0
+      ],
+      "url": "https://raw.githubusercontent.com/prusa3d/Original-Prusa-i3/529e5ad6892ce3b25015b7cca7f0481b8335a76c/Printed-Parts/STEP/LCD-knob.stp"
+    },
+    {
+      "name": "adapter-printer-mmu2s.stp",
+      "sha256": "183c376cc68aac2c43cb358832aeea532f04fcd46e401b8cb4abe5ec8193ddd1",
+      "solids": 1,
+      "valid": true,
+      "volume_mm3": 1200.972,
+      "size_mm": [
+        10.9,
+        11.0,
+        12.0
+      ],
+      "url": "https://raw.githubusercontent.com/prusa3d/Original-Prusa-i3/529e5ad6892ce3b25015b7cca7f0481b8335a76c/Printed-Parts/STEP/adapter-printer-mmu2s.stp"
+    },
+    {
+      "name": "adapter-printer.stp",
+      "sha256": "292ccb6198ccd43162399807e69b715204467d07736b7bd3a557d3a1ba58bbdc",
+      "solids": 1,
+      "valid": true,
+      "volume_mm3": 925.7948,
+      "size_mm": [
+        10.9,
+        11.0,
+        12.0
+      ],
+      "url": "https://raw.githubusercontent.com/prusa3d/Original-Prusa-i3/529e5ad6892ce3b25015b7cca7f0481b8335a76c/Printed-Parts/STEP/adapter-printer.stp"
+    },
+    {
+      "name": "extruder-body.stp",
+      "sha256": "2fb2879ee5e7993de2fe7c820cd297458d8a28d4b16f4812cb86dabf812446c7",
+      "solids": 1,
+      "valid": true,
+      "volume_mm3": 28553.3407,
+      "size_mm": [
+        62.0,
+        84.5,
+        20.0
+      ],
+      "url": "https://raw.githubusercontent.com/prusa3d/Original-Prusa-i3/529e5ad6892ce3b25015b7cca7f0481b8335a76c/Printed-Parts/STEP/extruder-body.stp"
+    },
+    {
+      "name": "extruder-cover.stp",
+      "sha256": "fe350a14419ca5035655a260a92da92238a69b86fc4334ed6dad6f97055196d8",
+      "solids": 1,
+      "valid": true,
+      "volume_mm3": 13488.1874,
+      "size_mm": [
+        64.997,
+        42.5,
+        23.0
+      ],
+      "url": "https://raw.githubusercontent.com/prusa3d/Original-Prusa-i3/529e5ad6892ce3b25015b7cca7f0481b8335a76c/Printed-Parts/STEP/extruder-cover.stp"
+    },
+    {
+      "name": "extruder-idler-mmu2s.stp",
+      "sha256": "7844a6cc0501d6bfd6cdbc7917c77cc178b40936d2ac3121ca868c12f3fffb4b",
+      "solids": 1,
+      "valid": true,
+      "volume_mm3": 5758.4029,
+      "size_mm": [
+        25.5,
+        59.693,
+        16.7
+      ],
+      "url": "https://raw.githubusercontent.com/prusa3d/Original-Prusa-i3/529e5ad6892ce3b25015b7cca7f0481b8335a76c/Printed-Parts/STEP/extruder-idler-mmu2s.stp"
+    },
+    {
+      "name": "extruder-idler.stp",
+      "sha256": "0992a48415528ed522b230b1f1bd04ecb6273ac1625435d73fdc3cf8014c7fdd",
+      "solids": 1,
+      "valid": true,
+      "volume_mm3": 5512.4301,
+      "size_mm": [
+        25.5,
+        32.5,
+        16.7
+      ],
+      "url": "https://raw.githubusercontent.com/prusa3d/Original-Prusa-i3/529e5ad6892ce3b25015b7cca7f0481b8335a76c/Printed-Parts/STEP/extruder-idler.stp"
+    },
+    {
+      "name": "extruder-motor-plate.stp",
+      "sha256": "1b251185ba682c8d1e1ec45c84ad88d9da7ffc328d01b53d205a9ca28065988e",
+      "solids": 1,
+      "valid": true,
+      "volume_mm3": 11566.7049,
+      "size_mm": [
+        48.0,
+        54.85,
+        11.0
+      ],
+      "url": "https://raw.githubusercontent.com/prusa3d/Original-Prusa-i3/529e5ad6892ce3b25015b7cca7f0481b8335a76c/Printed-Parts/STEP/extruder-motor-plate.stp"
+    },
+    {
+      "name": "fan-shroud.stp",
+      "sha256": "351e6a6b70abaf6a0d9817a35d6acb0f77a4440ce9351522e25ebf9c0a59e865",
+      "solids": 2,
+      "valid": true,
+      "volume_mm3": 3416.3646,
+      "size_mm": [
+        43.3,
+        27.632,
+        19.9
+      ],
+      "url": "https://raw.githubusercontent.com/prusa3d/Original-Prusa-i3/529e5ad6892ce3b25015b7cca7f0481b8335a76c/Printed-Parts/STEP/fan-shroud.stp"
+    },
+    {
+      "name": "fs-cover-mmu2s.stp",
+      "sha256": "eacbebb68c27c4582cbd928a6aa227b8770630f934fcf3937c12b5a09e5bce0b",
+      "solids": 1,
+      "valid": true,
+      "volume_mm3": 5131.099,
+      "size_mm": [
+        39.0,
+        28.0,
+        12.0
+      ],
+      "url": "https://raw.githubusercontent.com/prusa3d/Original-Prusa-i3/529e5ad6892ce3b25015b7cca7f0481b8335a76c/Printed-Parts/STEP/fs-cover-mmu2s.stp"
+    },
+    {
+      "name": "fs-cover.stp",
+      "sha256": "2286f52b2c6533a295a4c7b2f78abaf72f8c2ded77b35eb999dfc112df604e69",
+      "solids": 1,
+      "valid": true,
+      "volume_mm3": 2612.6996,
+      "size_mm": [
+        36.0,
+        28.0,
+        4.0
+      ],
+      "url": "https://raw.githubusercontent.com/prusa3d/Original-Prusa-i3/529e5ad6892ce3b25015b7cca7f0481b8335a76c/Printed-Parts/STEP/fs-cover.stp"
+    },
+    {
+      "name": "fs-lever.stp",
+      "sha256": "ac25d8684727a090f4b32ed91026487915913d241a99ede98b610c4c79e590cb",
+      "solids": 1,
+      "valid": true,
+      "volume_mm3": 711.7136,
+      "size_mm": [
+        11.675,
+        20.766,
+        9.75
+      ],
+      "url": "https://raw.githubusercontent.com/prusa3d/Original-Prusa-i3/529e5ad6892ce3b25015b7cca7f0481b8335a76c/Printed-Parts/STEP/fs-lever.stp"
+    },
+    {
+      "name": "ir-sensor-cover-mmu2s.stp",
+      "sha256": "b8fbfa2b290407d83810e9660a688c2ba1bd3456e0ad03d18b95186834cbdddf",
+      "solids": 1,
+      "valid": true,
+      "volume_mm3": 510.0551,
+      "size_mm": [
+        28.45,
+        12.0,
+        2.85
+      ],
+      "url": "https://raw.githubusercontent.com/prusa3d/Original-Prusa-i3/529e5ad6892ce3b25015b7cca7f0481b8335a76c/Printed-Parts/STEP/ir-sensor-cover-mmu2s.stp"
+    },
+    {
+      "name": "ir-sensor-holder-mmu2s.stp",
+      "sha256": "4a900bdd4fbdc365e395224b6cfb99123788353be456b36ca1a8b00ab47817cf",
+      "solids": 1,
+      "valid": true,
+      "volume_mm3": 5864.1432,
+      "size_mm": [
+        28.45,
+        24.0,
+        26.0
+      ],
+      "url": "https://raw.githubusercontent.com/prusa3d/Original-Prusa-i3/529e5ad6892ce3b25015b7cca7f0481b8335a76c/Printed-Parts/STEP/ir-sensor-holder-mmu2s.stp"
+    },
+    {
+      "name": "plug-aligner.stp",
+      "sha256": "59cff095b08e6200556379cd98cbf6c6093a20deba1ca54560acaf7b6d73d0da",
+      "solids": 1,
+      "valid": true,
+      "volume_mm3": 207.9,
+      "size_mm": [
+        7.3,
+        17.7,
+        5.5
+      ],
+      "url": "https://raw.githubusercontent.com/prusa3d/Original-Prusa-i3/529e5ad6892ce3b25015b7cca7f0481b8335a76c/Printed-Parts/STEP/plug-aligner.stp"
+    },
+    {
+      "name": "print-fan-support.stp",
+      "sha256": "db80abfd21574d3a43df6e2f2cd6993bec8ea5603a2dc823b3a8dc5408e8a16e",
+      "solids": 1,
+      "valid": true,
+      "volume_mm3": 2212.8116,
+      "size_mm": [
+        29.494,
+        14.3,
+        15.4
+      ],
+      "url": "https://raw.githubusercontent.com/prusa3d/Original-Prusa-i3/529e5ad6892ce3b25015b7cca7f0481b8335a76c/Printed-Parts/STEP/print-fan-support.stp"
+    },
+    {
+      "name": "psu-cover-DELTA.step",
+      "sha256": "3b3a35bc65cb6cedc7b9dc21c02d292b07a19e8418d976e1676e939714e5b569",
+      "solids": 1,
+      "valid": true,
+      "volume_mm3": 12463.7417,
+      "size_mm": [
+        26.3,
+        100.6,
+        29.7
+      ],
+      "url": "https://raw.githubusercontent.com/prusa3d/Original-Prusa-i3/529e5ad6892ce3b25015b7cca7f0481b8335a76c/Printed-Parts/STEP/psu-cover-DELTA.step"
+    },
+    {
+      "name": "y-belt-holder.stp",
+      "sha256": "f42fef3afcc52aa1acc9f3871b20062ffa492fc1294801302c5a5ccd67679450",
+      "solids": 1,
+      "valid": true,
+      "volume_mm3": 5346.391,
+      "size_mm": [
+        21.5,
+        26.44,
+        18.0
+      ],
+      "url": "https://raw.githubusercontent.com/prusa3d/Original-Prusa-i3/529e5ad6892ce3b25015b7cca7f0481b8335a76c/Printed-Parts/STEP/y-belt-holder.stp"
+    },
+    {
+      "name": "y-belt-idler.stp",
+      "sha256": "a64d84867e3853f9a7432b2183b108e683e71ab20c8e0764b41b65fd1dd09d30",
+      "solids": 1,
+      "valid": true,
+      "volume_mm3": 11112.0257,
+      "size_mm": [
+        23.0,
+        34.0,
+        25.0
+      ],
+      "url": "https://raw.githubusercontent.com/prusa3d/Original-Prusa-i3/529e5ad6892ce3b25015b7cca7f0481b8335a76c/Printed-Parts/STEP/y-belt-idler.stp"
+    },
+    {
+      "name": "y-belt-tensioner.stp",
+      "sha256": "37a519b14f2fa4eded41e24fd47869a140fb39cfdc59be18a93992f923b5e412",
+      "solids": 1,
+      "valid": true,
+      "volume_mm3": 5790.4134,
+      "size_mm": [
+        27.5,
+        26.44,
+        18.0
+      ],
+      "url": "https://raw.githubusercontent.com/prusa3d/Original-Prusa-i3/529e5ad6892ce3b25015b7cca7f0481b8335a76c/Printed-Parts/STEP/y-belt-tensioner.stp"
+    },
+    {
+      "name": "y-motor-holder.stp",
+      "sha256": "96ef4a393e2539f1c1f1ccce5949967d10546beca5470e918371ba1ddbf0eb43",
+      "solids": 1,
+      "valid": true,
+      "volume_mm3": 11442.7354,
+      "size_mm": [
+        42.0,
+        48.0,
+        19.0
+      ],
+      "url": "https://raw.githubusercontent.com/prusa3d/Original-Prusa-i3/529e5ad6892ce3b25015b7cca7f0481b8335a76c/Printed-Parts/STEP/y-motor-holder.stp"
+    },
+    {
+      "name": "y-rod-holder.stp",
+      "sha256": "906018e37f7b0182a7af8104d8b4f5966acc64ba723a49acdbd47ea093d83a32",
+      "solids": 1,
+      "valid": true,
+      "volume_mm3": 2649.3303,
+      "size_mm": [
+        27.955,
+        17.375,
+        10.0
+      ],
+      "url": "https://raw.githubusercontent.com/prusa3d/Original-Prusa-i3/529e5ad6892ce3b25015b7cca7f0481b8335a76c/Printed-Parts/STEP/y-rod-holder.stp"
+    }
+  ]
+}

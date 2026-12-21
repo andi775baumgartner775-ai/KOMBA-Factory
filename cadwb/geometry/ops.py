@@ -187,7 +187,12 @@ def op_sleep(seconds: float) -> dict[str, Any]:
     return {"slept": seconds}
 
 
-OPS = {"build": op_build, "report": op_report, "metrics": op_metrics, "export": op_export, "testfit": op_testfit,
+def op_analysis(model_data: dict[str, Any]) -> dict[str, Any]:
+    from .print_analysis import analyze
+    return analyze(*_get(model_data))
+
+
+OPS = {"analysis": op_analysis, "build": op_build, "report": op_report, "metrics": op_metrics, "export": op_export, "testfit": op_testfit,
        "selector": op_selector, "measure": op_measure, "pins": op_pins, "ping": op_ping, "sleep": op_sleep}
 
 

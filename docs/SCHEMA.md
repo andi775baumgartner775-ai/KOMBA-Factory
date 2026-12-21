@@ -93,3 +93,12 @@ Anforderungen, Prüfungen oder Einstellungen verändert hat (`FORBIDDEN_FOR_AGEN
 | 4 Geometrie | REFERENCE_UNRESOLVED, GEOMETRY_INVALID, GEOMETRY_ERROR |
 | 5 Prüfung | REQUIREMENT_VIOLATED, CHECK_FAILED |
 | 6 Laufzeit | WORKER_TIMEOUT, WORKER_CRASHED, WRITE_FAILED, SERVICE_UNAVAILABLE, INTERNAL, SUPERSEDED |
+
+## Zusätzliche Startkörper und Operationen
+
+- `prism`, `add_prism`, `cut_prism` verwenden 3 bis 512 XY-Paare in `points` und eine positive `height`. Das Polygon schließt automatisch und wächst in +Z.
+- `revolve`, `add_revolve`, `cut_revolve` verwenden `points` als Paare von Radius und Z. Die volle Umdrehung erfolgt um Z, ohne `height`.
+- `sphere`, `add_sphere`, `cut_sphere` verwenden `diameter` und Mittelpunkt `at`.
+- `step` und `stl` sind eingebettete Startkörper mit Base64 in `data`. Bei STEP kann `solid` den Körperindex ab 0 festlegen.
+
+Alle unterstützen den lokalen Versatz `at`. Der [Bibliotheksleitfaden](BIBLIOTHEK.md) beschreibt Grenzen und Bedienung.

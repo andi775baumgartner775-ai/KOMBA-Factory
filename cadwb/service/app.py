@@ -205,12 +205,34 @@ def create_app(state: State) -> FastAPI:
             }
         return handle(request, fn)
 
+    from . import library
+
+    @app.get("/api/library")
+    def get_library(request: Request, query: str = "", key: str | None = None) -> JSONResponse:
+        return handle(request, lambda: library.catalog(query, key))
+
+    @app.post("/api/library/{action}")
+    async def library_action(request: Request, action: str) -> JSONResponse:
+        from starlette.concurrency import run_in_threadpool
+        data = await _safe_body(request)
+        if isinstance(data, JSONResponse):
+            return data
+
+        def fn() -> Any:
+            if action not in ("generate", "capture", "compare"):
+                raise CadError("NOT_FOUND", "Unbekannte Bibliotheksoperation")
+            with state.lock:
+                return library.run(state.require_project(), action, data)
+
+        return await run_in_threadpool(handle, request, fn, action == "capture")
+
     @app.get("/api/schema")
     def get_schema(request: Request) -> JSONResponse:
         from ..core.commands import Command
         def fn() -> Any:
             return {
                 "model": json_schema(), "batch": schema_for(Batch), "command": schema_for(Command),
+                "library": {"generate": library.Generate.model_json_schema(), "compare": library.Compare.model_json_schema()},
                 "agent_forbidden_commands": sorted(AGENT_FORBIDDEN),
                 "examples": {
                     "set_parameter": {"op": "set_parameter", "id": "hole_d", "value": 4.5},
@@ -240,6 +262,13 @@ def create_app(state: State) -> FastAPI:
             return state.engine.call("build", model_data=dump_model(m), quality=quality, mesh=bool(mesh))
         return handle(request, fn)
 
+    @app.get("/api/analysis")
+    def get_analysis(request: Request, proposal: str | None = None) -> JSONResponse:
+        def fn() -> Any:
+            m, _ = model_for(proposal)
+            return state.engine.call("analysis", model_data=dump_model(m), timeout=120)
+        return handle(request, fn)
+
     @app.get("/api/report")
     def get_report(request: Request, proposal: str | None = None) -> JSONResponse:
         def fn() -> Any:
@@ -267,6 +296,7 @@ def create_app(state: State) -> FastAPI:
                 rep = None
             p = state.require_project()
             ctx = insight.context(p, m, b, rep, offset, prop)
+            ctx["library"] = "cad-cli library --query <Text>, generate --file request.json, compare --file request.json"
             pins = [x for x in p.annotations().get("pins", []) if not x.get("resolved")]
             if pins:
                 st = state.engine.call("pins", model_data=data, pins=pins)["pins"]
@@ -465,9 +495,12 @@ def create_app(state: State) -> FastAPI:
             return b
 
         def fn() -> Any:
-            fm = b.get("formats") or ["stl", "step"]
-            if not set(fm) <= {"stl", "step"}:
-                raise CadError("SCHEMA_INVALID", "Formate: stl, step")
+            fm = b.get("formats", ["stl", "step"])
+            if not isinstance(fm,list) or not fm or any(f not in ("stl","step","3mf") for f in fm):
+                raise CadError("SCHEMA_INVALID", "Formate: stl, step, 3mf")
+            parts = b.get("parts")
+            if parts is not None and (not isinstance(parts,list) or not all(isinstance(t,str) for t in parts)):
+                raise CadError("SCHEMA_INVALID","Liste von Teil-IDs erwartet")
             res = state.require_project().export(b.get("parts"), fm, bool(b.get("step_per_part")), bool(b.get("confirm")))
             return res, res.get("warnings", [])
         return handle(request, fn)

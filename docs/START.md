@@ -55,3 +55,9 @@ uv run cad-workbench <ordner>
 cd ui && npm ci && npm run gen-types && npm run build   # Frontend nach cadwb/service/static
 node e2e/run.cjs             # Bedienungstests mit Playwright gegen den echten Dienst
 ```
+
+## Aktualisieren und Windows-Integration entfernen
+
+Bei geschlossenem Programm kann ein sauberes Git-Arbeitsverzeichnis mit eingerichtetem Upstream über `windows\update.ps1` aktualisiert werden. Das Skript verwendet ausschließlich einen Fast-Forward und führt die Einrichtung erneut aus. Bei einer ZIP-Installation eine neue Version separat entpacken und einrichten.
+
+`windows\remove-integration.ps1 -WhatIf` zeigt die geplante Entfernung von Verknüpfungen und PATH-Eintrag dieser Installation. Ohne `-WhatIf` führt es die Entfernung aus. Programmordner, Projekte und persönliche Bibliothek bleiben erhalten.

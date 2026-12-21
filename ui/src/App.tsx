@@ -1,3 +1,4 @@
+import { Library } from "./components/Library";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, ApiFailure, type ApiError } from "./api";
 import { ViewerCore, type BuildData, type Pick, type Section } from "./viewer/core";
@@ -7,7 +8,7 @@ import { Errors, ExportDialog, NotesDialog, Palette, PinDialog, ProjectDialog, P
 import { fmt } from "./util";
 
 type DialogState =
-  | null | { t: "project"; mode: "open" | "new"; template?: string } | { t: "primitive"; kind: "box" | "cylinder" }
+  | null | { t: "library" } | { t: "project"; mode: "open" | "new"; template?: string } | { t: "primitive"; kind: "box" | "cylinder" }
   | { t: "extrude" } | { t: "hole" } | { t: "edgeop"; op: "fillet" | "chamfer"; part: string; selector: any } | { t: "move" }
   | { t: "dup" } | { t: "param" } | { t: "export" } | { t: "testfit" } | { t: "settings" } | { t: "notes" } | { t: "variant" }
   | { t: "pin"; pick: Pick } | { t: "palette" } | { t: "help" };
@@ -357,6 +358,7 @@ export default function App() {
         <button data-testid="undo" disabled={!hist?.can_undo || busy} onClick={undo} title="Strg+Z">↶ Rueckgaengig</button>
         <button data-testid="redo" disabled={!hist?.can_redo || busy} onClick={redo} title="Strg+Y">↷ Wiederholen</button>
         <span className="sep" />
+        <button data-testid="tool-library" onClick={() => setDialog({t:"library"})}>Bibliothek</button>
         <button data-testid="tool-box" onClick={() => setDialog({ t: "primitive", kind: "box" })}>Quader</button>
         <button data-testid="tool-cylinder" onClick={() => setDialog({ t: "primitive", kind: "cylinder" })}>Zylinder</button>
         <button data-testid="tool-extrude" onClick={actions.extrude} title="E">Extrusion</button>
@@ -462,6 +464,7 @@ export default function App() {
       {dialog?.t === "move" && sel.part && <MoveDialog model={model} part={sel.part} feature={sel.feature} build={build} commit={commit} onClose={() => setDialog(null)} />}
       {dialog?.t === "dup" && sel.part && <DuplicateDialog model={model} part={sel.part} commit={commit} onClose={() => setDialog(null)} />}
       {dialog?.t === "param" && <AddParamDialog model={model} commit={commit} onClose={() => setDialog(null)} />}
+      {dialog?.t === "library" && revision && <Library key={revision} revision={revision} model={model} close={() => setDialog(null)} review={async id=>{setDialog(null); await refresh(); setActiveProp(id);}} />}
       {dialog?.t === "export" && <ExportDialog model={model} report={report} onClose={() => setDialog(null)} onDone={() => undefined} />}
       {dialog?.t === "testfit" && <TestfitDialog onClose={() => setDialog(null)} />}
       {dialog?.t === "settings" && <SettingsDialog model={model} commit={commit} onClose={() => setDialog(null)} />}

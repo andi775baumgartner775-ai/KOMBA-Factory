@@ -16,7 +16,7 @@ from nanocct.gp import gp_Trsf
 from ..core.errors import CadError, Issue
 from ..core.expr import Env
 from ..core.jsonio import content_hash
-from ..core.model import BoxFeature, CylinderFeature, EdgeFeature, EdgeSelector, HoleFeature, Model, Part, Pose
+from ..core.model import ImportFeature, ProfileFeature, SphereFeature, BoxFeature, CylinderFeature, EdgeFeature, EdgeSelector, HoleFeature, Model, Part, Pose
 
 KERNEL_TOL = 1e-6  # Toleranz des CAD-Kernels, unabhaengig von FDM-Passungen
 AXES = {"X": 0, "Y": 1, "Z": 2}
@@ -188,13 +188,58 @@ def build_part(part: Part, env: Env) -> PartBuild:
         path = f"parts/{part.id}/features/{f.id}"
         ids = [part.id, f.id]
         try:
-            if isinstance(f, BoxFeature):
+            if isinstance(f, ImportFeature):
+                from base64 import b64decode
+                from pathlib import Path
+                from tempfile import TemporaryDirectory
+                from build123d import Mesher, import_step
+
+                with TemporaryDirectory() as temp:
+                    source = Path(temp) / ("model." + f.op)
+                    source.write_bytes(b64decode(f.data, validate=True))
+                    if f.op == "step":
+                        imported = import_step(str(source))
+                        if f.solid is not None:
+                            imported = imported.solids()[f.solid]
+                    else:
+                        from .export import verify_stl
+                        if source.stat().st_size > 100084 or f.solid is not None:
+                            raise CadError("SCHEMA_INVALID","Binäre STL mit maximal 2.000 Dreiecken ohne Körperindex erwartet")
+                        stats = verify_stl(source)
+                        if not stats["closed"] or not stats["oriented"] or stats["volume"] <= 0:
+                            raise CadError("GEOMETRY_INVALID","Geschlossene, orientierte STL erforderlich")
+                        shapes = Mesher().read(str(source))
+                        if len(shapes) != 1 or abs(shapes[0].volume-stats["volume"]) > max(0.01, stats["volume"] * 1e-4):
+                            raise CadError("GEOMETRY_INVALID","STL muss einen geschlossenen Körper ergeben")
+                        imported = shapes[0]
+                body = Pos(*env.vec(f.at)) * imported
+            elif isinstance(f, BoxFeature):
                 sx, sy, sz = env.vec(f.size, path + "/size")
                 tool = Pos(*env.vec(f.at, path + "/at")) * Box(sx, sy, sz, align=MIN_ALIGN)
                 body = tool if f.op == "box" else (body + tool if f.op == "add_box" else body - tool)
             elif isinstance(f, CylinderFeature):
                 tool = _cyl(env.evaluate(f.diameter), env.evaluate(f.height), env.vec(f.at), f.axis)
                 body = tool if f.op == "cylinder" else (body + tool if f.op == "add_cylinder" else body - tool)
+            elif isinstance(f, (SphereFeature, ProfileFeature)):
+                from build123d import Axis, Plane, Polygon, Sphere, extrude, revolve
+                if isinstance(f, SphereFeature):
+                    tool = Sphere(env.evaluate(f.diameter) / 2)
+                else:
+                    points = [(env.evaluate(x), env.evaluate(y)) for x, y in f.points]
+                    face = Polygon(*points, align=None)
+                    if not face.is_valid:
+                        raise CadError("GEOMETRY_INVALID", "Ungültiges Profil", path=path)
+                    if f.height is None:
+                        tool = revolve(Plane.XZ * face, axis=Axis.Z)
+                    else:
+                        tool = extrude(face, amount=env.evaluate(f.height), dir=(0, 0, 1))
+                tool = Pos(*env.vec(f.at)) * tool
+                if f.op.startswith("cut_"):
+                    body = body - tool
+                elif f.op.startswith("add_"):
+                    body = body + tool
+                else:
+                    body = tool
             elif isinstance(f, HoleFeature):
                 d = env.evaluate(f.diameter)
                 at = list(env.vec(f.at))

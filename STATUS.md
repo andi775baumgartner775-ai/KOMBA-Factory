@@ -1,5 +1,7 @@
 # STATUS · CAD Workbench 0.1 (Phase 1)
 
+Aktueller Ausbau unter [Bibliothek und Druckanalyse](docs/BIBLIOTHEK.md). Die nachfolgenden Angaben dokumentieren den früheren Stand von Phase 1.
+
 Stand 2026-12-19 · Branch `claude/magical-ride-ezbc1c` · Phase 1 (M0–M5) abgeschlossen bis auf die
 offen ausgewiesenen Prüfungen auf dem Ziel-PC. **Entwicklung hier beendet.** Phase 2 wurde nicht begonnen
 (keine Menüs, Platzhalter oder Abhängigkeiten dafür).
