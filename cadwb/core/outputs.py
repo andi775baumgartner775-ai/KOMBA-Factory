@@ -89,13 +89,18 @@ def safe_name(s: str) -> str:
     return n or "teil"
 
 
+# Namen, die ein Teil nie bekommen darf: Sammeldateien des Exports und unter Windows reservierte Gerätenamen
+RESERVED_STEMS = frozenset({"assembly", "teile", "manifest", "stueckliste", "con", "prn", "aux", "nul",
+                            *(f"com{i}" for i in range(10)), *(f"lpt{i}" for i in range(10))})
+
+
 def part_file_stems(part_ids: list[str]) -> dict[str, str]:
     """Eindeutige Dateinamen je Teil-ID (gleiche Regel wie beim Schreiben)."""
     used: set[str] = set()
     out: dict[str, str] = {}
     for pid in part_ids:
         name = safe_name(pid)
-        while name in used:
+        while name in used or name in RESERVED_STEMS:
             name += "_"
         used.add(name)
         out[pid] = name

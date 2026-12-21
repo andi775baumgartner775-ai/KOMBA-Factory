@@ -185,6 +185,7 @@ class Project:
         self.load_error = None
         if not self.legacy:  # v1-Original nicht verändern, auch nicht die Historie
             self._snapshot(m)
+            self._settle_pending()
 
     def require_model(self) -> Model:
         if self.model is None:
@@ -206,7 +207,62 @@ class Project:
             atomic_write_json(p, dump_model(m))
         return rev
 
+    @property
+    def _pending_path(self) -> Path:
+        return self.history_dir / "pending.json"
+
+    def _read_pending(self) -> dict[str, Any] | None:
+        try:
+            d = load_file(self._pending_path)
+        except (CadError, OSError):
+            return None
+        if isinstance(d, dict) and isinstance(d.get("revision"), str) and isinstance(d.get("index"), dict) \
+                and isinstance(d["index"].get("undo"), list) and isinstance(d["index"].get("redo"), list):
+            return d
+        return None
+
+    def _settle_pending(self) -> None:
+        """Beim Öffnen: ein unterbrochener Wechsel wird abgeschlossen (Modell schon neu) oder verworfen (Modell alt)."""
+        if not self._pending_path.exists():
+            return
+        d = self._read_pending()
+        if d is None or d["revision"] != self.revision:
+            try:
+                self._pending_path.unlink()
+            except OSError:
+                pass
+            return
+        try:
+            self._write_index(d["index"])
+            self._pending_path.unlink()
+        except (CadError, OSError) as e:
+            self.read_only = True
+            self.read_only_reason = ("Der Änderungsverlauf konnte nach einem unterbrochenen Speichern nicht wiederhergestellt werden "
+                                     f"({e}). Das Projekt ist schreibgeschützt geöffnet, damit Rückgängig nicht verloren geht.")
+
+    def _switch(self, m: Model, rev: str, idx: dict[str, Any]) -> None:
+        """Modell und Verlauf gemeinsam wechseln. Erst der geplante Verlauf (pending.json), dann das Modell, dann der Verlauf.
+        Bricht es zwischen Modell und Verlauf ab, schließt das nächste Öffnen den Wechsel ab."""
+        atomic_write_json(self._pending_path, {"revision": rev, "index": idx})  # scheitert hier: nichts geändert
+        try:
+            self._write_model(m)
+        except BaseException:
+            try:
+                self._pending_path.unlink()
+            except OSError:
+                pass
+            raise
+        self.model, self.revision = m, rev
+        try:
+            self._write_index(idx)
+            self._pending_path.unlink()
+        except (CadError, OSError):
+            pass  # Modell ist gespeichert; der Verlauf steht in pending.json und wird gelesen bzw. beim Öffnen übernommen
+
     def _index(self) -> dict[str, Any]:
+        pend = self._read_pending() if self._pending_path.exists() else None
+        if pend is not None and pend["revision"] == self.revision:
+            return pend["index"]
         p = self.history_dir / "index.json"
         try:
             d = load_file(p)
@@ -246,13 +302,11 @@ class Project:
         if new_rev == old_rev:
             return old_rev
         self._snapshot(new)
-        self._write_model(new)  # wirft WRITE_FAILED, alter Stand bleibt intakt
-        self.model, self.revision = new, new_rev
         idx = self._index()
         idx["undo"].append(old_rev)
         idx["redo"] = []
         idx.setdefault("entries", {})[new_rev] = {"summary": summary, "origin": origin, "time": _now(), "parent": old_rev}
-        self._write_index(idx)
+        self._switch(new, new_rev, idx)  # wirft WRITE_FAILED vor dem Modellwechsel, alter Stand bleibt intakt
         return new_rev
 
     def _check_disk_unchanged(self) -> None:
@@ -274,11 +328,9 @@ class Project:
                 raise CadError("NOT_FOUND", "Nichts rückgängig zu machen")
             target = idx["undo"][-1]
             m = parse_model(load_file(self.history_dir / f"{target}.json"))
-            self._write_model(m)
             idx["undo"].pop()
             idx["redo"].append(self.revision)
-            self.model, self.revision = m, target
-            self._write_index(idx)
+            self._switch(m, target, idx)
             return target
 
     def redo(self) -> str:
@@ -290,11 +342,9 @@ class Project:
                 raise CadError("NOT_FOUND", "Nichts zu wiederholen")
             target = idx["redo"][-1]
             m = parse_model(load_file(self.history_dir / f"{target}.json"))
-            self._write_model(m)
             idx["redo"].pop()
             idx["undo"].append(self.revision)
-            self.model, self.revision = m, target
-            self._write_index(idx)
+            self._switch(m, target, idx)
             return target
 
     def reload_external(self) -> dict[str, Any]:
@@ -320,7 +370,10 @@ class Project:
             idx["redo"] = []
             idx.setdefault("entries", {})[rev] = {"summary": "Externer Stand neu geladen", "origin": "external",
                                                  "time": _now(), "parent": old_rev}
-            self._write_index(idx)
+            try:
+                self._write_index(idx)
+            except (CadError, OSError):  # Modell liegt schon auf der Platte: Verlauf wenigstens als ausstehend sichern
+                atomic_write_json(self._pending_path, {"revision": rev, "index": idx})
             return {"revision": rev, "changed": True}
 
     def restore_last_valid(self) -> str:
@@ -579,6 +632,11 @@ class Project:
                 if unknown:
                     raise CadError("NOT_FOUND", f"Unbekannte Teile: {', '.join(sorted(unknown))}", ids=sorted(unknown))
             print_ids = [p.id for p in m.parts if p.role == "print" and (parts is None or p.id in parts)]
+            if not formats:
+                raise CadError("SCHEMA_INVALID", "Kein Exportformat gewählt", hint="stl, step, 3mf oder bom")
+            if not print_ids and set(formats) & {"stl", "step", "3mf"}:
+                raise CadError("NOT_FOUND", "Kein Druckteil zum Exportieren",
+                               hint="Mindestens ein Teil als Druckteil anlegen oder auswählen. Referenzkörper werden nicht gefertigt.")
             # tatsächliche Dateinamen (gleiche Regel wie im Worker) für Ziel- und Längenprüfung
             names = export_file_names(print_ids, formats, step_per_part)
             out = prepare_output_dir(self.root, self.root / "exports" / self.revision, names)  # type: ignore[operator]

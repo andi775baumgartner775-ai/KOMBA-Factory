@@ -1,7 +1,7 @@
 {
  "gehaeuse": {
   "fps": 174.9,
-  "frame_p95_ms": 6.2,
+  "frame_p95_ms": 6.1,
   "frames": 700,
   "seconds": 4,
   "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 SUPER (0x00002783) Direct3D11 vs_5_0 ps_5_0, D3D11)",
@@ -13,13 +13,13 @@
  },
  "mass_aenderung": {
   "n": 20,
-  "median_ms": 73,
-  "p95_ms": 125,
-  "max_ms": 130,
+  "median_ms": 75,
+  "p95_ms": 129,
+  "max_ms": 132,
   "gemessen": "Enter-Taste bis neue Geometrie gezeichnet (Übernahme, Aufbau, Tessellierung, Neuzeichnen)"
  },
  "baugruppe_30": {
-  "fps": 174.9,
+  "fps": 175,
   "frame_p95_ms": 6.4,
   "frames": 700,
   "seconds": 4,
@@ -35,7 +35,7 @@
  "eingabe": {
   "interaktionen": 88,
   "p95_ms": 72,
-  "max_ms": 72,
+  "max_ms": 80,
   "eingaben_waehrend_slice": 45,
   "eingaben_gesamt": 55,
   "hinweis": "P95 über alle gemessenen Interaktionen (inkl. Slice-Starts); Browser meldet nur Interaktionen ≥ 16 ms, kürzere zählen mit 16 ms"

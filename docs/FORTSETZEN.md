@@ -147,3 +147,4 @@ Der Kugelschreiber verriegelt über Stift und Kerbe durch Drehen; geprüft ist d
 - **Neuer e2e-Test `V051`**: Prüfstand mit Grundprüfungen, Vorschlag-Hinweis, Druckdatenbank, Exporthinweis.
 - **Prüfstand** (`ui/src/components/Pruefstand.tsx`): eigene Prüfungen zuerst, danach die Einträge aus `/api/report` ohne `test` als kurze Schritte (`basis`).
 - **Vorladen der Profile**: `cadwb/service/launcher.py` (`warm`), nur im echten Dienst, nicht in Tests.
+- **Speichern in zwei Schritten** (`cadwb/service/project.py`, `_switch`): erst `pending.json`, dann `model.json`, dann `index.json`. `_settle_pending` schließt beim Öffnen ab. Die Befunde stammen aus dem Codex-Bericht auf dem Zweig `claude/magical-ride-ezbc1c`. Diese Linie ist von 0.5.1 getrennt und wurde nicht zusammengeführt.

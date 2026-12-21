@@ -374,6 +374,16 @@ Die App wurde echt installiert und mit vier Projekten aus `Nachweise/v051/projek
 - Bambu P2S und X2D haben in den Daten keinen Bauraum. Die App zeigt dort „–“.
 - Eingaben per Tastatur in der installierten App wurden nicht von außen geprüft (Fernbedienung kann dort nur klicken). Das decken die e2e-Tests ab.
 
+### Nachtrag: Befunde aus dem Codex-Prüfbericht
+
+Auf dem GitHub-Zweig `claude/magical-ride-ezbc1c` liegt `KOMBA-Pruefbericht.txt` (Codex, Stand `ef31228`). Dieser Zweig ist eine eigene Entwicklungslinie ab `6135306` und enthält 0.5.1 nicht. Die drei dort beschriebenen Fehler habe ich gegen 0.5.1 nachgestellt. Alle drei waren auch hier vorhanden und sind jetzt behoben:
+
+- **Verlauf und Modell konnten auseinanderlaufen.** Scheiterte das Schreiben von `index.json`, war das Modell schon neu, aber nach dem Öffnen fehlte „Rückgängig“. Jetzt wird der geplante Verlauf vorher in `.cad/history/pending.json` gesichert. Beim Öffnen wird ein unterbrochener Wechsel abgeschlossen oder verworfen, je nachdem, welches Modell wirklich gespeichert ist. Gelingt das nicht, öffnet die App schreibgeschützt und nennt den Grund.
+- **Ein Teil namens „assembly“ überschrieb die Baugruppen-STEP.** Teilnamen dürfen jetzt weder Sammeldateien (`assembly`, `teile`, `manifest`, `stueckliste`) noch Windows-Gerätenamen (`con`, `nul`, `com1` …) treffen.
+- **Ein Export ohne Druckteil meldete Erfolg.** Jetzt kommt „Kein Druckteil zum Exportieren“. Ein Export ohne Format wird abgewiesen. Eine reine Stückliste bleibt möglich.
+
+Belegt durch `tests/test_verlauf_export_haertung.py` (7 Tests).
+
 ### Build 0.5.1
 
 - Installer: `desktop/src-tauri/target/release/bundle/nsis/KOMBA Factory_0.5.1_x64-setup.exe` (194,8 MiB).

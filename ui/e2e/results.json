@@ -1,9 +1,510 @@
 [
  {
+  "id": "NAV",
+  "name": "Maus: Verschieben, Orbit, Zoom, Einpassen ohne Kernelaufruf",
+  "status": "pass",
+  "ms": 1115,
+  "detail": {
+   "fps_headless_swiftshader": 55,
+   "api_requests_during_navigation": 0
+  }
+ },
+ {
+  "id": "A02",
+  "name": "Gehäusebreite in UI von 80 auf 90",
+  "status": "pass",
+  "ms": 502,
+  "detail": {
+   "inner_w": 86,
+   "rim_out_w": 85.6,
+   "lid_size": "90 × 50 × 5 mm",
+   "ui_roundtrip_ms": 432
+  }
+ },
+ {
+  "id": "PERF",
+  "name": "20 warme Maßänderungen über die UI (Median, P95)",
+  "status": "pass",
+  "ms": 7742,
+  "detail": {
+   "median_ms": 390,
+   "p95_ms": 408,
+   "max_ms": 422,
+   "note": "inkl. Commit, Rebuild, Tessellierung, Prüfbericht-Anstoß und Neuzeichnen; Container ohne GPU"
+  }
+ },
+ {
+  "id": "A10-UI",
+  "name": "Worker beenden, zehn schnelle Änderungen, UI bleibt bedienbar",
+  "status": "pass",
+  "ms": 4414,
+  "detail": {
+   "depth_after_rapid": 51,
+   "settle_ms": 3212
+  }
+ },
+ {
+  "id": "A03",
+  "name": "Gleiche Änderung als CLI-Vorschlag, Annahme in der UI",
+  "status": "pass",
+  "ms": 19830,
+  "detail": {
+   "revision": "r1b0b704a73faf1e3"
+  }
+ },
+ {
+  "id": "A04",
+  "name": "Deckel pinnen, Spiel 0,25 vorschlagen, prüfen, verwerfen",
+  "status": "pass",
+  "ms": 5732,
+  "detail": {
+   "rim_new": [
+    75.5,
+    45.5
+   ],
+   "proposal": "p-20261221-124730-ba8e"
+  }
+ },
+ {
+  "id": "A05",
+  "name": "Während offener Vorschau anderes Maß ändern -> Konflikt",
+  "status": "pass",
+  "ms": 3972,
+  "detail": {
+   "ui": "REVISION_CONFLICT angezeigt",
+   "server": "REVISION_CONFLICT"
+  }
+ },
+ {
+  "id": "A14",
+  "name": "Ohne Agent und Vorlage: Platte, Bohrung, Fase, zweites Teil per Maus; messen, exportieren",
+  "status": "pass",
+  "ms": 12949,
+  "detail": {
+   "measured_mm": 80,
+   "files": [
+    "assembly.step",
+    "manifest.json",
+    "platte.stl",
+    "stift.stl"
+   ]
+  }
+ },
+ {
+  "id": "M4-UI",
+  "name": "Favoriten, Druckraum, Referenzkörper + ausgeblendetes Druckteil im Export (A08), Spieltest (A12), Drucknotiz, Variante",
+  "status": "pass",
+  "ms": 13474,
+  "detail": {
+   "bed": [
+    "pass",
+    "pass"
+   ],
+   "excluded": [
+    {
+     "id": "platine",
+     "reason": "Referenzkörper (role=reference) wird nicht gefertigt"
+    }
+   ],
+   "files": [
+    "assembly.step",
+    "case.stl",
+    "lid.stl",
+    "manifest.json"
+   ],
+   "testfit": "DateiSpiel pro SeiteInnenmaß X × Y (gemessen)Außenmaßtestfit_plug.stlSteckstück–10 × 6 × 5testfit_ring_015.stl0,15 mm10,3 × 6,3 mm14,3 × 10,3 × 4testfit_ring_02",
+   "variant": "M4 Variante ü"
+  }
+ },
+ {
+  "id": "LIVE",
+  "name": "Externe Vorschläge erscheinen ohne F5 (<= 5 s); Eingabe, Kamera, Auswahl, Vergleich bleiben; keine Annahme; Konflikt greift",
+  "status": "pass",
+  "ms": 21650,
+  "detail": {
+   "appear_ms": [
+    820,
+    1316,
+    828
+   ],
+   "revision_follow_ms": 1261,
+   "conflict": "server: REVISION_CONFLICT",
+   "poll_ms": 1500
+  }
+ },
+ {
+  "id": "PREVIEW",
+  "name": "Ungültige Eingabe -> Korrektur -> Enter sowie Esc; verspätete Antworten erscheinen nicht wieder",
+  "status": "pass",
+  "ms": 50642,
+  "detail": {
+   "invalid_badge": "Vorschau ungültig: Größe Y muss positiv sein (ist -4.4 mm)"
+  }
+ },
+ {
+  "id": "E-UI",
+  "name": "Drucken: Profil wählen, Schnellprüfung mit Overlay, echte Schichtberechnung, Schichtansicht, Veraltung nach Drehen",
+  "status": "pass",
+  "ms": 15632,
+  "detail": {
+   "layers": 100,
+   "support_off": "Prognose: nötig laut Schnellprüfung · Tatsächlich: keine",
+   "support_on": "Prognose: nötig laut Schnellprüfung · Tatsächlich: erzeugt ab z = 0,2 mm",
+   "overlay_meshes": 5
+  }
+ },
+ {
+  "id": "A-SK",
+  "name": "Skizze per Maus: Rechteck + Kreis, Bedingungen, Maße mit Parameter, Konflikt, Extrusion, Bearbeiten, Fläche, Rotation",
+  "status": "pass",
+  "ms": 23205,
+  "detail": {
+   "status": "unter- / voll bestimmt / widersprüchlich erkannt",
+   "profile": "1 Profil · Fläche 787,454 mm²",
+   "volumes": [
+    "3937.168",
+    "5937.168",
+    "5858.628",
+    "3166.725"
+   ],
+   "face": "Fläche +Z bei Maximum×"
+  }
+ },
+ {
+  "id": "A-FEAT",
+  "name": "Muster, Spiegeln, Unterdrücken, Rücksprung, Wandung, Senkung und Loft per Oberfläche",
+  "status": "pass",
+  "ms": 25546,
+  "detail": {
+   "senkung": "23715.162",
+   "muster": "23145.487",
+   "spiegeln": "46290.974",
+   "wandung": "7152.000",
+   "loft": "4160.000"
+  }
+ },
+ {
+  "id": "D-MOT",
+  "name": "Gelenk, Instanz, Bewegung anlegen, Weg prüfen, Kollision/Engstelle zeigen, Wiedergabe, Stellung speichern",
+  "status": "pass",
+  "ms": 45630,
+  "detail": {
+   "kollision_bei": "87.875"
+  }
+ },
+ {
+  "id": "C-LIB",
+  "name": "Bibliothek suchen, Werte/Status, Einfügen mit Messwerten, Bestand, Motortausch, Import STL/DXF, Bild kalibrieren",
+  "status": "pass",
+  "ms": 14496
+ },
+ {
+  "id": "F-LERN",
+  "name": "Kalibrierkörper, Messreihe aus Sollwerten, Korrekturvorschlag mit Datenbasis, Notiz mit Fehlschlag/Stelle/Foto",
+  "status": "pass",
+  "ms": 14991
+ },
+ {
+  "id": "A-UI",
+  "name": "Einheiten bei der Eingabe, anpassbare Kürzel mit Konfliktprüfung, Layout einklappen/ziehen/merken/zurücksetzen",
+  "status": "pass",
+  "ms": 11054
+ },
+ {
+  "id": "A-24",
+  "name": "Abnahme A: leeres Projekt → Gehäuse mit Deckel ohne KI, 80→90 mit Referenzverlust (sichtbar, reparierbar), Undo/Redo, Speichern/Öffnen, Export",
+  "status": "pass",
+  "ms": 25854,
+  "detail": {
+   "files": [
+    "assembly.step",
+    "deckel.stl",
+    "gehaeuse.stl",
+    "manifest.json"
+   ],
+   "revision": "r96249a5b5dfa0595"
+  }
+ },
+ {
+  "id": "E-ORIENT",
+  "name": "Drucklagen vergleichen: Ziele, Zielkonflikt, Last längs/quer, Übernahme nur per Klick",
+  "status": "pass",
+  "ms": 10368,
+  "detail": {
+   "rows": 6,
+   "conflict": "ZielkonfliktWenig Stütze (Überhangfläche klein) → Wie modelliert (Unterseite −Z); Last quer zu den Schichten vermeiden → Vorderseite −Y untenGeringe Höhe (wenig"
+  }
+ },
+ {
+  "id": "E-VAR",
+  "name": "Druckvarianten: zu großes Teil teilen mit Passstiften, Hälften erneut geprüft; Tropfenbohrung per Dialog",
+  "status": "pass",
+  "ms": 42233,
+  "detail": {
+   "split": "TeilGrößeVolumenBauraumzu_gross150 × 10 × 2 mm3 cm³passt (in einer Achslage)zu_gross_b150 × 10 × 2 mm3 cm³passt (in einer Achslage)Schnitt X = 150 mm · Passstifte: keineNur 0 von 2 Stiften finden genu"
+  }
+ },
+ {
+  "id": "E-13",
+  "name": "Leitfall 1 „Vom Druckfehler zum Maß“: Insel finden, Stelle zeigen, Pin an KI, Variante mit Druckvergleich (gleiches Profil), Annahme, Undo",
+  "status": "pass",
+  "ms": 18464,
+  "detail": {
+   "finding": "Druckprüfkörper · Schicht 61 (aus Profil (erste Schicht 0.2 mm, Schicht 0.2 mm)) · z = 12 mm · 18 mm²Ursache: Schicht beginnt bei z = 12 mm ohne Material darunt",
+   "time": "Druckzeit (Engine)18,3 min19 min+0,7 min",
+   "weight": "Material9,3 g9,51 g+0,21 g",
+   "islands": "frei beginnende Schichten10-1"
+  }
+ },
+ {
+  "id": "B-18",
+  "name": "Abnahme B: Pin + Strg-Auswahl + Leertaste an Geisto (lokales Ersatzmodell) und externer CLI-Agent am selben Pin; Mensch ändert Maß -> beide veraltet; neuer Vorschlag angenommen + Undo; Autonom: Konflikt vorab, zwei Varianten, Vergleich",
+  "status": "pass",
+  "ms": 20349,
+  "detail": {
+   "varianten": " Variante A: Außenmaß vergrößernVariante B: Wand dünnerinner_w76 → 8076 → 80rim_in_w72,4 → 76,472,4 → 76,4rim_out_w75,6 → 79,675,6 → 79,6width80 → 8480 → 82inner_d–51 → 53rim_in_d–47,4 → 49,4rim_off–2",
+   "ergebnis": "Ergebnis (Bewertung der App, nicht des Modells): nicht belegt",
+   "modellaufrufe": 10
+  }
+ },
+ {
+  "id": "PERF-GPU",
+  "name": "Leistung auf echter Grafikkarte (Chrome sichtbar, 1920×1080): Referenzgehäuse fps, 30-Komponenten-Baugruppe fps, Eingabereaktion P95 bei laufendem Slice",
+  "status": "pass",
+  "ms": 73949,
+  "detail": {
+   "gehaeuse": {
+    "fps": 174.9,
+    "frame_p95_ms": 6.1,
+    "frames": 700,
+    "seconds": 4,
+    "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 SUPER (0x00002783) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "canvas": [
+     1327,
+     937
+    ],
+    "triangles": 74
+   },
+   "mass_aenderung": {
+    "n": 20,
+    "median_ms": 75,
+    "p95_ms": 129,
+    "max_ms": 132,
+    "gemessen": "Enter-Taste bis neue Geometrie gezeichnet (Übernahme, Aufbau, Tessellierung, Neuzeichnen)"
+   },
+   "baugruppe_30": {
+    "fps": 175,
+    "frame_p95_ms": 6.4,
+    "frames": 700,
+    "seconds": 4,
+    "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 SUPER (0x00002783) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "canvas": [
+     1327,
+     937
+    ],
+    "triangles": 41100,
+    "komponenten": 30
+   },
+   "slice_profil": "0.08mm High Quality @BBL X2D",
+   "eingabe": {
+    "interaktionen": 88,
+    "p95_ms": 72,
+    "max_ms": 80,
+    "eingaben_waehrend_slice": 45,
+    "eingaben_gesamt": 55,
+    "hinweis": "P95 über alle gemessenen Interaktionen (inkl. Slice-Starts); Browser meldet nur Interaktionen ≥ 16 ms, kürzere zählen mit 16 ms"
+   }
+  }
+ },
+ {
+  "id": "DES-UI",
+  "name": "Gestaltung: Beispiel von der Startseite direkt offen, Projektzeile mit Speicherstand/Aufgaben/Export, Bereiche nach Kontext, Kanten/Schatten/Prüfmodus, Druckstatus, Geisto-Zustände mit reduzierter Bewegung",
+  "status": "pass",
+  "ms": 9762,
+  "detail": {
+   "beispiel": "C:\\Users\\andi7\\AppData\\Local\\Temp\\cadwb-e2e-vRST6s\\Beispiele\\Druckprüfkörper",
+   "geisto": "bereit",
+   "aufgaben": "KOMBA FactoryDruckprüfkörperNeuÖffnen✓ gespeichert↶ Rückgängig↷ Wiederholenkeine"
+  }
+ },
+ {
+  "id": "DES-A11Y",
+  "name": "Tastatur, sichtbarer Fokus, zugängliche Namen, keine toten Knöpfe, keine rohen Ausnahmen/Prozente; Zustände leer/ladend/ungültig/veraltet/schreibgeschützt/wiederhergestellt",
+  "status": "pass",
+  "ms": 34229,
+  "detail": {
+   "fokusziele": 25,
+   "knoepfe": 75,
+   "zustaende": [
+    "leer",
+    "ladend",
+    "ungültig",
+    "veraltet (B-18)",
+    "schreibgeschützt",
+    "wiederhergestellt"
+   ]
+  }
+ },
+ {
+  "id": "DES-SHOTS",
+  "name": "Screenshots hell/dunkel: Startseite, Werkstück, Drucken, Geisto in 1280×720, 1366×768 @125 %, 1920×1080, 1920×1080 @150 %, 2560×1440; ohne Überlauf, Ansicht gefüllt",
+  "status": "pass",
+  "ms": 46272,
+  "detail": {
+   "screenshots": 32,
+   "top_max": 96
+  }
+ },
+ {
+  "id": "ARCH-07-UI",
+  "name": "v1-Projekt: schreibgeschützt mit Hinweis, Vorprüfung, Übernahme als Kopie, Original unverändert",
+  "status": "pass",
+  "ms": 9831,
+  "detail": {
+   "info": "Übernommen als Kopie „Altprojekt (Factory)“. Original unverändert: C:\\Users\\andi7\\AppData\\Local\\Temp\\cadwb-e2e-vRST6s\\Al"
+  }
+ },
+ {
+  "id": "D-10-UI",
+  "name": "Leitfall 3 in der Oberfläche: klemmende Führung beim Rückhub -> Befund (Teil, Revision, Stellung, Profil), berechnete Hypothese, Schichtrichtung, Probekörper, Messung, Vergleich, Bestätigung mit Beleg",
+  "status": "pass",
+  "ms": 16083,
+  "detail": {
+   "befund": "bef-87aa1c",
+   "karte": "bestätigte Ursache schlitten · zurück bei 44 mm · r9e32367c819f6727Beobachtung: „Schlitten klemmt beim Rückhub“Druckprofil: nicht gewähltBerechnet: Spiel 0.100 "
+  }
+ },
+ {
+  "id": "A-12",
+  "name": "Ziehgriffe: Teil wählen -> Griff ziehen mit Live-Vorschau und Maßanzeige -> Loslassen = ein Undo-Schritt; Esc bricht ab; gebundenes Maß ändert den Parameter",
+  "status": "pass",
+  "ms": 13089,
+  "detail": {
+   "anzeige": "width = 90 mm (+10) · Esc bricht ab"
+  }
+ },
+ {
+  "id": "E-02",
+  "name": "Drucklage je Instanz: Instanz mit eigener Drucklage anlegen, Montagelage unverändert, Export als eigenes Druckobjekt",
+  "status": "pass",
+  "ms": 9910,
+  "detail": {
+   "dateien": [
+    "plate.stl",
+    "plate__instanz.stl",
+    "teile.3mf"
+   ]
+  }
+ },
+ {
+  "id": "ARCH-04-UI",
+  "name": "Neuaufbau scheitert (Zeitlimit): letzte gültige Ansicht bleibt mit Hinweis, Erneut berechnen holt den aktuellen Stand",
+  "status": "pass",
+  "ms": 9225,
+  "detail": {
+   "hinweis": "Ansicht zeigt den letzten gültigen Stand (r51b0459c182427c2) – die Berechnung von rde5ba27c077ba4e0 ist gescheitert: Geometrieberechnung hat das Zeitlimit übers"
+  }
+ },
+ {
+  "id": "E-01-UI",
+  "name": "Profilwerte: Gruppen sichtbar, Schichthöhe überschreiben, ungültig abgewiesen, Zurücksetzen auf Profilwert",
+  "status": "pass",
+  "ms": 10460,
+  "detail": {
+   "gruppen": [
+    "Schicht",
+    "Wände",
+    "Füllung",
+    "Material",
+    "Kühlung",
+    "Brücken",
+    "Support",
+    "Haftung"
+   ]
+  }
+ },
+ {
+  "id": "C-06-UI",
+  "name": "Eigenes Filamentprofil importieren, erscheint als (eigen) in der Auswahl, Ersetzen nur bewusst",
+  "status": "pass",
+  "ms": 10505,
+  "detail": {
+   "ok": true
+  }
+ },
+ {
+  "id": "D-07-UI",
+  "name": "Zugang: Schraubendreher zur Bodenschraube blockiert durch Deckel, Hüllkörper sichtbar, gespeichert und erneut geprüft",
+  "status": "pass",
+  "ms": 10306,
+  "detail": {
+   "ergebnis": "Schraubendreherzugang blockiert durch lid"
+  }
+ },
+ {
+  "id": "A-16-UI",
+  "name": "Zeitachse verzweigen: Zweig ab Schritt, im Zweig ändern, zwischen Zweigen umschalten",
+  "status": "pass",
+  "ms": 10941,
+  "detail": {
+   "v0": 23748.672588,
+   "v1": 24000,
+   "v2": 23748.672588
+  }
+ },
+ {
+  "id": "C-10-UI",
+  "name": "Netz rekonstruieren: gestufte Platte mit Bohrbild → parametrisches Teil, Abweichung, Netz als Referenz",
+  "status": "pass",
+  "ms": 37040,
+  "detail": {
+   "status": "Exakt rekonstruiert: Achse Z, 2 Stufen (0 / 4 / 10 mm), 12 Skizzenelemente; Bohrbilder: 4× ⌀3,4Abweichung max. 0 mm, mit"
+  }
+ },
+ {
+  "id": "A-23-UI",
+  "name": "3D-Maus: Verbindung, Bewegung nur mit Fokus, Totzone, Invertierung, Einstellungen",
+  "status": "pass",
+  "ms": 13164,
+  "detail": {
+   "dot1": -67.61597170058997,
+   "dot2": 82.79907296688512
+  }
+ },
+ {
+  "id": "B-07-UI",
+  "name": "Spracheingabe: sichtbare Aufnahme, Offline-Erkennung, Korrektur, Übernahme in die Bitte an Geisto",
+  "status": "pass",
+  "ms": 14971,
+  "detail": {
+   "erkannt": "Mache die Bahn 2 mm dicke mache die Wand"
+  }
+ },
+ {
+  "id": "A-03-UI",
+  "name": "Skizze auf schräger Fläche und assoziativ projizierte Kreiskante",
+  "status": "pass",
+  "ms": 16522,
+  "detail": {
+   "v0": 23318.628331,
+   "v1": 23356.327442,
+   "v2": 23214.955773
+  }
+ },
+ {
+  "id": "B-UI",
+  "name": "Geisto mit echtem lokalem Modell: Bitte -> Vorschlag -> Vergleich -> Annahme durch den Menschen -> Undo",
+  "status": "skip",
+  "ms": 11460,
+  "detail": {
+   "skipped": "kein lokales Modell (Modus Manuell angezeigt)"
+  }
+ },
+ {
   "id": "STUFEN-UI",
   "name": "Prüfungen anlegen und sehen, Agent baut mit Baustein + eigenen Prüfungen in einem Aufruf, Prüfungen übernehmen, Lastfall, Druckplan mit echter Schichtberechnung, übernehmen, 3MF ausgeben",
   "status": "pass",
-  "ms": 30039,
+  "ms": 37524,
   "detail": {
    "plan": "Ganzer Auftrag mit Empfehlung: 40 min · 33,19 g · 125 Schichten · Stütze: keine (Engine (Bambu Studio Schätzung))",
    "datei": "Stufen-druck.gcode.3mf"
@@ -13,7 +514,7 @@
   "id": "V051",
   "name": "Prüfstand spielt Grundprüfungen ab, Vorschlag-Hinweis in der Kopfzeile führt zum Vergleich, Druckdatenbank ohne Doppelte, Export nennt offene Punkte lesbar",
   "status": "pass",
-  "ms": 20441,
+  "ms": 24216,
   "detail": {
    "pruefstand": {
     "state": "12 bestanden, 3 noch offen",
@@ -22,6 +523,16 @@
     "ring": "12/15"
    },
    "export_hinweis": "Noch ungeprüft (3): Passung des Deckels nach Testdruck prüfen. Spiel ist ein Testwert · Kein Druckraum eingetragen: unge"
+  }
+ },
+ {
+  "id": "START",
+  "name": "Startseite listet zuletzt geöffnete Projekte, Öffnen per Klick, Hinweis bei Cloud-Ordner",
+  "status": "pass",
+  "ms": 18481,
+  "detail": {
+   "recent_first": "HalterC:\\Users\\andi7\\AppData\\Local\\Temp\\cadwb-e2e-vRST6s\\One",
+   "warning": "Projekt liegt in einem synchronisierten Cloud-Ordner. Der Sync kann Dateien kurz"
   }
  }
 ]
