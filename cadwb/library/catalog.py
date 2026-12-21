@@ -20,7 +20,8 @@ from ..core.errors import CadError
 START_FILE = Path(__file__).with_name("start.json")
 ITEM_ID = r"^[a-z][a-z0-9_]{0,40}$"
 CATEGORIES = {"normteil": "Normteile", "elektronik": "Elektronik", "antrieb": "Antriebe", "lager": "Lager",
-              "verbinder": "Verbinder", "mechanismus": "Mechanismen", "eigene": "Eigene"}
+              "verbinder": "Verbinder", "mechanismus": "Mechanismen", "magnet": "Magnete", "energie": "Batterien und Akkus",
+              "dichtung": "Dichtungen", "alltag": "Alltagsteile", "eigene": "Eigene"}
 
 
 class _S(BaseModel):
@@ -54,7 +55,8 @@ class Interface(_S):
 
 class LibItem(_S):
     id: str = Field(pattern=ITEM_ID)
-    category: Literal["normteil", "elektronik", "antrieb", "lager", "verbinder", "mechanismus", "eigene"]
+    category: Literal["normteil", "elektronik", "antrieb", "lager", "verbinder", "mechanismus", "magnet", "energie", "dichtung",
+                      "alltag", "eigene"]
     name: str = Field(max_length=160)
     tags: list[str] = Field(default_factory=list)
     version: str = Field(max_length=40)

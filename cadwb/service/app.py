@@ -1774,6 +1774,75 @@ def create_app(state: State) -> FastAPI:
         return handle(request, fn)
 
     # ------------------------------------------------------------ Stufe 3: Regeln, Ausrichtung, Druckplan
+    def _presets() -> dict[str, Any]:
+        from ..fab import bambu as _bb
+        e = _bb.find_engine()
+        return _bb.list_presets(e) if e is not None else {}
+
+    @app.get("/api/datenbank")
+    def get_datenbank(request: Request) -> JSONResponse:
+        """Überblick der Druckdatenbank (Materialien, Drucker, Filamente), auch für Agenten lesbar."""
+        from ..fab import datenbank as D
+        return handle(request, lambda: {**D.zusammenfassung(_presets()), "quellen": {"material": D.QUELLE_MAT, "filament": D.QUELLE_FIL,
+                                                                                    "drucker": D.QUELLE_DR}})
+
+    @app.get("/api/datenbank/materialien")
+    def get_materialien(request: Request) -> JSONResponse:
+        from ..fab import datenbank as D
+        return handle(request, lambda: {"items": [{"key": k, **v} for k, v in D.MATERIALIEN.items()]})
+
+    @app.get("/api/datenbank/drucker")
+    def get_drucker(request: Request, q: str = "", hersteller: str = "", gehaeuse: str = "") -> JSONResponse:
+        from ..fab import datenbank as D
+        return handle(request, lambda: {"items": D.suche(D.drucker_liste(_presets()), q[:200], hersteller=hersteller or None,
+                                                         gehaeuse=gehaeuse or None)})
+
+    @app.get("/api/datenbank/filamente")
+    def get_filamente(request: Request, q: str = "", hersteller: str = "", material: str = "", drucker: str = "") -> JSONResponse:
+        """Filamente aller Hersteller; mit drucker=<Engine-Maschine> zusätzlich Eignung und Profilweg je Eintrag."""
+        from ..fab import datenbank as D
+
+        def fn() -> Any:
+            pre = _presets()
+            items = D.suche(D.filament_liste(pre), q[:200], hersteller=hersteller or None, material=material or None)
+            if drucker:
+                printer = D.drucker_fuer_maschine(drucker)
+                for it in items:
+                    it["eignung"] = D.pruefe_kombination(printer, it.get("material"))
+                    if it["herkunft"] == "engine":
+                        it["profil"] = next((n for n in it["profile"] if n.endswith("@" + drucker) or drucker in n), None)
+                        it["weg"] = "Engine-Profil" if it["profil"] else "nicht für diesen Drucker"
+                    else:
+                        it["weg"] = "ableiten" if D.basisprofil(pre, drucker, it["material"]) else "kein Basisprofil"
+            for it in items:
+                it.pop("drucker", None)
+            return {"items": items}
+        return handle(request, fn)
+
+    @app.post("/api/datenbank/filament-uebernehmen")
+    async def post_filament_uebernehmen(request: Request) -> JSONResponse:
+        """Tabellenfilament für einen Drucker als eigenes Engine-Profil anlegen (bewusste Handlung, nur Mensch)."""
+        b = await _safe_body(request)
+        if isinstance(b, JSONResponse):
+            return b
+
+        def fn() -> Any:
+            from ..fab import bambu as _bb
+            from ..fab import datenbank as D
+            e = _bb.require_engine()
+            pre = _bb.list_presets(e)
+            ent = next((f for f in D.FILAMENTE if f["id"] == b.get("id")), None)
+            if ent is None:
+                raise CadError("NOT_FOUND", f"Filament '{b.get('id')}' nicht in der Tabelle", ids=[str(b.get("id"))])
+            machine = str(b.get("machine") or "")
+            _bb.resolve_profile(e, "machine", machine)
+            base = D.basisprofil(pre, machine, ent["material"])
+            raw = D.ableiten(pre, ent, machine, _bb.resolve_profile(e, "filament", base).data if base else None)
+            res = _bb.import_user_profile(e, "filament", raw, bool(b.get("allow_update")))
+            return {**res, "basis": raw["inherits"], "werte": {k: raw[k] for k in raw if "temp" in k or k == "filament_density"},
+                    "quelle": D.QUELLE_FIL}
+        return handle(request, fn, ui_only=True)
+
     @app.get("/api/print/rules")
     def get_print_rules(request: Request) -> JSONResponse:
         """Konstruktionsregeln aus dem gewählten Druckauftrag (nur lesen, auch für Agenten)."""

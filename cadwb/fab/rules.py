@@ -9,15 +9,10 @@ from __future__ import annotations
 from typing import Any
 
 # Materialkennwerte als Richtwerte für Schnapphaken und Wärme (konservativ, Herstellerangaben streuen)
-MATERIAL = {
-    "PLA": {"dehnung_pct": 2.0, "waerme_c": 55, "hinweis": "steif, spröde: Schnapphaken lang und flach auslegen, nicht dauerhaft vorspannen"},
-    "PETG": {"dehnung_pct": 4.0, "waerme_c": 70, "hinweis": "zäh, gut für Schnapphaken und Clips; neigt zu Fäden, Spiel etwas größer"},
-    "ABS": {"dehnung_pct": 3.0, "waerme_c": 90, "hinweis": "verzieht sich: große flache Teile mit Rand (Brim), geschlossener Bauraum"},
-    "ASA": {"dehnung_pct": 3.0, "waerme_c": 90, "hinweis": "wie ABS, UV-fest; Rand (Brim) bei großen Flächen"},
-    "TPU": {"dehnung_pct": 50.0, "waerme_c": 60, "hinweis": "flexibel: keine Passungen über Spiel auslegen, dicke Wände, wenig Rückzug"},
-    "PA": {"dehnung_pct": 5.0, "waerme_c": 100, "hinweis": "zäh, nimmt Feuchte auf; Maße nach Trocknung prüfen"},
-    "PC": {"dehnung_pct": 4.0, "waerme_c": 110, "hinweis": "fest, verzieht sich stark; Rand (Brim) und geschlossener Bauraum"},
-}
+from .datenbank import MATERIALIEN, drucker_fuer_maschine, pruefe_kombination
+from .datenbank import material_key as _mk
+
+MATERIAL = MATERIALIEN  # Rückwärtskompatibel: dehnung_pct, waerme_c, hinweis und weitere Richtwerte
 
 
 def _f(v: Any) -> float | None:
@@ -27,15 +22,11 @@ def _f(v: Any) -> float | None:
         return None
 
 
-def material_key(filament_type: str | None) -> str | None:
-    t = (filament_type or "").upper()
-    for k in ("PETG", "PLA", "ABS", "ASA", "TPU", "PC"):
-        if k in t:
-            return k
-    return "PA" if t.startswith("PA") else None
+def material_key(filament_type: str | None, name: str | None = None) -> str | None:
+    return _mk(filament_type, name)
 
 
-def design_rules(st: dict[str, Any], filament_type: str | None = None) -> dict[str, Any]:
+def design_rules(st: dict[str, Any], filament_type: str | None = None, filament_name: str | None = None) -> dict[str, Any]:
     """Regeln aus Fertigung.status(). Ohne aktuelles Profil: ehrlich 'unbekannt' statt eigener Annahmen."""
     if st.get("profile_state") != "aktuell":
         return {"ready": False, "profile_state": st.get("profile_state"),
@@ -50,7 +41,7 @@ def design_rules(st: dict[str, Any], filament_type: str | None = None) -> dict[s
     if lim.get("area"):
         xs, ys = [p[0] for p in lim["area"]], [p[1] for p in lim["area"]]
         bed = [max(xs) - min(xs), max(ys) - min(ys), lim.get("height")]
-    mk = material_key(filament_type)
+    mk = material_key(filament_type, filament_name or (st.get("settings") or {}).get("filament"))
     mat = MATERIAL.get(mk or "", None)
     r: list[dict[str, Any]] = []
 
@@ -75,7 +66,8 @@ def design_rules(st: dict[str, Any], filament_type: str | None = None) -> dict[s
     if thr is not None:
         add("ueberhang", "Überhang ohne Stütze bis", thr, "° zur Waagrechten", "Profil",
             "flachere Unterseiten brauchen Stütze: Fase 45° statt Rundung an Unterkanten")
-    add("bruecke_max", "Brücke ohne Stütze", 20 if mk in ("PLA", "PETG", None) else 12, "mm", "Richtwert", "länger nur mit Test")
+    add("bruecke_max", "Brücke ohne Stütze", 20 if (mk or "PLA").startswith(("PLA", "PETG", "PCTG", "PVB")) else 12, "mm", "Richtwert",
+        "länger nur mit Test")
     if bed:
         add("bauraum", "Bauraum", [round(x, 1) if x is not None else None for x in bed], "mm", "Profil")
     if mat:
@@ -83,6 +75,14 @@ def design_rules(st: dict[str, Any], filament_type: str | None = None) -> dict[s
         add("dehnung_zul", "Zulässige Randdehnung Schnapphaken", mat["dehnung_pct"], "%", "Richtwert",
             "Haken so drucken, dass die Biegung in den Schichten liegt")
         add("waerme", "Formbeständig bis etwa", mat["waerme_c"], "°C", "Richtwert")
+        if mat.get("schwindung_pct") is not None:
+            add("schwindung", "Schwindung", mat["schwindung_pct"], "%", "Richtwert", "große Teile und Passungen über Länge entsprechend vorhalten")
+        add("schichthaftung", "Schichthaftung", mat["schichthaftung"], "", "Richtwert",
+            "Belastung möglichst in den Schichten; quer zu den Schichten schwächer")
+        if mat.get("trocknen"):
+            add("trocknen", "Trocknen vor dem Druck", f"{mat['trocknen'][0]} °C / {mat['trocknen'][1]} h", "", "Richtwert")
+    printer = drucker_fuer_maschine((st.get("settings") or {}).get("machine"))
+    kombi = pruefe_kombination(printer, mk)
     return {"ready": True, "profiles": {k: (st.get("settings") or {}).get(k) for k in ("machine", "process", "filament")},
-            "fingerprint": st.get("fingerprint"), "material": mk, "rules": r, "values": {x["key"]: x["value"] for x in r},
+            "fingerprint": st.get("fingerprint"), "material": mk, "material_daten": mat, "drucker": printer, "kombination": kombi, "rules": r, "values": {x["key"]: x["value"] for x in r},
             "note": "Quelle Profil = gewählter Druckauftrag. Richtwert = Faustregel aus Düse/Linienbreite, kein Ersatz für einen Passungstest."}

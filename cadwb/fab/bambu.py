@@ -157,9 +157,26 @@ def user_profile_dir(kind: str) -> Path:
     return d
 
 
-def _profile_file(engine: Engine, kind: str, name: str) -> tuple[Path | None, str]:
-    sysf = engine.profiles / kind / f"{name}.json"
-    if sysf.is_file():
+def vendor_dirs(engine: Engine) -> list[Path]:
+    """Herstellerordner der Engine: BBL zuerst, dann alle weiteren mitgelieferten (Prusa, Creality, Elegoo, …)."""
+    root = engine.profiles.parent
+    others = sorted((d for d in root.iterdir() if d.is_dir() and d != engine.profiles and (d / "machine").is_dir()),
+                    key=lambda d: d.name.lower()) if root.is_dir() else []
+    return [engine.profiles, *others]
+
+
+def system_file(engine: Engine, kind: str, name: str, vendor: Path | None = None) -> Path | None:
+    """Systemprofil suchen. Mit vendor nur in diesem Herstellerordner (Vererbung bleibt im Hersteller)."""
+    for d in ([vendor] if vendor is not None else vendor_dirs(engine)):
+        f = d / kind / f"{name}.json"
+        if f.is_file():
+            return f
+    return None
+
+
+def _profile_file(engine: Engine, kind: str, name: str, vendor: Path | None = None) -> tuple[Path | None, str]:
+    sysf = system_file(engine, kind, name, vendor)
+    if sysf is not None:
         return sysf, "system"
     uf = user_profile_dir(kind) / f"{name}.json"
     return (uf, "eigene") if uf.is_file() else (None, "")
@@ -171,7 +188,7 @@ def compat_names(engine: Engine, prof: Profile) -> set[str]:
     out: set[str] = set()
     for n in prof.chain:
         out.add(n)
-        if (engine.profiles / prof.kind / f"{n}.json").is_file():
+        if system_file(engine, prof.kind, n) is not None:
             break
     return out
 
@@ -183,10 +200,15 @@ def resolve_profile(engine: Engine, kind: str, name: str) -> Profile:
     chain: list[tuple[str, dict[str, Any]]] = []
     cur: str | None = name
     h = hashlib.sha256()
+    vendor: Path | None = None
     while cur:
         if "/" in cur or "\\" in cur or cur.startswith("."):
             raise CadError("PROFILE_INVALID", f"Ungültiger Profilname {cur!r}")
-        p, _origin = _profile_file(engine, kind, cur)
+        p, _origin = _profile_file(engine, kind, cur, vendor)
+        if p is None and vendor is not None:  # eigenes Profil erbt evtl. aus anderem Hersteller: einmal global suchen
+            p, _origin = _profile_file(engine, kind, cur)
+        if p is not None and _origin == "system":
+            vendor = p.parent.parent
         if p is None:
             raise CadError("NOT_FOUND", f"Profil {kind} „{cur}“ fehlt (weder installiert noch importiert)", ids=[cur])
         raw = p.read_bytes()
@@ -210,18 +232,35 @@ def resolve_profile(engine: Engine, kind: str, name: str) -> Profile:
     return Profile(kind, name, merged, [c for c, _ in chain], h.hexdigest()[:16])
 
 
+_PRESETS: dict[Any, dict[str, Any]] = {}
+
+
 def list_presets(engine: Engine) -> dict[str, Any]:
+    """Auswählbare Systemprofile (zwischengespeichert, solange Engine und eigene Profile unverändert sind)."""
+    import copy
+    key = (str(engine.exe), engine.version,
+           tuple((k, tuple(sorted((p.name, p.stat().st_mtime_ns) for p in user_profile_dir(k).glob("*.json"))))
+                 for k in ("machine", "process", "filament")))
+    if key not in _PRESETS:
+        _PRESETS.clear()
+        _PRESETS[key] = _list_presets(engine)
+    return copy.deepcopy(_PRESETS[key])
+
+
+def _list_presets(engine: Engine) -> dict[str, Any]:
     """Auswählbare Systemprofile mit Kompatibilität (nur Namen, ohne Werte)."""
     out: dict[str, list[dict[str, Any]]] = {"machine": [], "process": [], "filament": []}
-    for kind in out:
-        for p in sorted((engine.profiles / kind).glob("*.json")):
+    seen: dict[str, set[str]] = {k: set() for k in out}
+    for kind, vd in [(k, v) for k in out for v in vendor_dirs(engine)]:
+        for p in sorted((vd / kind).glob("*.json")):
             try:
                 d = _read_json(p)
             except (OSError, ValueError):
                 continue
-            if d.get("instantiation") != "true":
+            if d.get("instantiation") != "true" or p.stem in seen[kind]:
                 continue
-            e: dict[str, Any] = {"name": d.get("name", p.stem)}
+            seen[kind].add(p.stem)
+            e: dict[str, Any] = {"name": d.get("name", p.stem), "vendor": vd.name}
             if kind != "machine":
                 e["compatible_printers"] = d.get("compatible_printers", [])
             else:
@@ -263,7 +302,7 @@ def import_user_profile(engine: Engine, kind: str, raw: Any, allow_update: bool 
     if not isinstance(parent, str) or not parent:
         raise CadError("SCHEMA_INVALID", f"„{name}“ erbt von keinem Profil",
                        hint="Nur Profile übernehmen, die auf einem installierten Systemprofil aufbauen ('inherits')")
-    if (engine.profiles / kind / f"{name}.json").is_file():
+    if system_file(engine, kind, name) is not None:
         raise CadError("TARGET_EXISTS", f"„{name}“ ist ein Systemprofil und wird nicht überschrieben", hint="Profil umbenennen")
     for k, v in raw.items():
         if not isinstance(k, str) or not (isinstance(v, str) or (isinstance(v, list) and all(isinstance(x, str) for x in v))):
@@ -439,6 +478,7 @@ def run_slice(engine: Engine, work: Path, stls: list[Path], machine: Profile, pr
 _HDR = {
     "model_time": re.compile(r"model printing time:\s*([^;]+)"),
     "total_time": re.compile(r"total estimated time:\s*([^;\n]+)"),
+    "est_time": re.compile(r"estimated printing time \(normal mode\)\s*=\s*([^;\n]+)"),
     "layers": re.compile(r"total layer number:\s*(\d+)"),
     "length_mm": re.compile(r"total filament length \[mm\]\s*:\s*([\d.]+)"),
     "weight_g": re.compile(r"total filament weight \[g\]\s*:\s*([\d.]+)"),
@@ -548,7 +588,7 @@ def parse_gcode(path: Path, filament: Profile | None = None) -> dict[str, Any]:
         "header_layer_count": int(info["layers"]) if "layers" in info else None,
         "max_z": float(info["max_z"]) if "max_z" in info else None,
         "model_time_s": _secs(info.get("model_time", "")),
-        "total_time_s": _secs(info.get("total_time", "")),
+        "total_time_s": _secs(info.get("total_time", "") or info.get("est_time", "")),
         "filament_length_mm": length,
         "weight_g": weight,
         "weight_source": weight_src,

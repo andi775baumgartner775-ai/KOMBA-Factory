@@ -210,6 +210,23 @@ def build_tools() -> list[Tool]:
                   "Spiel je Sitz, Bohrungszugabe, Überhangwinkel, Brücke, Bauraum, Materialhinweise. VOR dem Konstruieren lesen.",
                   _schema({}), lambda b, a: b.request("GET", "/api/print/rules")))
 
+    def datenbank(b: Any, a: dict[str, Any]) -> dict[str, Any]:
+        art = str(a.get("art") or "")
+        if art not in ("materialien", "drucker", "filamente"):
+            return b.request("GET", "/api/datenbank")
+        q = urllib.parse.urlencode({k: str(a[k]) for k in ("q", "hersteller", "material", "drucker") if a.get(k)})
+        r = b.request("GET", f"/api/datenbank/{art}" + (f"?{q}" if q else ""))
+        if r.get("ok") and art != "materialien":
+            r["data"]["anzahl"] = len(r["data"]["items"])
+            r["data"]["items"] = r["data"]["items"][:int(a.get("limit") or 40)]
+        return r
+    T.append(Tool("datenbank", "Druckdatenbank lesen: art=materialien (Richtwerte: Festigkeit, E-Modul, zulässige Dehnung, Wärme, "
+                  "Schwindung, Temperaturen, Kammer, Trocknen), art=drucker (Bauraum, Temperaturen, Gehäuse, Kinematik, Engine-Profil), "
+                  "art=filamente (Hersteller, Material, Temperaturen; mit drucker=<Maschinenprofil> Eignung). Ohne art: Überblick.",
+                  _schema({"art": {"type": "string", "enum": ["materialien", "drucker", "filamente"]}, "q": {"type": "string"},
+                           "hersteller": {"type": "string"}, "material": {"type": "string"}, "drucker": {"type": "string"},
+                           "limit": {"type": "integer"}}), datenbank))
+
     def orient(b: Any, a: dict[str, Any]) -> dict[str, Any]:
         q = "?part=" + urllib.parse.quote(str(a.get("part", ""))) + ("&proposal=" + urllib.parse.quote(a["proposal"]) if a.get("proposal") else "")
         r = b.request("GET", "/api/print/orient" + q)

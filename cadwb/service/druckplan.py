@@ -72,7 +72,9 @@ def recommend_settings(st: dict[str, Any], parts: dict[str, Any], material: str 
         rec("sparse_infill_density", dens, "Belastete Teile: dichtere Füllung stützt die Wände", loaded)
         rec("sparse_infill_pattern", "gyroid", "Gyroid trägt in allen Richtungen gleichmäßig", loaded)
     slender = [pid for pid, p in parts.items() if p["best"].get("schlankheit", 0) > 3.0 or p["best"].get("auflage_mm2", 1e9) < 60.0]
-    warp = material in ("ABS", "ASA", "PC", "PA")
+    from ..fab.datenbank import MATERIALIEN
+    _m = MATERIALIEN.get(material or "") or {}
+    warp = _m.get("kammer") in ("nötig", "beheizt") or (_m.get("schwindung_pct") or 0) >= 0.6
     if slender or warp:
         why = "Schlanke Teile oder kleine Auflage: Rand hält das Teil auf dem Bett" if slender else f"{material} verzieht sich: Rand hält die Ecken unten"
         rec("brim_type", "outer_only", why, slender or list(parts))
