@@ -8,7 +8,29 @@
 4. Über **Bibliothek → Druckanalyse** die Orientierung vergleichen. Zum Export STL, 3MF oder STEP wählen. Druckteile einzeln im Slicer platzieren.
 5. Über **Projekt speichern** den bestätigten Stand als lokale Vorlage ablegen. Der Befehl speichert das ganze Projektmodell. Für einen wiederverwendbaren Mechanismus ein eigenes Projekt anlegen.
 
-Es gibt 31 eingebaute Vorlagen einschließlich Platte und Gehäuse. 12 enthalten eine Bewegungsprüfung. Alle eingebauten Vorlagen sind digitale Konstruktionen. Die Auslieferung enthält keine eigenen physischen Testberichte.
+## Katalog durchsuchen
+
+Die Bibliothek enthält **861 Einträge**. Die Auswahl **Typ** trennt drei Bereiche. Über **Gruppe** und das Suchfeld lassen sie sich weiter eingrenzen. Mehrere Wörter werden gemeinsam gesucht. Eigene Vorlagen kommen zusätzlich hinzu.
+
+| Typ | Anzahl | Beispiele |
+|---|---:|---|
+| Mechanismen | 40 | Schubkurbel, Kreuzschleife, Viergelenk, Exzenter, Hubkeil, Bajonettverschluss, Schubriegel, Stirnradgetriebe, Zahnstange |
+| Druckteile und statische Baugruppen | 125 | Lagerböcke, Mutternaufnahmen, Sterngriffe, Motorplatten, Lüfterrahmen, Kabelkämme, Stellringe, Profile |
+| Kaufteile | 696 | Lager, Schrauben, Muttern, Unterlegscheiben, Gewindeeinsätze und O-Ringe |
+
+Die Zahlen enthalten Maßvarianten. Die 22 separat abrufbaren Prusa-Dateien sind hier nicht mitgezählt. Alle eingebauten Vorlagen sind digitale Konstruktionen. Die Auslieferung enthält keine eigenen physischen Testberichte.
+
+### Beispiel für ein Lager mit passender Aufnahme
+
+1. Im leeren Projekt nach **Kugellager 608** suchen. Unter **Druckteile** den Lagerbock `seat_ball_608` mit Versatz 0/0/0 prüfen und übernehmen.
+2. Unter **Kaufteile** das Lager `ref_ball_608` wählen. Mit neuem ID-Präfix und Versatz 0/0/3 prüfen und übernehmen. Die Schulter der Aufnahme ist 3 mm hoch.
+3. Im Export erscheint nur der Lagerbock. Die 8 × 22 × 7 mm große Lagerreferenz bleibt im Modell. Vor dem Druck die radiale Passung und die Abstützung des Außenrings kontrollieren.
+
+[Quelle und Modellgrenzen der Maßtabellen](../cadwb/core/dimensions/README.md). Die Gültigkeit eines Volumenkörpers beschreibt die digitale Geometrie. Gewinde, elastisches Verhalten, Reibung und Lagerkräfte werden nicht simuliert.
+
+### Gekoppelte Bewegungen
+
+Die Bewegungsprüfung bewegt die beteiligten Teile nach vorgegebenen Bahnen. Bei der Schubkurbel sind Kurbelradius und Pleuellänge 8 und 28 mm. Beim Bajonettverschluss folgt auf 10 mm Einführweg eine Drehung um 90°. Die Stirnräder mit Modul 2 und 20° Eingriffswinkel verwenden polygonal angenäherte Evolventen. Die Prüfung umfasst eine Zahnteilung am Ritzel. Flankenspiel, Verschleiß und Tragfähigkeit am realen Aufbau prüfen. Bei den Bewegungswandlern sind je nach Modell zusätzliche Achsen, Führungen oder Rückstellfedern nötig. Die Montagehinweise stehen direkt an den Vorlagen.
 
 ## Was die Ergebnisse bedeuten
 
@@ -27,6 +49,9 @@ Im Projektordner oder mit `-C <Projekt>` ausführen. Für kleine Antworten erst 
 ```powershell
 cad-cli --json context
 cad-cli --json tools --query prism --detail
+cad-cli --json library --kind mechanism --compact
+cad-cli --json library --kind part --query Lagerbock --compact
+cad-cli --json library --kind reference --query "Kugellager 608"
 cad-cli --json library --query Scharnier
 cad-cli --json library --key hinge
 cad-cli --json schema

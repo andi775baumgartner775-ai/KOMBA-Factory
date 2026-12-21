@@ -208,8 +208,8 @@ def create_app(state: State) -> FastAPI:
     from . import library
 
     @app.get("/api/library")
-    def get_library(request: Request, query: str = "", key: str | None = None) -> JSONResponse:
-        return handle(request, lambda: library.catalog(query, key))
+    def get_library(request: Request, query: str = "", key: str | None = None, kind: str = "", compact: bool = False) -> JSONResponse:
+        return handle(request, lambda: library.catalog(query, key, kind, compact))
 
     @app.post("/api/library/{action}")
     async def library_action(request: Request, action: str) -> JSONResponse:

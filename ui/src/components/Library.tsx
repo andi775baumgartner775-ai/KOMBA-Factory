@@ -4,7 +4,7 @@ import { Dialog, Row } from "./Fields";
 
 type Props = { revision: string; model: any; close: () => void; review: (id: string) => void };
 type Template = {
-  id: string; label: string; group: string; note: string; parts: string[];
+  kind: string; id: string; label: string; group: string; note: string; parts: string[];
   parameters: Record<string, {value: number; label?: string; min?: number; max?: number}>;
   source_checks: string[]; motion?: {axis: string; end: number}; trials?: any[]; passed: number; failed: number;
 };
@@ -18,7 +18,16 @@ export function Library({ revision, model, close, review }: Props) {
   const [error, fail] = useState("");
   const [result, show] = useState<any>(null);
   const [physical, setPhysical] = useState(false);
-  const visible = items.filter(t => [t.label,t.id,t.group,t.note,JSON.stringify(t.trials)].join(" ").toLowerCase().includes(query.toLowerCase()));
+  const [kind, setKind] = useState("");
+  const [group, setGroup] = useState("");
+  const types = [["","Alle"],["mechanism","Mechanismen"],["part","Druckteile"],["reference","Kaufteile"]];
+  const filtered = items.filter(t=>!kind || t.kind===kind);
+  const groups = [...new Set(filtered.map(t=>t.group))].sort((a,b)=>a.localeCompare(b,"de"));
+  const words = query.trim().toLowerCase().split(/\s+/);
+  const visible = filtered.filter(t => {
+    const text = [t.label,t.id,t.group,t.parts.join(" "),t.note,JSON.stringify(t.trials)].join(" ").toLowerCase();
+    return (!group || t.group===group) && words.every(word=>text.includes(word));
+  });
   const item = visible.find(t => t.id === key) ?? visible[0];
   const inputs = Object.keys(model.parameters).filter(k => model.parameters[k].value != null && !model.parameters[k].locked);
   const refresh = () => api.get<Template[]>("/api/library").then(setItems).catch(e=>fail(e.message));
@@ -54,7 +63,7 @@ export function Library({ revision, model, close, review }: Props) {
         const saved = await api.post("/api/library/capture", {...base, ...data, ...(physical ? {
           nozzle: Number(data.nozzle), layer: Number(data.layer), cycles: Number(data.cycles)
         } : {})});
-        await refresh(); select(saved.id); search(""); change("Einfügen"); setPhysical(false);
+        await refresh(); select(saved.id); search(""); setKind(""); setGroup(""); change("Einfügen"); setPhysical(false);
         show({saved:true});
         return;
       }
@@ -85,13 +94,21 @@ export function Library({ revision, model, close, review }: Props) {
           <Row label="Körperindex"><input name="solid" type="number" min={0}/></Row>
           <Row label="Rolle"><select name="role"><option value="reference">Referenz</option><option value="print">Druckteil</option></select></Row>
         </> : mode==="Einfügen" ? <>
-          <Row label="Suchen"><input type="search" value={query} placeholder="Name, Gruppe, Drucker …" onChange={e=>search(e.target.value)}/></Row>
+          <Row label="Typ"><select aria-label="Typ" value={kind} onChange={e=>{setKind(e.target.value); setGroup("");}}>
+            {types.map(([value,name])=><option key={value} value={value}>{name} ({items.filter(t=>!value||t.kind===value).length})</option>)}
+          </select>
+          <select aria-label="Gruppe" value={group} onChange={e=>setGroup(e.target.value)}>
+            <option value="">Alle Gruppen</option>
+            {groups.map(name=><option key={name}>{name}</option>)}
+          </select></Row>
+          <Row label="Suchen"><input type="search" value={query} placeholder="Name, Gruppe, Drucker …" onChange={e=>search(e.target.value)}/> {visible.length} Treffer</Row>
           {!item ? <p>Keine passende Vorlage.</p> : <>
-            <Row label="Vorlage"><select name="recipe" value={item.id} onChange={e=>select(e.target.value)}>
+            <Row label="Vorlage"><select style={{maxWidth:"100%"}} name="recipe" value={item.id} onChange={e=>select(e.target.value)}>
               {visible.map(t=><option key={t.id} value={t.id}>{t.group} · {t.label} ({t.id})</option>)}
             </select></Row>
+            {item.kind==="reference" && <p><b>Kaufteil</b> · Wird als Referenz eingefügt und beim Druckexport ausgelassen.</p>}
             <p><b>{item.parts.join(" · ")}</b> {item.note}</p>
-            <p>{item.motion ? "Kollisionsprüfung in neun Stellungen bis "+item.motion.end+(item.motion.axis==="Z"?" mm":"°") : "Statische Prüfung"}
+            <p>{item.motion ? "Kollisionsprüfung in neun Stellungen · "+(item.motion.axis==="bayonet"?"10 mm Hub und 90° Drehung":item.motion.end+(["X","Y","Z","wedge"].includes(item.motion.axis)?" mm":"°")) : "Statische Prüfung"}
               {" · "}{item.passed} erfolgreiche und {item.failed} fehlgeschlagene Druckberichte zur Ausgangsvorlage.</p>
             {item.trials?.map((t,i)=><details key={i}><summary>{t.created} · {t.outcome} · {t.material} {t.printer}</summary>
               {t.note} {t.evidence} {t.nozzle && <span> · Düse {t.nozzle} mm · Schicht {t.layer} mm · {t.cycles} Zyklen</span>}</details>)}

@@ -133,3 +133,7 @@ Das Frontend lädt nichts aus dem Netz: keine CDN-Skripte, keine Webfonts (Syste
 |---|---|---|
 | uv | MIT OR Apache-2.0 | vom Nutzer installiert (z. B. `winget install astral-sh.uv`) |
 | Python 3.12 | PSF-2.0 | von `uv python install 3.12` bezogen (python-build-standalone) |
+
+## Maßtabellen für Kaufteile
+
+Die [sieben Maßtabellen aus bd_warehouse](cadwb/core/dimensions/README.md) werden mit der Anwendung ausgeliefert. Die [Apache-Lizenz 2.0](cadwb/core/dimensions/LICENSE) liegt neben den Daten. Für die Verwendung wird keine zusätzliche Python-Bibliothek installiert.

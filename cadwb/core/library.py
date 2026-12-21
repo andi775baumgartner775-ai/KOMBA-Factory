@@ -231,4 +231,10 @@ def recipes():
         ["bore"],
     )
     single("funnel", "Trichter", [turn([(5, 0), (7, 0), (7, 12), (24, 30), (22, 30), (5, 13)])])
+    from .mechanisms import mechanisms
+    mechanisms(register)
+    from .components import components
+    components(register)
+    from .gears import gears
+    gears(register)
     return result

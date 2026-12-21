@@ -12,6 +12,8 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from ..core.commands import apply_commands, parse_commands, revision_of
 from ..core.errors import CadError
 from ..core.library import recipes
+from ..core.hardware import hardware
+from ..core.mechanisms import sample_poses
 from ..core.model import Id, Number, dump_model, parse_model
 from ..core.templates import add
 from ..core.validate import evaluate_requirements, validate_semantics
@@ -67,8 +69,12 @@ def database():
         raise CadError("WRITE_FAILED", f"Lokale Bibliothek nicht verfügbar: {exc}") from None
 
 
-def catalog(query="", key=None):
+def catalog(query="", key=None, kind="", compact=False):
+    if kind not in ("", "mechanism", "part", "reference"):
+        raise CadError("SCHEMA_INVALID", "Typ muss mechanism, part oder reference sein")
     items = recipes()
+    if not key or key.startswith("ref_"):
+        items.update({k: dict(v) for k, v in hardware().items() if not key or k == key})
     with database() as db:
         for uid, label, model in db.execute(
             "SELECT id,label,model FROM templates WHERE ? IS NULL OR id=?", (key, key)
@@ -95,6 +101,11 @@ def catalog(query="", key=None):
     for item in items.values():
         if key and item["id"] != key:
             continue
+        item["kind"] = (
+            "reference" if item["id"].startswith("ref_") else ("mechanism" if item["motion"] else "part")
+        )
+        if kind and kind != item["kind"]:
+            continue
         model = item["model"]
         item["source_checks"] = [c["label"] for c in model.get("requirements", [])] + [
             c["text"] for c in model.get("manual_checks", [])
@@ -104,13 +115,16 @@ def catalog(query="", key=None):
         trials = item.get("trials", [])
         item["passed"] = sum(t["outcome"] == "pass" for t in trials)
         item["failed"] = sum(t["outcome"] == "fail" for t in trials)
-        if (
-            query.casefold()
-            not in json.dumps({k: v for k, v in item.items() if k != "model"}, ensure_ascii=False).casefold()
-        ):
-            continue
+        if query:
+            text = " ".join(
+                str(item.get(k, "")) for k in ("id", "label", "parts", "group", "note", "trials")
+            ).casefold()
+            if not all(token in text for token in query.casefold().split()):
+                continue
         if key is None:
             del item["model"]
+        if compact:
+            item = {k: item[k] for k in ("id", "kind", "group", "label", "passed", "failed")}
         found.append(item)
     return sorted(found, key=lambda i: (bool(i["failed"]), -i["passed"], i["label"]))
 
@@ -221,15 +235,12 @@ def generate(p, req):
     data, result = evaluate(p, batch["commands"])
     motion = item["motion"]
     if motion:
-        moving = data["parts"][len(p.require_model().parts) + motion["index"]]
+        inserted = data["parts"][len(p.require_model().parts) :]
         result["samples"] = []
         for i in range(1, 9):
             amount = motion["end"] * i / 8
-            pose = moving.setdefault("assembly_pose", {})
-            if motion["axis"] == "Z":
-                pose["translation"] = [*req.offset[:2], req.offset[2] + amount]
-            else:
-                pose["rotation"] = [0, 0, amount]
+            for index, pose in sample_poses(motion, amount, req.offset).items():
+                inserted[index]["assembly_pose"] = pose
             report = p.engine.call("report", model_data=data)
             if report["blocking"] or any(
                 c["status"] != "pass" for c in report["checks"] if c["id"].startswith("collision.")

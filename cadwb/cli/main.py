@@ -332,9 +332,9 @@ def tools(query: str = "", detail: bool = False) -> None:
 
 
 @app.command()
-def library(query: str = "", key: Optional[str] = None) -> None:
-    """Durchsucht Vorlagen und Druckberichte. --key liefert die vollständige Vorlage."""
-    _run("GET", "/api/library" + _q(query=query, key=key), need_project=False)
+def library(query: str = "", key: Optional[str] = None, kind: str = "", compact: bool = False) -> None:
+    """Vorlagen nach --kind mechanism, part oder reference suchen. --compact für Kurzlisten."""
+    _run("GET", "/api/library" + _q(query=query, key=key, kind=kind, compact=compact), need_project=False)
 
 
 def _library_request(action: str, file: Path) -> None:
