@@ -1,5 +1,7 @@
 # CAD Workbench 0.1 · lokale KI-CAD-Workbench für FDM
 
+[Die vollständige Vision von KOMBA Factory](VISION.md)
+
 **Neu in KOMBA Factory** · [Mechanismen, Druckberichte, KI-Werkzeuge, STEP/STL-Import, 3MF-Export und Variantenvergleich](docs/BIBLIOTHEK.md)
 
 Lokale CAD-App (Windows x64, Deutsch): Projekt öffnen, mit der Maus oder per Vorlage konstruieren, Maße
