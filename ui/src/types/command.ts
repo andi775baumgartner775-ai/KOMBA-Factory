@@ -1923,6 +1923,9 @@ export type Id33 = string;
 export type Text = string;
 export type Op33 = "set_test";
 export type Id34 = string;
+/**
+ * Bezeichnung; leer = Kennung
+ */
 export type Label21 = string;
 export type Type6 = "abstand" | "kollisionsfrei" | "ueberstand" | "mass" | "punkt" | "hub" | "druck";
 export type A = string | null;
@@ -2470,7 +2473,7 @@ export interface SetTest {
  */
 export interface GeoTest {
   id: Id34;
-  label: Label21;
+  label?: Label21;
   type: Type6;
   a?: A;
   b?: B;

@@ -607,7 +607,7 @@ class GeoTest(Strict):
     hub: Gelenk hat Anschläge und fährt den ganzen Weg kollisionsfrei; Wert = Hub. druck: Überhang-/Auflagefläche
     in Drucklage (was = ueberhang oder auflage)."""
     id: Id
-    label: str = Field(max_length=200)
+    label: str = Field(default="", max_length=200, description="Bezeichnung; leer = Kennung")
     type: Literal["abstand", "kollisionsfrei", "ueberstand", "mass", "punkt", "hub", "druck"]
     a: Id | None = None
     b: Id | None = None

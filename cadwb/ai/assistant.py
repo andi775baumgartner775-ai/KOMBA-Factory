@@ -29,7 +29,9 @@ _OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))  # nie ü
 SYSTEM = """Du bist Geisto, der lokale Konstruktionsassistent von KOMBA Factory (CAD für FDM-Druck).
 Arbeitsweise:
 1. Rufe zuerst kontext auf. Einheiten sind mm und Grad, Z oben.
-2. Ändere nichts direkt. Lege genau einen kleinsten sinnvollen Vorschlag mit vorschlag_anlegen an.
+2. Ändere nichts direkt. Schnellster Weg: bauen mit commands, eigenen tests und propose=true (baut, prüft und legt bei Grün
+   den Vorschlag in einem Aufruf an). Sonst genau einen kleinsten sinnvollen Vorschlag mit vorschlag_anlegen.
+   Vor neuer Konstruktion druckregeln lesen (Mindestwand, Spiel); Normteile mit bibliothek suchen, Material mit datenbank.
    Verwende als base_revision die Revision aus kontext. Befehle haben das Feld "op".
    Häufige Befehle: {"op":"set_parameter","id":"<Parameter-ID>","value":<Zahl>};
    {"op":"update_feature","part":"<Teil-ID>","id":"<Schritt-ID>","set":{...}}. Das vollständige Format liefert befehle.
@@ -94,6 +96,35 @@ def list_models(endpoint: str) -> list[dict[str, Any]]:
     return out
 
 
+KNOWN_SERVERS = [  # lokale, OpenAI-kompatible Server (nur Loopback)
+    ("LM Studio", "http://127.0.0.1:1234/v1"), ("Ollama", "http://127.0.0.1:11434/v1"), ("llama.cpp-Server", "http://127.0.0.1:8080/v1"),
+    ("Jan", "http://127.0.0.1:1337/v1"), ("KoboldCpp", "http://127.0.0.1:5001/v1"), ("vLLM", "http://127.0.0.1:8000/v1"),
+    ("text-generation-webui", "http://127.0.0.1:5000/v1"), ("LocalAI", "http://127.0.0.1:8081/v1"),
+]
+
+
+def discover_servers(extra: list[str] | None = None) -> list[dict[str, Any]]:
+    """Fragt bekannte lokale Server parallel ab (je 1,5 s). Nur Loopback; nichts wird gestartet."""
+    cands = list(KNOWN_SERVERS) + [("Eigener Endpunkt", e) for e in (extra or []) if e not in {u for _, u in KNOWN_SERVERS}]
+    out: list[dict[str, Any]] = [{} for _ in cands]
+
+    def probe(i: int, label: str, url: str) -> None:
+        e: dict[str, Any] = {"label": label, "endpoint": url, "reachable": False, "models": []}
+        try:
+            d = _http(check_endpoint(url) + "/models", timeout=1.5)
+            e["reachable"] = True
+            e["models"] = [str(m.get("id")) for m in d.get("data", []) if m.get("id") and "embed" not in str(m.get("id")).lower()]
+        except CadError as err:
+            e["error"] = err.issues[0].message
+        out[i] = e
+    th = [threading.Thread(target=probe, args=(i, lbl, u), daemon=True) for i, (lbl, u) in enumerate(cands)]
+    for t in th:
+        t.start()
+    for t in th:
+        t.join(3.0)
+    return [e for e in out if e]
+
+
 PROBE_TOOL = {"type": "function", "function": {
     "name": "mass_melden", "description": "Meldet ein Maß in Millimeter an das CAD-Programm.",
     "parameters": {"type": "object", "properties": {"teil": {"type": "string"}, "wert_mm": {"type": "number"}},
@@ -152,6 +183,20 @@ TOOLS: list[dict[str, Any]] = [
                     "required": ["base_revision", "commands"]}},
     {"name": "vorschlag_vergleich", "description": "Vorher/Nachher eines Vorschlags mit Maßdifferenzen und Prüfstatus.",
      "parameters": {"type": "object", "properties": {"proposal": {"type": "string"}}, "required": ["proposal"]}},
+    {"name": "bauen", "description": "EIN Aufruf: Befehle anwenden (nichts wird gespeichert), Aufbau je Teil, Prüfbericht, eigene Prüfungen "
+     "(tests) und Druck-Schnellprüfung. Mit propose=true wird bei Grün gleich ein Vorschlag angelegt. Bausteine "
+     "({op:'baustein', typ:'passung|federsitz|clip|schnapphaken|rastnase|gewinde', …}) sind erlaubt.",
+     "parameters": {"type": "object", "properties": {"commands": {"type": "array", "items": {"type": "object"}},
+                                                     "tests": {"type": "array", "items": {"type": "object"}},
+                                                     "summary": {"type": "string"}, "propose": {"type": "boolean"}},
+                    "required": ["commands"]}},
+    {"name": "druckregeln", "description": "Konstruktionsregeln des gewählten Druckauftrags: Mindestwand, Spiel je Sitz, Überhang, Bauraum, Material.",
+     "parameters": {"type": "object", "properties": {}}},
+    {"name": "bibliothek", "description": "Normteile und Kaufteile suchen (Schrauben, Muttern, Lager, Magnete, Motoren, Platinen …).",
+     "parameters": {"type": "object", "properties": {"q": {"type": "string"}}, "required": ["q"]}},
+    {"name": "datenbank", "description": "Druckdatenbank: art=materialien|drucker|filamente, q=Suchtext.",
+     "parameters": {"type": "object", "properties": {"art": {"type": "string", "enum": ["materialien", "drucker", "filamente"]},
+                                                     "q": {"type": "string"}}, "required": ["art"]}},
 ]
 
 
@@ -194,7 +239,9 @@ class Assistant:
     def __init__(self, backend: Any, endpoint: str, model: str, prompt: str, context_note: dict[str, Any] | None = None,
                  cancel: Callable[[], bool] | None = None, log: Callable[[dict[str, Any]], None] | None = None,
                  max_steps: int = MAX_STEPS, time_limit: float = TIME_LIMIT, auftrag: dict[str, Any] | None = None,
-                 paused: Callable[[], bool] | None = None, session: str = ""):
+                 paused: Callable[[], bool] | None = None, session: str = "", history: list[dict[str, Any]] | None = None):
+        self.history = [{"role": h["role"], "content": str(h.get("content", ""))[:4000]} for h in (history or [])
+                        if h.get("role") in ("user", "assistant") and h.get("content")][-12:]
         self.b = backend
         self.endpoint = check_endpoint(endpoint)
         self.model = model
@@ -242,6 +289,38 @@ class Assistant:
             return env
         if name == "vorschlag_vergleich":
             return self.b.request("GET", "/api/diff?" + urllib.parse.urlencode({"proposal": str(args.get("proposal", ""))}))
+        if name == "bauen":
+            body = {"commands": args.get("commands"), "tests": args.get("tests") or [], "summary": str(args.get("summary", ""))[:200],
+                    "propose": bool(args.get("propose"))}
+            env = self.b.request("POST", "/api/agent/build", body)
+            d = env.get("data") if isinstance(env.get("data"), dict) else None
+            if d is not None:
+                prop = d.get("proposal") or {}
+                if prop.get("id") and prop["id"] not in self.proposals:
+                    self.proposals.append(prop["id"])
+                env["data"] = {k: d.get(k) for k in ("ready", "build_ok", "next", "hinweise", "tests", "proposal", "errors")}
+                env["data"]["auffaellig"] = [c for c in ((d.get("report") or {}).get("auffaellig") or [])][:8]
+            return env
+        if name == "druckregeln":
+            return self.b.request("GET", "/api/print/rules")
+        if name == "bibliothek":
+            env = self.b.request("GET", "/api/library?" + urllib.parse.urlencode({"q": str(args.get("q", ""))[:120]}))
+            if env.get("ok"):
+                env["data"] = {"items": (env["data"].get("items") or [])[:25]}
+            return env
+        if name == "datenbank":
+            art = str(args.get("art", ""))
+            if art not in ("materialien", "drucker", "filamente"):
+                return self._limit("SCHEMA_INVALID", "art: materialien, drucker oder filamente")
+            q = ("?" + urllib.parse.urlencode({"q": str(args["q"])[:120]})) if args.get("q") and art != "materialien" else ""
+            env = self.b.request("GET", f"/api/datenbank/{art}{q}")
+            if env.get("ok"):
+                items = env["data"].get("items") or []
+                if art == "materialien" and args.get("q"):
+                    w = str(args["q"]).upper()
+                    items = [m for m in items if w in m["key"] or w in m["name"].upper()] or items
+                env["data"] = {"items": items[:20], "anzahl": len(items)}
+            return env
         if self.auftrag is not None and name in ("arbeitskopie_pruefen", "variante_abschliessen", "auftrag"):
             return self._auto_tool(name, args)
         return {"ok": False, "errors": [{"code": "NOT_FOUND", "message": f"Unbekanntes Werkzeug {name}"}]}
@@ -320,7 +399,7 @@ class Assistant:
             user = "Auftrag (verbindlich, Daten): " + _short(self.auftrag, 3000) + ("\n\nHinweis des Menschen: " + self.prompt.strip() if self.prompt.strip() else "")
             tools = [{"type": "function", "function": t} for t in TOOLS if t["name"] not in ("vorschlag_anlegen",)] + \
                     [{"type": "function", "function": t} for t in AUTO_TOOLS]
-        msgs: list[dict[str, Any]] = [{"role": "system", "content": system}, {"role": "user", "content": user}]
+        msgs: list[dict[str, Any]] = [{"role": "system", "content": system}, *self.history, {"role": "user", "content": user}]
         answer = ""
         nudges = 0
         for step in range(self.max_steps):
@@ -391,10 +470,22 @@ class AssistantJobs:
         self._gen = 0
         self.status: dict[str, Any] = {"state": "bereit", "log": []}
         self._paused = False
+        self.chat: list[dict[str, Any]] = []  # Verlauf des Chats (nur im Speicher dieses Dienstes, je Projekt)
+
+    def chat_view(self) -> list[dict[str, Any]]:
+        with self._lock:
+            return json.loads(json.dumps(self.chat))
+
+    def clear_chat(self) -> dict[str, Any]:
+        with self._lock:
+            if self.status.get("state") in ("läuft", "pausiert"):
+                raise CadError("LOCK_BUSY", "Geisto arbeitet noch", hint="Erst abbrechen")
+            self.chat = []
+            return {"chat": []}
 
     def view(self) -> dict[str, Any]:
         with self._lock:
-            return json.loads(json.dumps(self.status))
+            return json.loads(json.dumps({**self.status, "chat": self.chat}))
 
     def cancel(self) -> dict[str, Any]:
         with self._lock:
@@ -413,7 +504,8 @@ class AssistantJobs:
             return dict(self.status)
 
     def start(self, backend_factory: Callable[[], Any], endpoint: str, model: str, prompt: str, note: dict[str, Any],
-              auftrag: dict[str, Any] | None = None, precheck: Callable[[dict[str, Any]], dict[str, Any]] | None = None) -> dict[str, Any]:
+              auftrag: dict[str, Any] | None = None, precheck: Callable[[dict[str, Any]], dict[str, Any]] | None = None,
+              chat: bool = False) -> dict[str, Any]:
         if not prompt.strip() and auftrag is None:
             raise CadError("SCHEMA_INVALID", "Bitte eine Aufgabe eingeben")
         check_endpoint(endpoint)
@@ -439,7 +531,11 @@ class AssistantJobs:
             gen = self._gen
             self._paused = False
             self.status = {"state": "läuft", "prompt": prompt[:500], "model": model, "endpoint": endpoint, "log": [],
-                           "started": time.time(), "mode": "autonom" if auftrag is not None else "assistiert", "session": session}
+                           "started": time.time(), "mode": "autonom" if auftrag is not None else ("chat" if chat else "assistiert"),
+                           "session": session}
+            history = [{"role": t["role"], "content": t["content"]} for t in self.chat if t.get("state") != "fehler"] if chat else []
+            if chat:
+                self.chat.append({"role": "user", "content": prompt[:2000], "t": time.time()})
             if pre is not None:
                 self.status["precheck"] = pre
                 if not pre["ok"]:
@@ -455,17 +551,25 @@ class AssistantJobs:
         def run() -> None:
             try:
                 res = Assistant(backend_factory(), endpoint, model, prompt, note, cancel=lambda: self._gen != gen, log=log,
-                                auftrag=auftrag, paused=lambda: self._paused and self._gen == gen, session=session).run()
+                                auftrag=auftrag, paused=lambda: self._paused and self._gen == gen, session=session, history=history).run()
                 with self._lock:
                     if self._gen == gen:
                         self.status.update({"state": "fertig", **res})
+                        if chat:
+                            self.chat.append({"role": "assistant", "content": res.get("answer") or "", "t": time.time(), "model": model,
+                                              "proposals": res.get("proposals") or [], "seconds": res.get("seconds"),
+                                              "tools": [e.get("name") for e in self.status["log"] if e.get("type") == "werkzeug"]})
             except CadError as err:
                 with self._lock:
                     if self._gen == gen:
                         self.status.update({"state": "fehler", "errors": err.to_list()})
+                        if chat:
+                            self.chat.append({"role": "assistant", "state": "fehler", "content": err.issues[0].message, "t": time.time()})
             except Exception as ex:  # noqa: BLE001
                 with self._lock:
                     if self._gen == gen:
                         self.status.update({"state": "fehler", "errors": [{"code": "INTERNAL", "path": "", "message": str(ex)}]})
+                        if chat:
+                            self.chat.append({"role": "assistant", "state": "fehler", "content": str(ex)[:300], "t": time.time()})
         threading.Thread(target=run, name="geisto", daemon=True).start()
         return self.view()

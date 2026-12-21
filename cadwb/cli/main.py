@@ -417,6 +417,24 @@ def druckregeln() -> None:
 
 
 @app.command()
+def datenbank(art: str = typer.Argument("uebersicht", help="uebersicht, materialien, drucker oder filamente"),
+              q: str = typer.Option("", help="Suchtext"), hersteller: str = typer.Option("", help="Hersteller"),
+              material: str = typer.Option("", help="Materialschlüssel, z. B. PETG"),
+              drucker: str = typer.Option("", help="Engine-Maschine: zeigt Eignung und Profilweg je Filament")) -> None:
+    """Druckdatenbank lesen: Materialrichtwerte, Druckerspezifikationen, Filamente aller großen Hersteller."""
+    import urllib.parse
+    if art == "uebersicht":
+        _run("GET", "/api/datenbank")
+        return
+    if art not in ("materialien", "drucker", "filamente"):
+        _emit({"ok": False, "revision": None, "data": None, "warnings": [],
+               "errors": [{"code": "SCHEMA_INVALID", "path": "art", "message": "art: uebersicht, materialien, drucker oder filamente"}]})
+        return
+    p = {k: v for k, v in {"q": q, "hersteller": hersteller, "material": material, "drucker": drucker}.items() if v}
+    _run("GET", f"/api/datenbank/{art}" + ("?" + urllib.parse.urlencode(p) if p else ""))
+
+
+@app.command()
 def drucklage(part: str = typer.Argument(..., help="Druckteil"), proposal: Optional[str] = typer.Option(None)) -> None:
     """Automatische Drucklage: Kandidaten bewertet nach Stütze, Festigkeit, Standsicherheit, Höhe."""
     import urllib.parse

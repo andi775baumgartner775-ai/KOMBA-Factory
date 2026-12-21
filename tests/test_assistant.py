@@ -138,7 +138,9 @@ def test_assistant_with_scripted_model_creates_only_proposal(tmp_path, worker, f
         assert [p["id"] for p in props] == j["proposals"] and props[0]["origin"] in ("agent", "cli")
         # Werkzeuge im Modellaufruf: keine Annahme, keine Einstellungen
         names = {t["function"]["name"] for t in _Fake.seen[0]["tools"]}
-        assert names == {"kontext", "teil", "befehle", "pruefen", "vorschlag_anlegen", "vorschlag_vergleich"}
+        assert names == {"kontext", "teil", "befehle", "pruefen", "vorschlag_anlegen", "vorschlag_vergleich", "bauen", "druckregeln",
+                         "bibliothek", "datenbank"}
+        assert not names & {"annehmen", "accept", "einstellungen", "druckstart"}
         assert _Fake.seen[0]["model"] == "fake-modell"
     finally:
         st.project.close()
@@ -400,5 +402,43 @@ def test_tool_capability_probe_per_model(tmp_path, worker, fake_llm):
         assert r["tool_probe"][0]["verdict"] == "ruft Werkzeuge, aber fehlerhaft"
         r = c.get("/api/assistant?probe=1&tools=1").json()["data"]
         assert r["tool_probe"][0]["verdict"] == "ruft keine Werkzeuge" and r["tool_probes"]["fake-modell"]["verdict"] == "ruft keine Werkzeuge"
+    finally:
+        st.project.close()
+
+
+def test_chat_mit_verlauf_bauen_und_servererkennung(tmp_path, worker, fake_llm):
+    """Chatfenster: mehrere Runden mit Verlauf; das Modell baut mit bauen (Prüfungen + Vorschlag in einem Aufruf)."""
+    _Fake.script = [
+        lambda b: _call("bauen", {"commands": [{"op": "set_parameter", "id": "width", "value": 95}], "propose": True, "summary": "Breite 95",
+                                  "tests": [{"id": "breit", "type": "mass", "teil": "body", "was": "x", "min": 94.9, "max": 95.1}]}),
+        lambda b: {"role": "assistant", "content": "Vorschlag Breite 95 mm angelegt, Prüfung grün."},
+        lambda b: {"role": "assistant", "content": "Du hattest 95 mm verlangt."},
+    ]
+    st, c, agent = _svc(tmp_path, worker, fake_llm)
+    try:
+        assert agent.get("/api/assistant/servers").status_code == 403
+        srv = c.get("/api/assistant/servers").json()["data"]
+        mine = next(x for x in srv["servers"] if x["endpoint"] == fake_llm)
+        assert mine["reachable"] and mine["models"] == ["fake-modell"]
+        assert c.post("/api/assistant/endpoint", json={"endpoint": "http://192.168.1.5:1234/v1"}).json()["errors"][0]["code"] == "FORBIDDEN"
+        assert c.post("/api/assistant/endpoint", json={"endpoint": fake_llm}).json()["ok"]
+        model = st.require_project().require_model()
+        body = next((p.id for p in model.parts if p.role == "print"), model.parts[0].id)
+        _Fake.script[0] = lambda b: _call("bauen", {"commands": [{"op": "set_parameter", "id": "width", "value": 95}], "propose": True,
+                                                    "summary": "Breite 95", "tests": [{"id": "breit", "type": "mass", "teil": body, "was": "x",
+                                                                                       "min": 94.9, "max": 95.1}]})
+        assert c.post("/api/assistant", json={"prompt": "Mach das Gehäuse 95 mm breit", "chat": True}).json()["ok"]
+        j = _wait(c)
+        assert j["state"] == "fertig" and j["mode"] == "chat", j
+        build_res = _last_tool(_Fake.seen[1])
+        assert build_res["ok"] and build_res["data"]["ready"] and build_res["data"]["tests"][0]["status"] == "pass", build_res.get("errors")
+        assert len(j["proposals"]) == 1, j
+        assert c.post("/api/assistant", json={"prompt": "Was hatte ich verlangt?", "chat": True}).json()["ok"]
+        j2 = _wait(c)
+        hist = _Fake.seen[2]["messages"]
+        assert [m["role"] for m in hist[1:4]] == ["user", "assistant", "user"] and "95 mm breit" in hist[1]["content"]
+        assert [t["role"] for t in j2["chat"]] == ["user", "assistant", "user", "assistant"]
+        assert j2["chat"][1]["proposals"] == j["proposals"] and "bauen" in j2["chat"][1]["tools"]
+        assert c.post("/api/assistant/chat/clear").json()["data"]["chat"] == []
     finally:
         st.project.close()

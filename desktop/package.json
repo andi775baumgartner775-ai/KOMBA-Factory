@@ -1,7 +1,7 @@
 {
   "name": "komba-factory-desktop",
   "private": true,
-  "version": "0.4.0",
+  "version": "0.5.0",
   "scripts": {
     "tauri": "tauri",
     "paket": "tauri build --config src-tauri/tauri.bundle.conf.json"

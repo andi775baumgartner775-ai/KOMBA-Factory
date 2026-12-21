@@ -206,3 +206,41 @@ Körperkante, unbeweglich), Federn an Gelenken, `instance.print_pose`. Agenten n
 | `POST /api/notes/photo`, `GET /api/notes/photo` | **nur App** | Foto an Drucknotiz |
 
 Korrekturvorschläge ändern nie ein Profil oder das Modell; Übernahme ist immer eine bewusste Parameteränderung.
+
+## Version 0.5: Druckdatenbank und Chat
+
+**Druckdatenbank.** Agenten dürfen sie lesen:
+
+- CLI:
+  - `cad-cli datenbank` liefert eine Übersicht.
+  - `cad-cli datenbank materialien`
+  - `cad-cli datenbank drucker --q K1`
+  - `cad-cli datenbank filamente --material PETG --drucker "Creality K1 0.4 nozzle"` zeigt Eignung und Profilweg je Filament.
+- MCP: Werkzeug `datenbank` (art, q, hersteller, material, drucker, limit).
+- HTTP:
+  - `GET /api/datenbank`
+  - `GET /api/datenbank/materialien`
+  - `GET /api/datenbank/drucker`
+  - `GET /api/datenbank/filamente`
+
+`POST /api/datenbank/filament-uebernehmen` ist nur für den Menschen, Agenten bekommen 403.
+
+**Projektkontext.** `GET /api/context` (MCP `kontext`) enthält jetzt `tests`. Das ist die Liste der ausführbaren Prüfungen mit Status, Messwert, Einheit und Grenze.
+
+**Geisto-Chat** (lokale Modelle). Diese Routen sind nur für die Oberfläche:
+
+- `GET /api/assistant/servers` erkennt lokale Server.
+- `POST /api/assistant/endpoint` setzt den Endpunkt, nur Loopback.
+- `POST /api/assistant {prompt, chat:true}` startet eine Chatrunde mit Verlauf.
+- `POST /api/assistant/chat/clear` leert den Verlauf.
+
+Diese Werkzeuge bekommt das Modell:
+
+- kontext, teil, befehle, pruefen
+- vorschlag_anlegen, vorschlag_vergleich
+- **bauen** (Befehle, Prüfungen, propose)
+- druckregeln, bibliothek, datenbank
+
+Annehmen, Einstellungen, Sperren, Profile und Druckstart sind nicht darunter.
+
+**Prüfungen.** `label` ist jetzt optional. Fehlt sie, gilt die Kennung als Bezeichnung.

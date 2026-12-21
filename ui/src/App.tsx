@@ -17,11 +17,13 @@ import { MirrorDialog, PatternDialog, ShellDialog, SweepLoftDialog } from "./com
 import { GeistoPanel } from "./components/Geisto";
 import { CHECK_COLORS, FEATURE_COLORS, PrintPanel, type PrintViewState } from "./components/Print";
 import { TestsPanel } from "./components/Druckplan";
+import { Pruefstand } from "./components/Pruefstand";
+import { DatenbankDialog } from "./components/Datenbank";
 
 type DialogState =
   | null | { t: "project"; mode: "open" | "new"; template?: string } | { t: "primitive"; kind: "box" | "cylinder" }
   | { t: "extrude" } | { t: "hole" } | { t: "edgeop"; op: "fillet" | "chamfer"; part: string; selector: any } | { t: "move" }
-  | { t: "dup" } | { t: "param" } | { t: "export" } | { t: "testfit" } | { t: "settings" } | { t: "notes"; pick?: Pick } | { t: "learning" } | { t: "refrepair" } | { t: "split" } | { t: "variant" } | { t: "versions" } | { t: "library" } | { t: "import" }
+  | { t: "dup" } | { t: "param" } | { t: "export" } | { t: "testfit" } | { t: "settings" } | { t: "notes"; pick?: Pick } | { t: "learning" } | { t: "refrepair" } | { t: "split" } | { t: "variant" } | { t: "versions" } | { t: "library" } | { t: "datenbank" } | { t: "import" }
   | { t: "pin"; pick: Pick } | { t: "palette" } | { t: "help" }
   | { t: "sketch"; edit?: { part: string; feature: string } | null; pick?: Pick | null }
   | { t: "shell"; pick?: Pick | null } | { t: "pattern" } | { t: "mirror" } | { t: "sweep" } | { t: "loft" };
@@ -39,6 +41,7 @@ export default function App() {
   const [report, setReport] = useState<any>(null);
   const [reportStale, setReportStale] = useState(true);
   const [reportOpen, setReportOpen] = useState(false);
+  const [standOpen, setStandOpen] = useState(false);
   const [pinStatus, setPinStatus] = useState<Record<string, any>>({});
   const [sel, setSel] = useState<Selection>({});
   const [failedRef, setFailedRef] = useState<Pending | null>(null);
@@ -507,6 +510,8 @@ export default function App() {
     { id: "variant", label: "Als Variante speichern", run: () => setDialog({ t: "variant" }), enabled: !!model },
     { id: "versions", label: "Versionen vergleichen / Teil übernehmen", run: () => setDialog({ t: "versions" }), enabled: !!model },
     { id: "library", label: "Bibliothek: Normteil/Kaufteil einfügen, Bestand, Tausch", run: () => setDialog({ t: "library" }), enabled: !!model },
+    { id: "datenbank", label: "Druckdatenbank: Materialien, Drucker, Filamente aller Hersteller", run: () => setDialog({ t: "datenbank" }) },
+    { id: "pruefstand", label: "Prüfstand: alle Prüfungen sichtbar in der 3D-Ansicht abspielen", run: () => setStandOpen(true), enabled: !!model },
     { id: "import", label: "Datei importieren (STEP, STL, 3MF, DXF)", run: () => setDialog({ t: "import" }), enabled: !!model },
     { id: "reload", label: "Externen Stand neu laden", run: async () => { try { const r = await api.post("/api/reload"); setInfo(r.changed ? "Externer Stand übernommen" : "Keine externe Änderung"); refresh(); } catch (e) { if (e instanceof ApiFailure) setErrors(e.errors); } } },
     { id: "screenshot", label: "Screenshot lokal speichern", run: saveScreenshot, enabled: !!model },
@@ -642,6 +647,7 @@ export default function App() {
             <span className="area-l">Drucken</span>
             <button data-testid="print" className={rightTab === "print" ? "on" : ""} onClick={() => { const on = rightTab !== "print"; setRightTab(on ? "print" : "props"); if (on) setMode("print"); }}>Drucken</button>
             <button data-testid="testfit" onClick={() => setDialog({ t: "testfit" })}>Spiel testen</button>
+            <button data-testid="datenbank" onClick={() => setDialog({ t: "datenbank" })} title="Materialien, Drucker und Filamente">Datenbank</button>
           </div>
         </div>
       </div>
@@ -659,6 +665,11 @@ export default function App() {
         </div>
         <div className="center">
           <div className="viewer" ref={viewerEl} data-testid="viewer" />
+          <div className="hud-frame" aria-hidden="true"><i className="c tl" /><i className="c tr" /><i className="c bl" /><i className="c br" /></div>
+          {model && !standOpen && <button className="hud-launch" data-testid="pruefstand-open" onClick={() => setStandOpen(true)} title="Alle Prüfungen sichtbar abspielen">
+            <span className="hl-ring" aria-hidden="true" />Prüfstand<small>{(model.tests ?? []).length} Prüfung{(model.tests ?? []).length === 1 ? "" : "en"}</small></button>}
+          {model && <Pruefstand open={standOpen} onClose={() => setStandOpen(false)} model={model} viewer={viewer.current} onAssemblyMode={() => setMode("assembly")}
+            onReport={(r) => { setReport(r); setReportStale(false); }} />}
           {buildFail && build && <div className="view-stale" data-testid="view-stale" role="status">
             <b>Ansicht zeigt den letzten gültigen Stand</b> ({build.revision}) – die Berechnung von {buildFail.revision} ist gescheitert: {buildFail.message}
             <button data-testid="view-retry" onClick={() => refresh()}>Erneut berechnen</button>
@@ -806,6 +817,7 @@ export default function App() {
         onMark={(pt) => viewer.current?.setMarker(pt as any, pt as any, false)} />}
       {dialog?.t === "variant" && <VariantDialog onClose={() => setDialog(null)} />}
       {dialog?.t === "versions" && <VersionsDialog commit={commit} onClose={() => setDialog(null)} />}
+      {dialog?.t === "datenbank" && <DatenbankDialog onClose={() => setDialog(null)} />}
       {dialog?.t === "library" && model && <LibraryDialog model={model} selectedPart={sel.part} commit={commit} onClose={() => setDialog(null)} />}
       {dialog?.t === "import" && model && <ImportDialog model={model} commit={commit} onClose={() => setDialog(null)} />}
       {dialog?.t === "pin" && <PinDialog onClose={() => setDialog(null)} onSave={async (c) => {

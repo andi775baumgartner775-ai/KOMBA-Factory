@@ -494,6 +494,8 @@
           "type": "string"
         },
         "label": {
+          "default": "",
+          "description": "Bezeichnung; leer = Kennung",
           "maxLength": 200,
           "title": "Label",
           "type": "string"
@@ -713,7 +715,6 @@
       },
       "required": [
         "id",
-        "label",
         "type"
       ],
       "title": "GeoTest",

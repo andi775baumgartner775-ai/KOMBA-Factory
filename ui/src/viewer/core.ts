@@ -123,7 +123,7 @@ export class ViewerCore {
     this.camera.up.set(0, 0, 1);
     this.camera.position.set(180, -160, 140);
     this.camera.lookAt(this.pivot);
-    this.scene.add(new THREE.HemisphereLight(0xffffff, 0x8899aa, 1.6));
+    this.scene.add(new THREE.HemisphereLight(0xe4f4ff, 0x14304c, 1.7));
     const d1 = new THREE.DirectionalLight(0xffffff, 1.4);
     d1.position.set(1, -2, 3);
     this.camera.add(d1);
@@ -157,9 +157,9 @@ export class ViewerCore {
       const c = document.createElement("canvas");
       c.width = c.height = 128;
       const ctx = c.getContext("2d")!;
-      ctx.fillStyle = "#eef0f3"; ctx.fillRect(0, 0, 128, 128);
-      ctx.strokeStyle = "#8a93a0"; ctx.lineWidth = 6; ctx.strokeRect(3, 3, 122, 122);
-      ctx.fillStyle = "#1d2430"; ctx.font = "bold 30px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillStyle = "#0a1a2e"; ctx.fillRect(0, 0, 128, 128);
+      ctx.strokeStyle = "#5fd4ff"; ctx.lineWidth = 4; ctx.strokeRect(4, 4, 120, 120);
+      ctx.fillStyle = "#bfeeff"; ctx.font = "600 28px Bahnschrift, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
       ctx.fillText(t, 64, 66);
       return new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c) });
     });
@@ -211,6 +211,49 @@ export class ViewerCore {
     });
   }
 
+  // ---------------------------------------------------------------- Prüfstand-HUD (nur Darstellung)
+  private halo = new Map<string, number>();
+  private scanMesh: THREE.Mesh | null = null;
+  private scanEdge: THREE.LineLoop | null = null;
+
+  /** Teile leuchten lassen (z. B. geprüftes Paar, Kollision); null = alles zurück. */
+  setHalo(map: Record<string, number> | null) {
+    this.halo = new Map(Object.entries(map ?? {}));
+    for (const [id, po] of this.parts) {
+      const mat = po.mesh.material as THREE.MeshStandardMaterial;
+      const h = this.halo.get(id);
+      if (h != null) mat.emissive.set(h);
+      else if (!po.group.userData.kfFailed) mat.emissive.set(0x000000);
+    }
+    this.requestRender();
+  }
+
+  /** Scan-Ebene, die durch das Modell fährt (t 0…1 von unten nach oben); null blendet sie aus. */
+  setScan(t: number | null, color = 0x5fd4ff) {
+    if (t == null) {
+      if (this.scanMesh) { this.scene.remove(this.scanMesh, this.scanEdge!); this.scanMesh.geometry.dispose(); this.scanEdge!.geometry.dispose(); this.scanMesh = null; this.scanEdge = null; }
+      this.requestRender();
+      return;
+    }
+    const b = this.bounds(true);
+    if (b.isEmpty()) return;
+    const size = b.getSize(new THREE.Vector3());
+    const c = b.getCenter(new THREE.Vector3());
+    const w = size.x * 1.25 + 6, h = size.y * 1.25 + 6;
+    if (!this.scanMesh) {
+      this.scanMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
+      const pts = [new THREE.Vector3(-.5, -.5, 0), new THREE.Vector3(.5, -.5, 0), new THREE.Vector3(.5, .5, 0), new THREE.Vector3(-.5, .5, 0)];
+      this.scanEdge = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.9 }));
+      this.scanMesh.renderOrder = 5; this.scanEdge.renderOrder = 6;
+      this.scene.add(this.scanMesh, this.scanEdge);
+    }
+    (this.scanMesh.material as THREE.MeshBasicMaterial).color.set(color);
+    (this.scanEdge!.material as THREE.LineBasicMaterial).color.set(color);
+    const z = b.min.z + size.z * Math.min(1, Math.max(0, t));
+    for (const o of [this.scanMesh, this.scanEdge!]) { o.position.set(c.x, c.y, z); o.scale.set(w, h, 1); }
+    this.requestRender();
+  }
+
   dispose() {
     this.themeQuery.removeEventListener("change", this.onTheme);
     cancelAnimationFrame(this.raf);
@@ -227,9 +270,16 @@ export class ViewerCore {
     this.renderer.domElement.style.width = w + "px";
     this.renderer.domElement.style.height = h + "px";
     this.camera.aspect = w / h;
+    // Seitenleiste über der Ansicht (Prüfstand): Bildmitte in den freien Bereich verschieben
+    if (this.insetRight > 0 && this.insetRight < w * 0.8) this.camera.setViewOffset(w, h, this.insetRight / 2, 0, w, h);
+    else this.camera.clearViewOffset();
     this.camera.updateProjectionMatrix();
     this.requestRender();
   }
+
+  private insetRight = 0;
+  /** Rechts verdeckte Breite in Pixeln (0 = keine); verschiebt nur die Darstellung, nicht das Modell. */
+  setInset(px: number) { if (Math.abs(px - this.insetRight) > 1) { this.insetRight = Math.max(0, px); this.resize(); } }
 
   private render() {
     const r = this.renderer;
@@ -417,7 +467,8 @@ export class ViewerCore {
         const mat = po.mesh.material as THREE.MeshStandardMaterial;
         mat.color.set(failed ? "#d9534f" : this.display.neutral ? "#b9bdc3" : pv.color);
         po.edges.visible = this.display.edges || reference;
-        mat.emissive.set(failed ? 0x400000 : opt.highlight.has(pv.id) ? 0x7a5500 : 0x000000);
+        const halo = this.halo.get(pv.id);
+        mat.emissive.set(failed ? 0x400000 : halo != null ? halo : opt.highlight.has(pv.id) ? 0x7a5500 : 0x000000);
         po.group.userData.kfFailed = failed;
         po.group.userData.kfHidden = opt.hidden.has(pv.id);
         po.group.visible = !opt.hidden.has(pv.id) && !this.layerGroup;

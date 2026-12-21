@@ -254,3 +254,50 @@ unabhängig zurückgelesen und geprüft.
 
 Fehler und Abhilfen stehen in [TROUBLESHOOTING.md](TROUBLESHOOTING.md), die Wiederherstellung in
 [WIEDERHERSTELLUNG.md](WIEDERHERSTELLUNG.md).
+
+## Version 0.5: Leitstand, Prüfstand, Chat, Druckdatenbank
+
+**Oberfläche „Leitstand“.** Die Oberfläche ist dunkel und technisch gehalten. Die Farben haben feste Bedeutungen:
+
+| Farbe | Bedeutung |
+|---|---|
+| Cyan | Messung und Maschine |
+| Bernstein | Geisto, also die KI |
+| Grün | bestanden |
+| Rot | Fehler |
+
+Messwerte stehen in Bahnschrift, einer Normschrift nach DIN 1451. Wer im System „Bewegung reduzieren“ eingestellt hat, sieht keine Animationen.
+
+**Prüfstand** (Knopf oben links in der 3D-Ansicht oder Befehlspalette S → „Prüfstand“). Er spielt alle ausführbaren Prüfungen sichtbar ab:
+
+1. Eine Scan-Ebene fährt durch das Modell, während der Dienst prüft.
+2. Danach kommt jede Prüfung einzeln dran. Die beteiligten Teile leuchten, und der Messwert läuft auf seinen Wert.
+3. Bei Hub- und Wegprüfungen fährt das Gelenk den ganzen Weg in der Ansicht ab.
+4. Eine Kollision wird rot markiert. Der Fortschrittsbalken zeigt die Stelle.
+5. Der Ring zeigt am Ende, wie viele Prüfungen bestanden sind.
+
+Alle Zahlen kommen aus dem Prüfbericht und der Kinematik des Dienstes. Die Animation rechnet selbst nichts. Mit ↻ spielst du die Prüfungen erneut ab, mit × schließt du den Prüfstand.
+
+**Druckdatenbank** (oben „Datenbank“ oder S → „Druckdatenbank“). Sie hat drei Reiter:
+
+- **Filamente:** 29 Hersteller, z. B. Prusament, Extrudr, Polymaker, eSUN, SUNLU, Overture, Fillamentum, Fiberlogy, colorFabb, Formfutura, Spectrum, BASF, NinjaTek und Bambu.
+- **Drucker:** über 200 Drucker, davon 206 mit Slicer-Profil der lokalen Engine.
+- **Materialien:** 38 Materialien mit Richtwerten (Festigkeit, Wärme, Schwindung, Temperaturen, Kammer, Trocknen, Abrasivität).
+
+Wählst du einen Drucker, zeigt jede Filamentzeile, ob es geeignet ist (z. B. „ABS ohne Gehäuse: Warnung“) und welcher Profilweg gilt. Mit „Profil für … anlegen“ entsteht ein eigenes Engine-Profil. Es erbt das passende Generic-Profil und übernimmt die Herstellerwerte. Das ist immer eine bewusste Handlung, Agenten dürfen das nicht. Unbelegte Werte stehen als „–“ da und werden gemessen.
+
+**Chat mit lokalen Modellen** (Reiter Geisto, Modus „Assistiert“):
+
+- **Server suchen** prüft LM Studio (1234), Ollama (11434), llama.cpp (8080), Jan (1337), KoboldCpp (5001), vLLM (8000), text-generation-webui (5000) und LocalAI (8081). Gefundene Server sind ein Klick.
+- **Endpunkt:** Hier kannst du jede Adresse eintragen, solange sie auf `127.0.0.1` oder `localhost` zeigt. Andere Adressen lehnt die App ab.
+- **Modell:** freies Eingabefeld mit Vorschlägen. „Werkzeugtest“ prüft, ob das Modell Werkzeuge richtig aufruft.
+- **Chat:** Enter sendet, Umschalt+Enter macht eine neue Zeile. Der Verlauf bleibt bis „Verlauf leeren“ oder bis zum Projektwechsel.
+
+Geisto kann pro Runde Folgendes tun:
+
+- das Projekt lesen
+- bauen und prüfen (`bauen`)
+- Druckregeln, Bibliothek und Datenbank lesen
+- Vorschläge anlegen
+
+Übernehmen kannst nur du, über „Vorschlag … ansehen“.

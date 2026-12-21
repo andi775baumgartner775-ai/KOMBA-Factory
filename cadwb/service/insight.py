@@ -70,6 +70,11 @@ def context(project: Any, model: Model, build: dict[str, Any], report: dict[str,
     }
     if report is not None:
         out["check_summary"] = report["summary"]
+    if model.tests:
+        res = {c.get("test"): c for c in (report or {}).get("checks", []) if c.get("test")}
+        out["tests"] = [{"id": t.id, "label": t.label or t.id, "type": t.type, "hard": t.hard,
+                         **{k: res[t.id][k] for k in ("status", "value", "unit", "limit") if t.id in res and k in res[t.id]}}
+                        for t in model.tests]
         out["check_blocking"] = report["blocking"]
     if proposal is not None:
         out["proposal"] = {"id": proposal["id"], "status": proposal["status"], "base_revision": proposal["base_revision"],

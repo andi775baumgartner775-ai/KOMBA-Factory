@@ -80,6 +80,9 @@ class State:
             self.slices = SliceJobs()
             self.plans.cancel()
             self.plans = PlanJobs()
+            if old is not None and old.root != newp.root:
+                self.assistant.cancel()
+                self.assistant.chat = []  # Chatverlauf gehört zum Projekt
             self.ui_selection = {}  # Ergebnisse gehören zum Projekt, nie projektübergreifend
             if old is not None:
                 old.close()
@@ -1530,8 +1533,31 @@ def create_app(state: State) -> FastAPI:
                 note["cursor"] = cur  # B-02: Stelle unter dem Mauszeiger (Leertaste), nur Daten
             factory = state.assistant_backend or (lambda: _SelfBackend(state.port, state.cli_token))
             return state.assistant.start(factory, state.llm_endpoint, str(model), str(b.get("prompt", ""))[:2000], note, auftrag=auftrag,
-                                         precheck=lambda a: AU.precheck(p.require_model(), AU.parse_auftrag(a)))
+                                         precheck=lambda a: AU.precheck(p.require_model(), AU.parse_auftrag(a)),
+                                         chat=bool(b.get("chat")) and auftrag is None)
         return handle(request, fn, ui_only=True)
+
+    @app.get("/api/assistant/servers")
+    def get_assistant_servers(request: Request) -> JSONResponse:
+        """Lokale Modellserver erkennen (LM Studio, Ollama, llama.cpp, Jan, …); nur Loopback, startet nichts."""
+        from ..ai.assistant import discover_servers
+        return handle(request, lambda: {"servers": discover_servers([state.llm_endpoint]), "endpoint": state.llm_endpoint}, ui_only=True)
+
+    @app.post("/api/assistant/endpoint")
+    async def post_assistant_endpoint(request: Request) -> JSONResponse:
+        b = await _safe_body(request)
+        if isinstance(b, JSONResponse):
+            return b
+
+        def fn() -> Any:
+            from ..ai.assistant import check_endpoint
+            state.llm_endpoint = check_endpoint(str(b.get("endpoint", "")))
+            return {"endpoint": state.llm_endpoint}
+        return handle(request, fn, ui_only=True)
+
+    @app.post("/api/assistant/chat/clear")
+    def clear_assistant_chat(request: Request) -> JSONResponse:
+        return handle(request, lambda: state.assistant.clear_chat(), ui_only=True)
 
     @app.post("/api/assistant/cancel")
     def cancel_assistant(request: Request) -> JSONResponse:

@@ -3,7 +3,8 @@
 // Autonom (Auftrag in eigener Arbeitskopie mit Grenzen, Pause, Abbruch, Varianten).
 // Ergebnis sind ausschließlich Vorschläge; die Annahme bleibt beim Menschen.
 import { SpeechInput } from "./Speech";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Markdown } from "./Markdown";
 import { api, ApiFailure, type ApiError } from "../api";
 import { Errors } from "./Project";
 import { NumField } from "./Fields";
@@ -140,7 +141,7 @@ export function GeistoPanel(props: { onShowProposal: (id: string) => void; model
     try { await api.post("/api/assistant", { ...body, model: model || undefined }); await load(false); }
     catch (e) { if (e instanceof ApiFailure) setErrors(e.errors); }
   };
-  useEffect(() => { if (props.quick && props.quick.prompt.trim()) start({ prompt: props.quick.prompt, cursor: props.quick.cursor }); }, [props.quick?.n]);
+  useEffect(() => { if (props.quick && props.quick.prompt.trim()) start({ prompt: props.quick.prompt, cursor: props.quick.cursor, chat: true }); }, [props.quick?.n]);
   const job = info?.job;
   const ctx = props.context;
   const gstate: GeistoState = props.mode === "manuell" ? "aus" : job?.state === "läuft" ? "beschaeftigt"
@@ -153,45 +154,18 @@ export function GeistoPanel(props: { onShowProposal: (id: string) => void; model
         <span className="tabs">{(["manuell", "assistiert", "autonom"] as GeistoMode[]).map((m) => <button key={m} data-testid={`geisto-mode-${m}`} className={props.mode === m ? "on" : ""} onClick={() => props.setMode(m)}>{m[0].toUpperCase() + m.slice(1)}</button>)}</span></div>
       <div className="pad small">
         {props.mode === "manuell" ? <div data-testid="geisto-manual-mode">Modus <b>Manuell</b>: keine KI aktiv. Alle Funktionen sind über Werkzeuge, Befehle (S) und Dialoge bedienbar.</div> : <>
-          {info == null ? "prüfe lokales Modell…" : info.reachable ? (
-            <div data-testid="geisto-ready">Lokales Modell erreichbar ({info.endpoint}).
-              <div className="row" style={{ padding: "4px 0" }}><label>Modell</label>
-                <select value={model} onChange={(e) => setModel(e.target.value)} data-testid="geisto-model">
-                  {info.models.map((m: any) => <option key={m.id} value={m.id}>{m.id}{info.tool_probes?.[m.id] ? ` – ${info.tool_probes[m.id].verdict}` : ""}</option>)}</select></div>
-              <div className="small">
-                <button className="mini" data-testid="geisto-toolprobe" disabled={probing || !model} onClick={async () => {
-                  setProbing(true); setErrors([]);
-                  try { const d = await api.get<any>(`/api/assistant?probe=1&tools=1&model=${encodeURIComponent(model)}`); setInfo((old: any) => ({ ...old, ...d })); }
-                  catch (e) { if (e instanceof ApiFailure) setErrors(e.errors); } finally { setProbing(false); }
-                }}>{probing ? "prüfe Werkzeugfähigkeit… (Modell lädt ggf.)" : "Werkzeugfähigkeit prüfen"}</button>
-                {info.tool_probes?.[model] && <span data-testid="geisto-toolprobe-result" className={info.tool_probes[model].correct ? "good" : "bad"}>
-                  {" "}{info.tool_probes[model].verdict} ({fmtS(info.tool_probes[model].seconds)} s){info.tool_probes[model].correct ? "" : " – für Geisto ungeeignet"}</span>}
-              </div>
-            </div>
-          ) : info.reachable === false ? (
-            <div className="warnbox" data-testid="geisto-manual">
-              <b>Kein lokales Modell erreichbar</b> – alle Funktionen bleiben ohne KI nutzbar (Modus Manuell).
-              Für Geisto ein lokales Modell starten (z. B. LM Studio: <code>lms server start</code>, Modell laden) und neu prüfen.
-              <div><button className="mini" onClick={() => load(true)}>neu prüfen</button></div>
-            </div>
-          ) : null}
+          <ConnBar info={info} model={model} setModel={setModel} reload={load} setInfo={setInfo} setErrors={setErrors} probing={probing} setProbing={setProbing} />
           <p className="muted">Geisto arbeitet mit Agentenrechten: lesen, prüfen, Vorschläge anlegen. Übernehmen kannst nur du. Keine Cloud, kein Schlüssel.</p>
-          {props.mode === "assistiert" && <>
-            <div className="muted" data-testid="geisto-context">Kontext: {ctx.part ? <>Teil <b>{ctx.part}</b>{ctx.feature ? `, Schritt ${ctx.feature}` : ""}{ctx.entity ? `, ${ctx.entity}` : ""}{ctx.extra ? ` + ${ctx.extra} weitere (Strg+Klick)` : ""}</> : ctx.pin ? <>Pin {ctx.pin}</> : "keine Auswahl"} · Leertaste über dem Modell: Bitte genau an dieser Stelle</div>
-            <textarea rows={4} data-testid="geisto-prompt" placeholder="z. B. Mach das Gehäuse 90 mm breit und prüfe den Deckel." value={prompt}
-              onChange={(e) => setPrompt(e.target.value)} disabled={running} />
-            <SpeechInput disabled={running} onAccept={(t) => setPrompt((p) => (p.trim() ? p.trimEnd() + " " : "") + t)} />
-            <div className="btnrow" style={{ padding: "6px 0" }}>
-              <button className="primary" data-testid="geisto-start" disabled={!info?.reachable || running || !prompt.trim()} onClick={() => start({ prompt })}>Vorschlag erarbeiten</button>
-            </div>
-          </>}
+          {props.mode === "assistiert" && <ChatWindow job={job} running={running} ctx={ctx} prompt={prompt} setPrompt={setPrompt} reachable={!!info?.reachable}
+            send={(t) => start({ prompt: t, chat: true })} onShowProposal={props.onShowProposal}
+            clear={async () => { try { await api.post("/api/assistant/chat/clear"); await load(false); } catch (e) { if (e instanceof ApiFailure) setErrors(e.errors); } }} />}
           {props.mode === "autonom" && <AuftragForm model={props.model} disabled={running} onStart={(a) => start({ prompt: "", auftrag: a })} />}
           {running && <div className="btnrow" style={{ padding: "4px 0" }}>
             {job.state === "läuft" ? <button data-testid="geisto-pause" onClick={async () => { await api.post("/api/assistant/pause", { pause: true }); load(false); }}>Pause</button>
               : <button data-testid="geisto-resume" onClick={async () => { await api.post("/api/assistant/pause", { pause: false }); load(false); }}>Fortsetzen</button>}
             <button data-testid="geisto-cancel" onClick={async () => { await api.post("/api/assistant/cancel"); load(false); }}>Abbrechen</button></div>}
           <Errors errors={errors} />
-          {job && job.state !== "bereit" && (
+          {job && job.state !== "bereit" && !(job.mode === "chat" && props.mode === "assistiert") && (
             <div data-testid="geisto-job">
               <div>Status: <b data-testid="geisto-state">{job.state}</b>{job.mode ? ` · ${job.mode}` : ""}{job.session ? ` · Sitzung ${job.session}` : ""}{job.seconds != null ? ` · ${job.seconds} s` : ""}{job.model ? ` · ${job.model}` : ""}</div>
               {job.state === "konflikt" && job.precheck && <Precheck pre={job.precheck} />}
@@ -215,3 +189,114 @@ export function GeistoPanel(props: { onShowProposal: (id: string) => void; model
 }
 
 function fmtS(x: number | undefined): string { return x == null ? "?" : x.toFixed(1).replace(".", ","); }
+
+const KNOWN_HINT = "LM Studio 1234 · Ollama 11434 · llama.cpp 8080 · Jan 1337 · KoboldCpp 5001 · vLLM 8000";
+
+/** Verbindung zum lokalen Modell: erkannte Server, freier Endpunkt (nur 127.0.0.1/localhost), Modellname mit Vorschlägen. */
+function ConnBar(props: { info: any; model: string; setModel: (m: string) => void; reload: (probe?: boolean) => Promise<void>; setInfo: (f: any) => void;
+  setErrors: (e: ApiError[]) => void; probing: boolean; setProbing: (b: boolean) => void }) {
+  const { info, model } = props;
+  const [servers, setServers] = useState<any[] | null>(null);
+  const [scanning, setScanning] = useState(false);
+  const [ep, setEp] = useState("");
+  useEffect(() => { if (info?.endpoint && !ep) setEp(info.endpoint); }, [info?.endpoint]);
+  const scan = async () => {
+    setScanning(true);
+    try { const d = await api.get<any>("/api/assistant/servers"); setServers(d.servers); } catch (e) { if (e instanceof ApiFailure) props.setErrors(e.errors); }
+    finally { setScanning(false); }
+  };
+  useEffect(() => { scan(); }, []);
+  const use = async (endpoint: string, first?: string) => {
+    props.setErrors([]);
+    try { await api.post("/api/assistant/endpoint", { endpoint }); setEp(endpoint); if (first) props.setModel(first); else props.setModel(""); await props.reload(true); }
+    catch (e) { if (e instanceof ApiFailure) props.setErrors(e.errors); }
+  };
+  const live = (servers ?? []).filter((x) => x.reachable);
+  return (
+    <div className="conn" data-testid="geisto-conn">
+      <div className="conn-row">
+        <span className={`conn-dot ${info?.reachable ? "on" : info?.reachable === false ? "off" : ""}`} aria-hidden="true" />
+        <b>Lokales Modell</b>
+        <span className="muted">{info == null ? "prüfe…" : info.reachable ? `verbunden · ${info.models.length} Modell${info.models.length === 1 ? "" : "e"}` : "nicht erreichbar"}</span>
+        <span className="grow" />
+        <button className="mini" data-testid="geisto-scan" disabled={scanning} onClick={scan}>{scanning ? "suche…" : "Server suchen"}</button>
+      </div>
+      {servers && <div className="conn-servers" data-testid="geisto-servers">
+        {live.length === 0 && <span className="muted">Kein lokaler Server gefunden ({KNOWN_HINT}). Ohne KI bleibt alles manuell bedienbar.</span>}
+        {live.map((x) => <button key={x.endpoint} className={`srv ${x.endpoint === info?.endpoint ? "on" : ""}`} data-testid={`geisto-srv-${x.label}`} title={x.endpoint}
+          onClick={() => use(x.endpoint, x.models[0])}><span className="conn-dot on" />{x.label}<small>{x.models.length} Modell{x.models.length === 1 ? "" : "e"}</small></button>)}
+      </div>}
+      <div className="conn-row">
+        <label className="muted" htmlFor="geisto-ep">Endpunkt</label>
+        <input id="geisto-ep" data-testid="geisto-endpoint" className="grow" value={ep} spellCheck={false} onChange={(e) => setEp(e.target.value)}
+          onKeyDown={(e) => { if (e.key === "Enter") use(ep.trim()); }} placeholder="http://127.0.0.1:1234/v1" />
+        <button className="mini" data-testid="geisto-connect" disabled={!ep.trim()} onClick={() => use(ep.trim())}>verbinden</button>
+      </div>
+      {info?.reachable && <div className="conn-row">
+        <label className="muted" htmlFor="geisto-model">Modell</label>
+        <input id="geisto-model" data-testid="geisto-model" className="grow" list="geisto-models" value={model} spellCheck={false}
+          onChange={(e) => props.setModel(e.target.value)} placeholder="Modellname" />
+        <datalist id="geisto-models">{info.models.map((m: any) => <option key={m.id} value={m.id}>{info.tool_probes?.[m.id]?.verdict ?? ""}</option>)}</datalist>
+        <button className="mini" data-testid="geisto-toolprobe" disabled={props.probing || !model} title="Prüft, ob das Modell Werkzeuge richtig aufruft" onClick={async () => {
+          props.setProbing(true); props.setErrors([]);
+          try { const d = await api.get<any>(`/api/assistant?probe=1&tools=1&model=${encodeURIComponent(model)}`); props.setInfo((old: any) => ({ ...old, ...d })); }
+          catch (e) { if (e instanceof ApiFailure) props.setErrors(e.errors); } finally { props.setProbing(false); }
+        }}>{props.probing ? "teste…" : "Werkzeugtest"}</button>
+      </div>}
+      {info?.tool_probes?.[model] && <div data-testid="geisto-toolprobe-result" className={`conn-probe ${info.tool_probes[model].correct ? "good" : "bad"}`}>
+        {info.tool_probes[model].verdict} ({fmtS(info.tool_probes[model].seconds)} s){info.tool_probes[model].correct ? "" : " – für Geisto ungeeignet"}</div>}
+    </div>
+  );
+}
+
+const TOOL_TEXT: Record<string, string> = { kontext: "Projekt gelesen", teil: "Teil untersucht", befehle: "Befehle gelesen", pruefen: "Prüfbericht gelesen",
+  vorschlag_anlegen: "Vorschlag angelegt", vorschlag_vergleich: "Vorschlag verglichen", bauen: "gebaut und geprüft", druckregeln: "Druckregeln gelesen",
+  bibliothek: "Bibliothek durchsucht", datenbank: "Datenbank gelesen" };
+
+/** Chatfenster: Verlauf mit dem lokalen Modell. Jede Runde arbeitet mit Agentenrechten und endet höchstens in Vorschlägen. */
+function ChatWindow(props: { job: any; running: boolean; ctx: GeistoContext; prompt: string; setPrompt: (s: string) => void; reachable: boolean;
+  send: (t: string) => void; clear: () => void; onShowProposal: (id: string) => void }) {
+  const chat: any[] = props.job?.chat ?? [];
+  const end = useRef<HTMLDivElement | null>(null);
+  const live = props.running && props.job?.mode === "chat" ? (props.job.log ?? []).filter((e: any) => e.type === "werkzeug") : [];
+  useEffect(() => { end.current?.scrollIntoView({ block: "end", behavior: "smooth" }); }, [chat.length, live.length, props.running]);
+  const go = () => { const t = props.prompt.trim(); if (t && props.reachable && !props.running) { props.send(t); props.setPrompt(""); } };
+  const ctx = props.ctx;
+  return (
+    <div className="chat" data-testid="geisto-chat">
+      <div className="chat-log" role="log" aria-live="polite">
+        {chat.length === 0 && !props.running && <div className="chat-empty">
+          <b>Sag Geisto, was entstehen soll.</b>
+          <div>Zum Beispiel: „Bau einen Halter für ein 18650-Akku mit Schnapphaken“ oder „Prüfe, ob der Deckel noch 0,2 mm Spiel hat“.</div>
+          <div className="muted">Geisto baut und prüft in einer Arbeitskopie und legt höchstens Vorschläge an. Übernehmen kannst nur du.</div>
+        </div>}
+        {chat.map((t, i) => <div key={i} className={`msg ${t.role} ${t.state === "fehler" ? "err" : ""}`} data-testid={`chat-msg-${i}`}>
+          {t.role === "user" ? <div className="msg-b">{t.content}</div> : <div className="msg-b">
+            <Markdown text={t.content || (t.proposals?.length ? "Vorschlag angelegt." : "(keine Antwort)")} />
+            {(t.tools?.length > 0 || t.seconds != null) && <div className="msg-meta">{Array.from(new Set<string>(t.tools ?? [])).map((x) => <span key={x} className="tool">{TOOL_TEXT[x] ?? x}</span>)}
+              {t.seconds != null && <span className="muted">{fmtS(t.seconds)} s{t.model ? ` · ${t.model}` : ""}</span>}</div>}
+            {(t.proposals ?? []).map((id: string) => <button key={id} className="primary prop-btn" data-testid={`geisto-prop-${id}`} onClick={() => props.onShowProposal(id)}>Vorschlag {id} ansehen</button>)}
+          </div>}
+        </div>)}
+        {props.running && props.job?.mode === "chat" && <div className="msg assistant working" data-testid="geisto-working">
+          <div className="msg-b"><span className="think" aria-hidden="true"><i /><i /><i /></span> Geisto arbeitet
+            {live.length > 0 && <ol className="chat-tools">{live.map((e: any, i: number) => <li key={i} className={e.ok ? "" : "bad"}>{TOOL_TEXT[e.name] ?? e.name}{e.ok ? "" : `: ${(e.errors ?? []).join("; ")}`}</li>)}</ol>}</div>
+        </div>}
+        {props.job?.state === "fehler" && props.job?.mode === "chat" && <Errors errors={props.job.errors ?? []} />}
+        <div ref={end} />
+      </div>
+      <div className="chat-ctx muted" data-testid="geisto-context">{ctx.part ? <>Bezug: Teil <b>{ctx.part}</b>{ctx.feature ? `, Schritt ${ctx.feature}` : ""}{ctx.entity ? `, ${ctx.entity}` : ""}{ctx.extra ? ` + ${ctx.extra} weitere` : ""}</> : ctx.pin ? <>Bezug: Pin {ctx.pin}</> : "Kein Bezug gewählt"} · Leertaste über dem Modell fragt genau dort</div>
+      <div className="chat-in">
+        <textarea rows={3} data-testid="geisto-prompt" placeholder={props.reachable ? "Nachricht an Geisto (Enter sendet, Umschalt+Enter neue Zeile)" : "Erst ein lokales Modell verbinden"}
+          value={props.prompt} disabled={props.running} onChange={(e) => props.setPrompt(e.target.value)}
+          onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); go(); } }} />
+        <div className="chat-btns">
+          <SpeechInput disabled={props.running} onAccept={(t) => props.setPrompt((props.prompt.trim() ? props.prompt.trimEnd() + " " : "") + t)} />
+          <span className="grow" />
+          {chat.length > 0 && <button className="mini" data-testid="geisto-clear" disabled={props.running} onClick={props.clear}>Verlauf leeren</button>}
+          <button className="primary" data-testid="geisto-start" disabled={!props.reachable || props.running || !props.prompt.trim()} onClick={go}>Senden</button>
+        </div>
+      </div>
+    </div>
+  );
+}

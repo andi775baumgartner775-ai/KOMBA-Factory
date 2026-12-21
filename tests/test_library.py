@@ -34,12 +34,13 @@ def insert(m, lib, item, pid, variant=None, measured=None):
 # ---------------------------------------------------------------- C-01, C-02, C-07
 
 def test_start_data_searchable_with_source_license_and_status(lib):
-    cats = {i["category"] for i in lib.search()}
-    assert cats == {"normteil", "elektronik", "antrieb", "lager", "verbinder", "mechanismus"}
+    cats = {i["category"] for i in lib.search(limit=10000)}
+    assert cats == {"normteil", "elektronik", "antrieb", "lager", "verbinder", "mechanismus", "magnet", "energie", "dichtung", "alltag"}
     assert [i["id"] for i in lib.search("608")] == ["lager_608"]
-    assert {i["id"] for i in lib.search("m3 schraube")} == {"iso4762_m3"}
+    hits = {i["id"] for i in lib.search("m3 schraube")}
+    assert "iso4762_m3" in hits and all(h.endswith("_m3") for h in hits)
     assert lib.search(category="antrieb") and all(i["category"] == "antrieb" for i in lib.search(category="antrieb"))
-    for it in (lib.get(x["id"]) for x in lib.search()):
+    for it in (lib.get(x["id"]) for x in lib.search(limit=10000)):
         assert it.source and it.license and it.version
         for k, v in it.values.items():
             assert v.status in ("bestätigt", "unbekannt") and v.source, (it.id, k)

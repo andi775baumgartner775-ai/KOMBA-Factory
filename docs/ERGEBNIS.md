@@ -238,3 +238,100 @@ beides wieder entladen bzw. beendet. Das entspricht dem Zustand vor der Arbeit.
 ## Realtest: Bauteil mit und ohne App
 
 Siehe `Nachweise/realtest/BERICHT.md`. Gleiche Geometrie in beiden Läufen. Ohne App zuerst schneller (40 s gegen 127 s), mit App nach zwei Verbesserungen 24 s, dazu Bild, Prüfbericht und ein bearbeitbares Projekt.
+
+## Version 0.5.0 (2026-12-21): Datenbanken, Leitstand-Oberfläche, Chat mit lokalen Modellen
+
+### Gebaut
+
+**Bauteilbibliothek: 260 Einträge (vorher 37).**
+
+- Schrauben: ISO 4762, 7380, 10642, 4017, 4026.
+- Muttern, Scheiben, Stifte und Gewindestangen: ISO 4032, 4035, 7089, 7093, 8734; DIN 985, 562, 976.
+- Lager:
+  - Rillenkugellager der Reihen 68x/69x/62x/60xx/62xx/68xx/69xx/MR
+  - Axiallager
+  - LM-Linearlager
+- Antriebsteile:
+  - Wellen
+  - Trapezspindeln
+  - GT2-Räder
+  - MGN-Schienen
+  - Alu-Profile
+- Antriebe: NEMA 8/11/14 und Servos.
+- Elektronik:
+  - Raspberry Pi 5, 3B+, Zero 2 W
+  - Arduino Uno, Nano, Mega
+  - Lüfter
+  - LEDs
+  - Taster
+- Energie: Batterien nach IEC, Knopfzellen, Zellen 18650 und 21700.
+- Weitere: Magnete, Minen, Gewindeeinsätze, O-Ringe.
+- Werte, die vom Hersteller abhängen, bleiben „unbekannt“ und werden gemessen.
+
+**Druckprofile aller Engine-Hersteller.**
+
+- Hersteller: Bambu, Prusa, Creality, Elegoo, Anycubic, Qidi, Voron, Anker, Geeetech, Tronxy, Vivedino, Voxelab.
+- Umfang: 206 Maschinen, 612 Prozesse, 2284 Filamentprofile.
+- Echt geschnitten auf Creality K1, Prusa MK3S, Elegoo Neptune 4 Pro, Qidi X-Plus 4 und Anycubic Kobra 2.
+
+**Filamentdatenbank: 202 Einträge von 29 Herstellern.** Dazu gehören Prusament, Extrudr, Polymaker, eSUN, SUNLU, Overture, Fillamentum, Fiberlogy, das Filament, colorFabb, Formfutura, Spectrum, BASF, NinjaTek und weitere.
+
+- Eignungsprüfung je Drucker.
+- „Profil anlegen“ leitet ein eigenes Engine-Profil vom passenden Generic-Profil ab. Das darf nur der Mensch.
+
+**Druckerspezifikationen: 221 Drucker.** Über 50 stehen als Tabelle mit Bauraum, Temperaturen, Gehäuse und Kinematik, dazu kommen alle Engine-Maschinen.
+
+**Materialrichtwerte: 38 Materialien** von PLA bis PEEK/PEI. Erfasst sind:
+
+- Festigkeit, E-Modul, Dehnung und zulässige Schnapphaken-Dehnung
+- Wärme, Tg und Schwindung
+- Temperaturen, Kammer und Trocknen
+- Abrasivität, Schichthaftung und UV
+
+Diese Werte fließen in die Druckregeln und die Druckplan-Empfehlung ein.
+
+**Leitstand-Oberfläche.**
+
+- Dunkles, technisches HUD mit festen Lichtbedeutungen: Cyan für Messung, Bernstein für KI, Grün bestanden, Rot Fehler.
+- Messraum-Ansicht mit Eckklammern und holografischem Ansichtswürfel.
+- **Prüfstand:** spielt alle Prüfungen live in 3D ab. Dazu gehören Scan, leuchtende Teile, hochlaufende Messwerte, Gelenkfahrten über den ganzen Weg, Kollisionsblitz und ein Ergebnisring.
+
+**Chat mit lokalen Modellen.**
+
+- Die App erkennt 8 bekannte lokale Server. Dazu kommen ein Endpunkt-Feld (nur Loopback) und ein Modell-Eingabefeld.
+- Chatverlauf mit Markdown: als React-Elemente gerendert, Regeln nach dem KOMBA-Chatmodul.
+- Das Modell baut mit `bauen` und liest Druckregeln, Bibliothek und Datenbank.
+- Ergebnis sind nur Vorschläge.
+
+**CLI und MCP.** `cad-cli datenbank …` und das MCP-Werkzeug `datenbank`. Der Kontext für Agenten enthält jetzt die Prüfungen mit ihren Ergebnissen.
+
+### Getestet
+
+- **pytest:** 231 bestanden, 1 übersprungen (der Test mit echtem Modell ist nicht Teil des Laufs).
+  - Neu: `test_datenbank.py` (4 Tests) und der Chat-Test.
+  - Die Bibliothekstests sind an 260 Einträge angepasst.
+- **Typen und Rust:** TypeScript-Typprüfung, gen-types, cargo fmt, clippy und test sind grün.
+- **Bibliothek:** Alle 218 einfügbaren Teile wurden echt gebaut, ohne Fehler. 42 brauchen Messwerte.
+
+### Real bestätigt
+
+Ich habe die Oberfläche im Browser gegen den echten Dienst bedient. Die Bilder liegen in `Nachweise/v05/`:
+
+- **Prüfstand am Kugelschreiber:** 12 von 12 Prüfungen bestanden. Der Drücker-Hub fuhr sichtbar.
+- **Druckdatenbank:** Prusament PETG-CF auf Prusa MK3S als „geeignet“ mit dem Hinweis „abrasiv“.
+- **Chat mit LM Studio** (gemma-4-12b):
+  - Die Frage nach dem Spiel beantwortete das Modell richtig mit 0,2 mm aus der Prüfung.
+  - Den Bauauftrag „Hub 9 mm“ hat das Modell selbst gebaut und geprüft. Die App hat den Vorschlag ehrlich blockiert, weil der Kopf des Drückers in zwei Körper zerfällt.
+  - Danach habe ich das Modell entladen und den Server gestoppt.
+
+### Offen
+
+- Die Gestaltung muss noch von dir subjektiv abgenommen werden (DES).
+- Der volle UI-e2e-Lauf wurde auf deinen Wunsch nicht gefahren. Selektoren wie `geisto-model` sind jetzt ein Eingabefeld statt einer Auswahl.
+- Die Testdrucke der neuen Profile fehlen noch.
+
+### Build 0.5.0
+
+- Installer: `desktop/src-tauri/target/release/bundle/nsis/KOMBA Factory_0.5.0_x64-setup.exe` (194,8 MiB).
+- SHA-256: `a913276dd112e07efb1a245017fc39f7e3c15d11954d75f7a75cfad281bc7460`.
+- Prüfung der gepackten Laufzeit: Version 0.5.0, 260 Bibliotheksteile, 38 Materialien, Chat-Werkzeuge vorhanden, Prüfstand im UI-Bundle.

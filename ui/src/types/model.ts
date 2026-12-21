@@ -1059,6 +1059,9 @@ export type Id21 = string;
 export type Text = string;
 export type ManualChecks = ManualCheck[];
 export type Id22 = string;
+/**
+ * Bezeichnung; leer = Kennung
+ */
 export type Label17 = string;
 export type Type6 = "abstand" | "kollisionsfrei" | "ueberstand" | "mass" | "punkt" | "hub" | "druck";
 export type A = string | null;
@@ -1675,7 +1678,7 @@ export interface ManualCheck {
  */
 export interface GeoTest {
   id: Id22;
-  label: Label17;
+  label?: Label17;
   type: Type6;
   a?: A;
   b?: B;

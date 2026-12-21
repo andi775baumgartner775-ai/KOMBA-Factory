@@ -206,7 +206,7 @@ def run_tests(model: Any, mb: Any, tests: list[Any], ctx: dict[str, Any] | None 
     sc = _Scene(model, mb)
     out = []
     for t in tests:
-        base = {"id": f"test.{t.id}", "label": t.label, "method": f"Ausführbare Prüfung ({t.type})", "revision": mb.revision,
+        base = {"id": f"test.{t.id}", "label": t.label or t.id, "method": f"Ausführbare Prüfung ({t.type})", "revision": mb.revision,
                 "parts": [x for x in (t.a, t.b, t.teil) if x], "hard": t.hard, "test": t.id}
         try:
             r = _run(t, sc, ctx or {})

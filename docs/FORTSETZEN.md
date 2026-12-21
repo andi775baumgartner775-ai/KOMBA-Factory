@@ -110,3 +110,30 @@ Der Kugelschreiber verriegelt über Stift und Kerbe durch Drehen; geprüft ist d
 - e2e A05 enthält bewusst zwei gültige Wege, weil die UI je nach Zeitpunkt schon sperrt.
 - Geisto: Lokale Modelle antworten gelegentlich leer. Geisto fragt dann höchstens zweimal nach (Logeintrag
   „Nachfrage“).
+
+## Version 0.5 (2026-12-21): wo was liegt
+
+**Datenbanken**
+
+- `cadwb/fab/datenbank.py`: Materialien, Drucker, Filamente, `pruefe_kombination`, `ableiten`.
+- `cadwb/fab/bambu.py`: alle Engine-Hersteller (`vendor_dirs`, `system_file`, Cache `_PRESETS`).
+- `tools/gen_bibliothek.py`: erzeugt die 223 neuen Bibliotheksteile in `cadwb/library/start.json`. Hersteller-Werte nie erfinden, Unbekanntes bleibt `None`.
+
+**Chat**
+
+- `cadwb/ai/assistant.py`:
+  - `discover_servers` erkennt lokale Server.
+  - `AssistantJobs.chat` hält den Verlauf.
+  - Neue Werkzeuge: `bauen`, `druckregeln`, `bibliothek`, `datenbank`.
+- UI: `ui/src/components/Geisto.tsx` (`ConnBar`, `ChatWindow`) und `Markdown.tsx` (React-Elemente, nie innerHTML; Regeln nach KOMBA `chat-markdown.js`).
+
+**Leitstand-UI**
+
+- `ui/src/styles.css`: Tokens oben, der HUD-Block steht am Ende der Datei.
+- `ui/src/components/Pruefstand.tsx`: Ablauf Scan → je Prüfung Halo, Zähler und Gelenkfahrt über `/api/kinematics`.
+- Viewer-Methoden `setScan`, `setHalo`, `setInset`.
+- `ui/src/components/Datenbank.tsx`.
+
+**Tests:** `tests/test_datenbank.py`, `tests/test_assistant.py::test_chat_mit_verlauf_bauen_und_servererkennung`.
+
+**Nachweise:** Bilder in `Nachweise/v05/`.
