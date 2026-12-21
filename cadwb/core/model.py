@@ -523,6 +523,17 @@ class Load(Strict):
     note: str = Field(default="", max_length=200)
 
 
+class SolutionRef(Strict):
+    """Herkunft aus der Lösungsbibliothek: welches Rezept in welcher Version mit welchen Eingaben dieses Teil erzeugt hat.
+    Nachweise (gedruckt, Dauertest) gelten nur, solange das Teil unverändert dieser Herkunft entspricht."""
+    loesung: str = Field(pattern=r"^[a-z][a-z0-9_]{0,47}$")
+    version: StrictInt = Field(ge=1)
+    hash: str = Field(pattern=r"^[0-9a-f]{16}$", description="Inhalt des Rezepts (gekürzter SHA-256)")
+    praefix: str = Field(pattern=r"^[a-z][a-z0-9]{0,11}_$")
+    eingaben: dict[str, float] = Field(default_factory=dict)
+    teil_hash: str = Field(pattern=r"^[0-9a-f]{16}$", description="Schritte des Teils beim Einsetzen; weicht es ab, ist das Teil verändert")
+
+
 class Part(Strict):
     id: Id
     label: str = Field(max_length=120)
@@ -540,6 +551,7 @@ class Part(Strict):
                                            description="Verzweigungen der Zeitachse: inaktive Alternativen ab einem Schritt")
     branch_label: str | None = Field(default=None, max_length=120, description="Name des aktiven Zweigs (Standard: Hauptzweig)")
     loads: list[Load] = Field(default_factory=list, max_length=6, description="Lastfälle für die Druckausrichtung (Festigkeit)")
+    quelle: SolutionRef | None = Field(default=None, description="Herkunft aus der Lösungsbibliothek")
 
     @model_validator(mode="after")
     def _check(self) -> "Part":

@@ -1,0 +1,611 @@
+{
+  "format": "komba-loesung",
+  "id": "schiebefuehrung",
+  "version": 1,
+  "name": "Schiebeführung mit Endanschlägen",
+  "kategorie": "fuehrung",
+  "beschreibung": "T-Schiene auf einer Grundplatte und ein C-Schlitten, der den Schienenkopf umgreift und nicht abheben kann. Zwei Anschlagklötze begrenzen den Hub. Schienenachse ist X.",
+  "funktionen": [
+    "Schlitten linear führen",
+    "Teil verschieben",
+    "Schublade führen",
+    "Linearführung mit Anschlag",
+    "Hub begrenzen"
+  ],
+  "stichworte": [
+    "schiene",
+    "schlitten",
+    "linear",
+    "fuehrung",
+    "schieber",
+    "schublade",
+    "gleiten",
+    "verschieben",
+    "hub",
+    "anschlag"
+  ],
+  "eingaben": {
+    "laenge": {
+      "label": "Schienenlänge",
+      "standard": 120,
+      "min": 40,
+      "max": 400
+    },
+    "schlitten": {
+      "label": "Schlittenlänge",
+      "standard": 30,
+      "min": 12,
+      "max": 150
+    },
+    "kopf": {
+      "label": "Breite Schienenkopf",
+      "standard": 12,
+      "min": 6,
+      "max": 30
+    },
+    "steg": {
+      "label": "Breite Schienensteg",
+      "standard": 6,
+      "min": 3,
+      "max": 20
+    },
+    "steg_h": {
+      "label": "Höhe Steg",
+      "standard": 5,
+      "min": 3,
+      "max": 20
+    },
+    "kopf_h": {
+      "label": "Höhe Schienenkopf",
+      "standard": 3,
+      "min": 2,
+      "max": 10
+    },
+    "wand": {
+      "label": "Wandstärke Schlitten",
+      "art": "wall",
+      "standard": 2.4,
+      "min": 1.6,
+      "max": 5
+    },
+    "spiel": {
+      "label": "Spiel je Seite",
+      "art": "clearance",
+      "standard": 0.3,
+      "min": 0.15,
+      "max": 0.8,
+      "hinweis": "Mit einer Spieltest-Reihe auf dem eigenen Drucker bestimmen"
+    },
+    "anschlag": {
+      "label": "Dicke Anschlagklotz",
+      "standard": 5,
+      "min": 3,
+      "max": 15
+    },
+    "dicke": {
+      "label": "Dicke Grundplatte",
+      "art": "wall",
+      "standard": 3,
+      "min": 2,
+      "max": 8
+    }
+  },
+  "berechnet": {
+    "ca": "kopf/2 + spiel + wand",
+    "ck": "kopf/2 + spiel",
+    "ci": "steg/2 + spiel",
+    "zb": "steg_h - spiel - wand",
+    "zl": "steg_h - spiel",
+    "zi": "steg_h + kopf_h + spiel",
+    "zt": "steg_h + kopf_h + spiel + wand",
+    "breite": "kopf + 2*spiel + 2*wand + 2",
+    "hub": "laenge - 2*anschlag - schlitten - 1"
+  },
+  "bedingungen": [
+    {
+      "expr": "{p}kopf - {p}steg",
+      "min": 2,
+      "meldung": "Schienenkopf muss mindestens 2 mm breiter als der Steg sein, sonst hält der Schlitten nicht"
+    },
+    {
+      "expr": "{p}steg_h - 2*{p}spiel - {p}wand",
+      "min": 0.4,
+      "meldung": "Steg zu niedrig: die Schlittenlippen streifen die Grundplatte"
+    },
+    {
+      "expr": "{p}laenge - 2*{p}anschlag - {p}schlitten - 1",
+      "min": 5,
+      "meldung": "Schiene zu kurz: weniger als 5 mm Hub"
+    }
+  ],
+  "grenzen": {
+    "masse": "Schiene 40–400 mm, Schlitten 12–150 mm, Kopf 6–30 mm, Steg 3–20 mm.",
+    "spiel": "0,15–0,8 mm je Seite, oben und an den Lippen gleich. Längere Schlitten kippen weniger.",
+    "bewegungsraum": "Schlitten fährt in X zwischen den Anschlägen; Hub = Länge − 2·Anschlag − Schlitten − 1 mm.",
+    "druckrichtung": "Schiene liegend (Grundplatte auf dem Bett). Schlitten auf der Stirnseite (C-Profil steht aufrecht), dann entsteht der Hohlraum ohne Stützen.",
+    "material": "PLA, PETG. Für Dauerbetrieb PETG oder Gleitlager-Filament; Schiene nicht schmieren, wenn PLA.",
+    "montage": [
+      "Einen Anschlagklotz erst nach dem Aufschieben des Schlittens einkleben, oder Schlitten vor dem Druck des Anschlags aufschieben.",
+      "Schlitten über den gesamten Hub schieben: kein Haken, kein Kippen."
+    ],
+    "fremdteile": [],
+    "fehlerbilder": [
+      "Schlitten klemmt: Spiel zu klein oder Elefantenfuß an der Schiene.",
+      "Schlitten kippt: Schlitten zu kurz im Verhältnis zur Breite.",
+      "Lippe bricht: Wandstärke zu klein oder Schlitten falsch ausgerichtet gedruckt."
+    ]
+  },
+  "faehigkeiten": [
+    {
+      "groesse": "Hub",
+      "einheit": "mm",
+      "min": 5,
+      "max": 373,
+      "text": "Hub aus Schienen- und Schlittenlänge"
+    },
+    {
+      "groesse": "Schienenlänge",
+      "einheit": "mm",
+      "eingabe": "laenge"
+    }
+  ],
+  "befehle": [
+    {
+      "op": "add_part",
+      "part": {
+        "id": "{p}schiene",
+        "label": "Schiene",
+        "features": [
+          {
+            "id": "platte",
+            "op": "box",
+            "size": [
+              "=laenge",
+              "=breite",
+              "=dicke"
+            ],
+            "at": [
+              "=x",
+              "=y - breite/2",
+              "=z - dicke"
+            ]
+          },
+          {
+            "id": "profil",
+            "op": "add_extrude",
+            "label": "T-Profil",
+            "distance": "=laenge",
+            "sketch": {
+              "plane": {
+                "base": "YZ",
+                "offset": "=x"
+              },
+              "entities": [
+                {
+                  "id": "l1",
+                  "type": "line",
+                  "p1": [
+                    "=y + -steg/2",
+                    "=z + 0"
+                  ],
+                  "p2": [
+                    "=y + steg/2",
+                    "=z + 0"
+                  ]
+                },
+                {
+                  "id": "l2",
+                  "type": "line",
+                  "p1": [
+                    "=y + steg/2",
+                    "=z + 0"
+                  ],
+                  "p2": [
+                    "=y + steg/2",
+                    "=z + steg_h"
+                  ]
+                },
+                {
+                  "id": "l3",
+                  "type": "line",
+                  "p1": [
+                    "=y + steg/2",
+                    "=z + steg_h"
+                  ],
+                  "p2": [
+                    "=y + kopf/2",
+                    "=z + steg_h"
+                  ]
+                },
+                {
+                  "id": "l4",
+                  "type": "line",
+                  "p1": [
+                    "=y + kopf/2",
+                    "=z + steg_h"
+                  ],
+                  "p2": [
+                    "=y + kopf/2",
+                    "=z + steg_h + kopf_h"
+                  ]
+                },
+                {
+                  "id": "l5",
+                  "type": "line",
+                  "p1": [
+                    "=y + kopf/2",
+                    "=z + steg_h + kopf_h"
+                  ],
+                  "p2": [
+                    "=y + -kopf/2",
+                    "=z + steg_h + kopf_h"
+                  ]
+                },
+                {
+                  "id": "l6",
+                  "type": "line",
+                  "p1": [
+                    "=y + -kopf/2",
+                    "=z + steg_h + kopf_h"
+                  ],
+                  "p2": [
+                    "=y + -kopf/2",
+                    "=z + steg_h"
+                  ]
+                },
+                {
+                  "id": "l7",
+                  "type": "line",
+                  "p1": [
+                    "=y + -kopf/2",
+                    "=z + steg_h"
+                  ],
+                  "p2": [
+                    "=y + -steg/2",
+                    "=z + steg_h"
+                  ]
+                },
+                {
+                  "id": "l8",
+                  "type": "line",
+                  "p1": [
+                    "=y + -steg/2",
+                    "=z + steg_h"
+                  ],
+                  "p2": [
+                    "=y + -steg/2",
+                    "=z + 0"
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "id": "anschlag_a",
+            "op": "add_box",
+            "size": [
+              "=anschlag",
+              "=breite",
+              "=zt"
+            ],
+            "at": [
+              "=x",
+              "=y - breite/2",
+              "=z"
+            ]
+          },
+          {
+            "id": "anschlag_b",
+            "op": "add_box",
+            "size": [
+              "=anschlag",
+              "=breite",
+              "=zt"
+            ],
+            "at": [
+              "=x + laenge - anschlag",
+              "=y - breite/2",
+              "=z"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "op": "add_part",
+      "part": {
+        "id": "{p}schlitten",
+        "label": "Schlitten",
+        "features": [
+          {
+            "id": "profil",
+            "op": "extrude",
+            "label": "C-Profil",
+            "distance": "=schlitten",
+            "sketch": {
+              "plane": {
+                "base": "YZ",
+                "offset": "=x + anschlag + 0.5"
+              },
+              "entities": [
+                {
+                  "id": "l1",
+                  "type": "line",
+                  "p1": [
+                    "=y + -ca",
+                    "=z + zb"
+                  ],
+                  "p2": [
+                    "=y + -ci",
+                    "=z + zb"
+                  ]
+                },
+                {
+                  "id": "l2",
+                  "type": "line",
+                  "p1": [
+                    "=y + -ci",
+                    "=z + zb"
+                  ],
+                  "p2": [
+                    "=y + -ci",
+                    "=z + zl"
+                  ]
+                },
+                {
+                  "id": "l3",
+                  "type": "line",
+                  "p1": [
+                    "=y + -ci",
+                    "=z + zl"
+                  ],
+                  "p2": [
+                    "=y + -ck",
+                    "=z + zl"
+                  ]
+                },
+                {
+                  "id": "l4",
+                  "type": "line",
+                  "p1": [
+                    "=y + -ck",
+                    "=z + zl"
+                  ],
+                  "p2": [
+                    "=y + -ck",
+                    "=z + zi"
+                  ]
+                },
+                {
+                  "id": "l5",
+                  "type": "line",
+                  "p1": [
+                    "=y + -ck",
+                    "=z + zi"
+                  ],
+                  "p2": [
+                    "=y + ck",
+                    "=z + zi"
+                  ]
+                },
+                {
+                  "id": "l6",
+                  "type": "line",
+                  "p1": [
+                    "=y + ck",
+                    "=z + zi"
+                  ],
+                  "p2": [
+                    "=y + ck",
+                    "=z + zl"
+                  ]
+                },
+                {
+                  "id": "l7",
+                  "type": "line",
+                  "p1": [
+                    "=y + ck",
+                    "=z + zl"
+                  ],
+                  "p2": [
+                    "=y + ci",
+                    "=z + zl"
+                  ]
+                },
+                {
+                  "id": "l8",
+                  "type": "line",
+                  "p1": [
+                    "=y + ci",
+                    "=z + zl"
+                  ],
+                  "p2": [
+                    "=y + ci",
+                    "=z + zb"
+                  ]
+                },
+                {
+                  "id": "l9",
+                  "type": "line",
+                  "p1": [
+                    "=y + ci",
+                    "=z + zb"
+                  ],
+                  "p2": [
+                    "=y + ca",
+                    "=z + zb"
+                  ]
+                },
+                {
+                  "id": "l10",
+                  "type": "line",
+                  "p1": [
+                    "=y + ca",
+                    "=z + zb"
+                  ],
+                  "p2": [
+                    "=y + ca",
+                    "=z + zt"
+                  ]
+                },
+                {
+                  "id": "l11",
+                  "type": "line",
+                  "p1": [
+                    "=y + ca",
+                    "=z + zt"
+                  ],
+                  "p2": [
+                    "=y + -ca",
+                    "=z + zt"
+                  ]
+                },
+                {
+                  "id": "l12",
+                  "type": "line",
+                  "p1": [
+                    "=y + -ca",
+                    "=z + zt"
+                  ],
+                  "p2": [
+                    "=y + -ca",
+                    "=z + zb"
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "op": "set_assembly_item",
+      "kind": "joint",
+      "item": {
+        "id": "{p}fahren",
+        "label": "Schlitten fahren",
+        "type": "prismatic",
+        "child": "{p}schlitten",
+        "origin": [
+          "=x",
+          "=y",
+          "=z"
+        ],
+        "axis": "X",
+        "min": 0,
+        "max": "=hub"
+      }
+    },
+    {
+      "op": "set_assembly_item",
+      "kind": "motion",
+      "item": {
+        "id": "{p}hin_her",
+        "label": "Schlitten über den Hub",
+        "joint": "{p}fahren",
+        "start": 0,
+        "end": "=hub",
+        "steps": 40
+      }
+    }
+  ],
+  "pruefungen": [
+    {
+      "id": "{p}weg",
+      "label": "Schlitten fährt frei über den ganzen Hub",
+      "type": "hub",
+      "gelenk": "{p}fahren",
+      "min": "=hub - 0.01"
+    },
+    {
+      "id": "{p}spiel",
+      "label": "Schlitten läuft mit Spiel auf der Schiene",
+      "type": "abstand",
+      "a": "{p}schlitten",
+      "b": "{p}schiene",
+      "bei": {
+        "{p}fahren": "=hub/2"
+      },
+      "min": "=spiel*0.9"
+    },
+    {
+      "id": "{p}anschlag",
+      "label": "Anschlag am Hubende",
+      "type": "abstand",
+      "a": "{p}schlitten",
+      "b": "{p}schiene",
+      "bei": {
+        "{p}fahren": "=hub"
+      },
+      "max": 0.6
+    }
+  ],
+  "testfaelle": [
+    {
+      "name": "kurz und schmal",
+      "eingaben": {
+        "laenge": 40,
+        "schlitten": 12,
+        "kopf": 6,
+        "steg": 3,
+        "steg_h": 3,
+        "kopf_h": 2,
+        "wand": 1.6,
+        "spiel": 0.15,
+        "anschlag": 3
+      }
+    },
+    {
+      "name": "lang und breit",
+      "eingaben": {
+        "laenge": 300,
+        "schlitten": 80,
+        "kopf": 24,
+        "steg": 12,
+        "steg_h": 10,
+        "kopf_h": 6,
+        "wand": 4,
+        "spiel": 0.5
+      }
+    },
+    {
+      "name": "Kopf so breit wie Steg",
+      "eingaben": {
+        "kopf": 8,
+        "steg": 8
+      },
+      "erwartet": "ungueltig",
+      "meldung_enthaelt": "Schienenkopf"
+    },
+    {
+      "name": "kein Hub",
+      "eingaben": {
+        "laenge": 40,
+        "schlitten": 40
+      },
+      "erwartet": "ungueltig",
+      "meldung_enthaelt": "Hub"
+    }
+  ],
+  "versuche": [
+    {
+      "name": "Leichtgängigkeit",
+      "messgroesse": "Klemmstellen über den Hub",
+      "einheit": "Anzahl",
+      "ziel_max": 0,
+      "methode": "Schlitten langsam über den ganzen Hub schieben."
+    },
+    {
+      "name": "Kippspiel",
+      "messgroesse": "Kippen des Schlittens an der Stirn",
+      "einheit": "mm",
+      "ziel_max": 0.5,
+      "methode": "Schlitten an einem Ende hoch- und runterdrücken, Weg mit Messschieber an der Stirn messen."
+    }
+  ],
+  "dauertest": {
+    "groesse": "Doppelhübe",
+    "ziel": 5000
+  },
+  "doku": "Schienenlänge, Schlittenlänge, Profilmaße, Spiel und Anschlag wählen. Die Schiene beginnt im Einsatzpunkt und läuft in +X; der Schlitten steht in Stellung 0 am ersten Anschlag. Prüfstand: Hub lückenlos, Spiel in der Mitte, Anschlag am Ende."
+}

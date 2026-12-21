@@ -30,10 +30,12 @@ from .paths import add_recent, canonical, check_within, list_recent, location_wa
 from .project import Project, _remove_if_empty, create_project
 from .druckplan import PlanJobs
 from .slicing import Fertigung, SliceJobs, presets_for
+from .vision import auswirkung, projekt_loesungen
 from ..ai.assistant import DEFAULT_ENDPOINT, AssistantJobs, list_models
 
 STATIC_DIR = Path(__file__).parent / "static"
 MAX_BODY = 2 * 1024 * 1024
+MAX_VIDEO = 300 * 1024 * 1024  # Funktionsvideo (Rohdaten, nur Oberfläche)
 MAX_UPLOAD = 96 * 1024 * 1024  # Base64-Datei bis 64 MB, nur für Importe (nur Oberfläche)
 UPLOAD_PATHS = {"/api/import", "/api/import/probe", "/api/import/reconstruct", "/api/speech/transcribe", "/api/library/import", "/api/notes/photo"}
 
@@ -132,7 +134,7 @@ def create_app(state: State) -> FastAPI:
         if sfs is not None and sfs not in ("same-origin", "none"):
             return JSONResponse(envelope(errors=[{"code": "FORBIDDEN", "path": "", "message": "Seitenübergreifende Anfrage abgewiesen"}]), 403)
         cl = request.headers.get("content-length")
-        lim = MAX_UPLOAD if request.url.path in UPLOAD_PATHS else MAX_BODY
+        lim = MAX_VIDEO if request.url.path == "/api/makerworld/video" else MAX_UPLOAD if request.url.path in UPLOAD_PATHS else MAX_BODY
         if cl is not None and cl.isdigit() and int(cl) > lim:
             return JSONResponse(envelope(errors=[{"code": "INPUT_TOO_LARGE", "path": "", "message": "Anfrage zu groß"}]), 413)
         path = request.url.path
@@ -312,12 +314,13 @@ def create_app(state: State) -> FastAPI:
         return handle(request, fn)
 
     @app.get("/api/report")
-    def get_report(request: Request, proposal: str | None = None) -> JSONResponse:
+    def get_report(request: Request, proposal: str | None = None, gruendlich: bool = False) -> JSONResponse:
         def fn() -> Any:
             m, _ = model_for(proposal)
-            rep = state.engine.call("report", model_data=dump_model(m))
+            rep = state.engine.call("report", timeout=900 if gruendlich else None, model_data=dump_model(m), gruendlich=gruendlich) \
+                if gruendlich else state.engine.call("report", model_data=dump_model(m))
             p = state.require_project()
-            if proposal is None and p.revision:
+            if proposal is None and p.revision and not gruendlich:
                 from ..core.jsonio import atomic_write_json
                 try:
                     atomic_write_json(p.root / "build" / p.revision / "report.json", rep)
@@ -589,7 +592,8 @@ def create_app(state: State) -> FastAPI:
             steps = b.get("steps")
             if steps is not None and (not isinstance(steps, int) or not 2 <= steps <= 400):
                 raise CadError("SCHEMA_INVALID", "steps muss eine ganze Zahl 2..400 sein")
-            return state.engine.call("motion", model_data=dump_model(m), motion=str(b.get("motion", "")), steps=steps)
+            # Bewegungsweg: je Stellung Abstand und Schnitt (OCCT); bei schlanken Baugruppen mit vielen Paaren > 30 s
+            return state.engine.call("motion", timeout=300, model_data=dump_model(m), motion=str(b.get("motion", "")), steps=steps)
         return handle(request, fn)
 
     @app.post("/api/kinematics")
@@ -1111,11 +1115,178 @@ def create_app(state: State) -> FastAPI:
 
         def fn() -> Any:
             fm = b.get("formats") or ["stl", "step"]
-            if not set(fm) <= {"stl", "step", "3mf", "bom"}:
-                raise CadError("SCHEMA_INVALID", "Formate: stl, step, 3mf, bom")
-            res = state.require_project().export(b.get("parts"), fm, bool(b.get("step_per_part")), bool(b.get("confirm")))
+            if not set(fm) <= {"stl", "step", "3mf", "bom", "paket", "makerworld"}:
+                raise CadError("SCHEMA_INVALID", "Formate: stl, step, 3mf, bom, paket, makerworld")
+            wahl = b.get("makerworld") if isinstance(b.get("makerworld"), dict) else None
+            res = state.require_project().export(b.get("parts"), fm, bool(b.get("step_per_part")), bool(b.get("confirm")), makerworld=wahl)
             return res, res.get("warnings", [])
         return handle(request, fn)
+
+    # ------------------------------------------------------------ Vision: Lösungsbibliothek, KI-Werkzeuge, Nachweise
+    def _bib() -> Any:
+        from ..loesungen.bibliothek import Bibliothek
+        return Bibliothek.default()
+
+    def _eng(timeout: float = 300) -> Callable[..., dict[str, Any]]:
+        return lambda kind, **kw: state.engine.call(kind, timeout=timeout, **kw)
+
+    def _bed() -> dict[str, str]:
+        from ..loesungen.bibliothek import kontext_bedingungen
+        return kontext_bedingungen(state.project.root if state.project else None)
+
+    @app.get("/api/loesungen")
+    def get_loesungen(request: Request, q: str = "", kategorie: str | None = None) -> JSONResponse:
+        from ..loesungen.rezept import KATEGORIEN
+        return handle(request, lambda: {"items": _bib().suche(q[:300], kategorie or None), "kategorien": KATEGORIEN,
+                                        "kennzahlen": _bib().kennzahlen()})
+
+    @app.get("/api/loesungen/detail")
+    def get_loesung_detail(request: Request, id: str, version: int | None = None) -> JSONResponse:
+        def fn() -> Any:
+            from ..loesungen.bibliothek import erfahrungswerte
+            d = _bib().detail(id[:60], version)
+            r, _ = _bib().hole(d["id"], d["version"], auch_vorschlag=True)
+            d["erfahrungswerte"] = erfahrungswerte(r, _bed())
+            d["bedingungen_aktuell"] = _bed()
+            return d
+        return handle(request, fn)
+
+    def _plan(b: dict[str, Any], sperren: bool) -> dict[str, Any]:
+        from ..loesungen.bibliothek import erfahrungswerte, vorbelegung
+        from ..loesungen.rezept import aufloesen
+        p = state.require_project()
+        m = p.require_model()
+        r, st = _bib().hole(str(b.get("id", ""))[:60], b.get("version"), auch_vorschlag=False)
+        at = b.get("at") or [0, 0, 0]
+        if not (isinstance(at, list) and len(at) == 3 and all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in at)):
+            raise CadError("SCHEMA_INVALID", "at: [x, y, z] in mm", path="at")
+        ein = dict(b.get("eingaben") or {})
+        aufgabe = str(b.get("aufgabe") or "")[:300]
+        quelle = {k: "Eingabe" for k in ein}
+        for k, v in (vorbelegung(r, aufgabe) if aufgabe else {}).items():
+            if k not in ein:
+                ein[k], quelle[k] = v, "Aufgabe"
+        erf = erfahrungswerte(r, _bed())
+        if b.get("erfahrung", True):
+            for k, e in erf.items():
+                if k not in ein:
+                    ein[k], quelle[k] = e["wert"], "Erfahrung"
+        res = aufloesen(r, ein, m, b.get("praefix") or None, (float(at[0]), float(at[1]), float(at[2])), sperren=sperren)
+        res["annahmen"] = [{"eingabe": k, "label": e.label, "wert": res["eingaben"][k], "einheit": e.einheit,
+                            "quelle": quelle.get(k, "Standard"), "bereich": [e.min, e.max], "hinweis": e.hinweis,
+                            "erfahrung": erf.get(k, {}).get("text")} for k, e in r.eingaben.items()]
+        res["grenzen"] = r.grenzen.model_dump(mode="json")
+        res["versuche"] = [v.model_dump(mode="json") for v in r.versuche]
+        res["nachweis"] = _bib().nachweis_stand(r.id, r.hash)
+        res["name"], res["status"] = r.name, st
+        res["base_revision"] = p.revision
+        return res
+
+    @app.post("/api/loesungen/plan")
+    async def post_loesung_plan(request: Request) -> JSONResponse:
+        """Nur Plan: Befehle, Prüfungen, Anforderungen, Annahmen. Übernehmen per /api/loesungen/einsetzen (Mensch) oder
+        /api/loesungen/vorschlag (Agent)."""
+        b = await _safe_body(request)
+        if isinstance(b, JSONResponse):
+            return b
+        return handle(request, lambda: _plan(b, sperren=getattr(request.state, "role", None) == "ui"))
+
+    @app.post("/api/loesungen/einsetzen")
+    async def post_loesung_einsetzen(request: Request) -> JSONResponse:
+        b = await _safe_body(request)
+        if isinstance(b, JSONResponse):
+            return b
+        def fn() -> Any:
+            pl = _plan(b, sperren=True)
+            if b.get("base_revision") and b["base_revision"] != pl["base_revision"]:
+                raise CadError("REVISION_CONFLICT", "Projekt hat sich geändert: Plan neu erstellen")
+            cmds = pl["commands"] + pl["requirements"] + [{"op": "set_test", "test": t} for t in pl["tests"]]
+            res = state.require_project().apply(cmds, pl["base_revision"], f"Lösung eingesetzt: {pl['name']} ({pl['praefix']})", "user")
+            _try(lambda: _kz().log("einsatz", loesung=pl["quelle"]["loesung"], weg="mensch"))
+            return {**res, "praefix": pl["praefix"], "notes": pl["notes"]}
+        return handle(request, fn, ui_only=True)
+
+    @app.post("/api/loesungen/vorschlag")
+    async def post_loesung_vorschlag(request: Request) -> JSONResponse:
+        """Agent: Lösung als Vorschlag mit Prüfungen; der Mensch nimmt ihn an (Anforderungen setzt er bewusst selbst)."""
+        b = await _safe_body(request)
+        if isinstance(b, JSONResponse):
+            return b
+        def fn() -> Any:
+            pl = _plan(b, sperren=False)
+            p = state.require_project()
+            prop = p.create_proposal({"base_revision": pl["base_revision"], "summary": f"Lösung {pl['name']} ({pl['praefix']})",
+                                      "commands": pl["commands"]}, "agent", tests=pl["tests"])
+            _try(lambda: _kz().log("einsatz", loesung=pl["quelle"]["loesung"], weg="agent"))
+            return {"proposal": prop, "annahmen": pl["annahmen"], "notes": pl["notes"], "requirements": pl["requirements"]}
+        return handle(request, fn)
+
+    @app.post("/api/loesungen/pruefen")
+    async def post_loesung_pruefen(request: Request) -> JSONResponse:
+        b = await _safe_body(request)
+        if isinstance(b, JSONResponse):
+            return b
+        return handle(request, lambda: _bib().pruefen(str(b.get("id", ""))[:60], _eng(), b.get("version")))
+
+    @app.post("/api/loesungen/werkzeug")
+    async def post_loesung_werkzeug(request: Request) -> JSONResponse:
+        """Neues Werkzeug (Rezept) vorschlagen: Selbsttest läuft sofort; dauerhaft erst nach Freigabe durch den Menschen."""
+        b = await _safe_body(request, limit=2 * 1024 * 1024)
+        if isinstance(b, JSONResponse):
+            return b
+        autor = "nutzer" if getattr(request.state, "role", None) == "ui" else "agent"
+        return handle(request, lambda: _bib().vorschlagen(b.get("rezept"), autor, _eng()))
+
+    @app.get("/api/loesungen/vorschlaege")
+    def get_loesung_vorschlaege(request: Request) -> JSONResponse:
+        return handle(request, lambda: {"vorschlaege": _bib().vorschlaege()})
+
+    @app.post("/api/loesungen/entscheiden")
+    async def post_loesung_entscheiden(request: Request) -> JSONResponse:
+        b = await _safe_body(request)
+        if isinstance(b, JSONResponse):
+            return b
+        return handle(request, lambda: _bib().entscheiden(str(b.get("id", "")), int(b.get("version") or 0), str(b.get("hash", "")),
+                                                          bool(b.get("annehmen"))), ui_only=True)
+
+    @app.post("/api/loesungen/nachweis")
+    async def post_loesung_nachweis(request: Request) -> JSONResponse:
+        b = await _safe_body(request)
+        if isinstance(b, JSONResponse):
+            return b
+        def fn() -> Any:
+            p = state.require_project()
+            raw = dict(b.get("nachweis") or {})
+            if not raw.get("bedingungen"):
+                raw["bedingungen"] = {k: v for k, v in _bed().items() if v}
+            return _bib().nachweis_melden(p.require_model(), str(b.get("teil", "")), raw, p.root.name, p.revision or "")
+        return handle(request, fn, ui_only=True)
+
+    @app.get("/api/loesungen/projekt")
+    def get_loesungen_projekt(request: Request) -> JSONResponse:
+        return handle(request, lambda: projekt_loesungen(state.require_project().require_model(), _bib()))
+
+    def _kz() -> Any:
+        from ..loesungen.kennzahlen import Kennzahlen
+        return Kennzahlen.default()
+
+    @app.get("/api/kennzahlen")
+    def get_kennzahlen(request: Request) -> JSONResponse:
+        return handle(request, lambda: _kz().zusammenfassung(_bib()))
+
+    @app.post("/api/kennzahlen/benchmark")
+    def post_kennzahlen_benchmark(request: Request) -> JSONResponse:
+        from ..loesungen.kennzahlen import benchmark
+        return handle(request, lambda: benchmark(_bib(), _eng(), _kz()))
+
+    @app.post("/api/auswirkung")
+    async def post_auswirkung(request: Request) -> JSONResponse:
+        """'2 mm mehr Platz': Parameter um delta ändern und zeigen, welche Maße, Teile, Abstände zu Nachbarteilen und
+        Prüfungen sich ändern. Ändert nichts; übernehmen per /api/commands (Mensch) oder Vorschlag (Agent)."""
+        b = await _safe_body(request)
+        if isinstance(b, JSONResponse):
+            return b
+        return handle(request, lambda: auswirkung(state.require_project(), state.engine, b))
 
     # ------------------------------------------------------------ Etappe F: Kalibrieren, Messreihen, Fotos
     def _lern() -> Any:
@@ -1208,6 +1379,30 @@ def create_app(state: State) -> FastAPI:
             else:
                 subprocess.Popen(["xdg-open", str(target)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             return {"opened": target.name}
+        return handle(request, fn, ui_only=True)
+
+    @app.post("/api/makerworld/video")
+    async def post_makerworld_video(request: Request) -> JSONResponse:
+        """Funktionsvideo aus der App (Bildschirmaufnahme der 3D-Ansicht) als Rohdaten: neben dem Export speichern."""
+        raw = b""
+        if getattr(request.state, "role", None) == "ui":
+            chunks = []
+            n = 0
+            async for c in request.stream():
+                n += len(c)
+                if n > MAX_VIDEO:
+                    return JSONResponse(envelope(errors=[{"code": "INPUT_TOO_LARGE", "path": "", "message": "Video größer als 300 MB"}]), 413)
+                chunks.append(c)
+            raw = b"".join(chunks)
+        return handle(request, lambda: state.require_project().video_speichern(raw), ui_only=True)
+
+    @app.post("/api/makerworld/oeffnen")
+    def post_makerworld_oeffnen(request: Request) -> JSONResponse:
+        """Öffnet MakerWorld im Standardbrowser (Hochladen und Anmelden macht der Mensch selbst)."""
+        def fn() -> Any:
+            import webbrowser
+            webbrowser.open("https://makerworld.com/")
+            return {"geoeffnet": "https://makerworld.com/"}
         return handle(request, fn, ui_only=True)
 
     @app.post("/api/variant")
@@ -1666,12 +1861,12 @@ def create_app(state: State) -> FastAPI:
                                    "commands_expanded": len(raw_cmds) if notes or len(raw_cmds) != len(b.get("commands") or []) else None,
                                    "build_ok": all(x["ok"] for x in parts.values()) and not (build.get("errors") or []),
                                    "errors": build.get("errors") or []}
-            rep = _try(lambda: state.engine.call("report", model_data=md, tests=tests or None))
+            rep = _try(lambda: state.engine.call("report", model_data=md, tests=tests or None, gruendlich=bool(b.get("gruendlich"))))
             if rep is not None:
                 res["report"] = {"summary": rep.get("summary"), "blocking": rep.get("blocking"),
                                  "auffaellig": [{k: c.get(k) for k in ("id", "status", "message", "remedy", "parts") if c.get(k) not in (None, "", [])}
                                                 for c in rep.get("checks", []) if c.get("status") != "pass" and not c.get("test")]}
-                res["tests"] = [{k: c.get(k) for k in ("test", "label", "status", "value", "unit", "limit", "message", "remedy", "collision")
+                res["tests"] = [{k: c.get(k) for k in ("test", "label", "status", "value", "unit", "limit", "message", "remedy", "collision", "weg")
                                  if c.get(k) not in (None, "")} for c in rep.get("checks", []) if c.get("test")]
             st = _try(lambda: Fertigung(p).status()) or {}
             pc = _try(lambda: state.engine.call("printcheck", timeout=120, model_data=md, threshold_deg=st.get("threshold_deg"),
@@ -1989,6 +2184,9 @@ def create_app(state: State) -> FastAPI:
         if not isinstance(b, dict):
             return JSONResponse(envelope(errors=[{"code": "SCHEMA_INVALID", "path": "", "message": "JSON-Objekt erwartet"}]), 400)
         return b
+
+    from ..mw.api import register as _mw_register
+    _mw_register(app, state, handle, _safe_body)
 
     return app
 

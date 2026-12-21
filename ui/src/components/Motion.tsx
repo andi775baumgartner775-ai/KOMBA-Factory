@@ -6,6 +6,7 @@ import { NumField, Row, Vec3Field } from "./Fields";
 import { Errors } from "./Project";
 import { fmt, newId } from "../util";
 import type { ViewerCore } from "../viewer/core";
+import { VideoButton } from "./Video";
 
 type Commit = (cmds: any[], summary: string) => Promise<boolean>;
 const AXES = ["X", "Y", "Z", "-X", "-Y", "-Z"];
@@ -29,6 +30,7 @@ export function AssemblyPanel(props: { model: any; build: any; commit: Commit; v
   const [slow, setSlow] = useState(false);
   const [dir, setDir] = useState(1);
   const [findKey, setFindKey] = useState(0);
+  const [videoMsg, setVideoMsg] = useState("");
   const fail = (e: unknown) => { if (e instanceof ApiFailure) setErrors(e.errors); else throw e; };
   const kinTimer = useRef<number | null>(null);
 
@@ -46,7 +48,13 @@ export function AssemblyPanel(props: { model: any; build: any; commit: Commit; v
     }, 60);
   }, [drive]);
   useEffect(() => () => { props.viewer?.setOverride(null); props.viewer?.setMarker(null); }, []);
-  useEffect(() => { setRes(null); setPlaying(false); }, [props.build?.revision]);
+  // Ergebnis gilt für die Revision, für die es gerechnet wurde: nur bei echtem Revisionswechsel verwerfen
+  // (nicht, wenn der erste Aufbau nach dem Öffnen eintrifft, während die Prüfung schon lief).
+  const resRev = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    const rv = props.build?.revision;
+    if (rv && resRev.current && rv !== resRev.current) { setRes(null); setPlaying(false); resRev.current = undefined; }
+  }, [props.build?.revision]);
 
   // Wiedergabe
   const frames: any[] = res?.frames ?? [];
@@ -72,7 +80,7 @@ export function AssemblyPanel(props: { model: any; build: any; commit: Commit; v
 
   const analyze = async () => {
     setErrors([]); setBusy(true); setPlaying(false);
-    try { const r = await api.post("/api/motion", { motion }); setRes(r); setFrame(r.first_collision?.index ?? r.narrow?.index ?? 0); props.onAssemblyMode(); }
+    try { const env = await api.postEnv("/api/motion", { motion }); const r = env.data; resRev.current = env.revision ?? undefined; setRes(r); setFrame(r.first_collision?.index ?? r.narrow?.index ?? 0); props.onAssemblyMode(); }
     catch (e) { fail(e); setRes(null); }
     finally { setBusy(false); }
   };
@@ -133,7 +141,9 @@ export function AssemblyPanel(props: { model: any; build: any; commit: Commit; v
           <button data-testid="motion-step" onClick={() => { setPlaying(false); setFrame(Math.min(frames.length - 1, frame + 1)); }} title="Einzelschritt vor">|▶︎</button>
           <label><input type="checkbox" checked={slow} data-testid="motion-slow" onChange={(e) => setSlow(e.target.checked)} /> Zeitlupe ¼</label>
           <label><input type="checkbox" checked={dir < 0} data-testid="motion-reverse" onChange={(e) => setDir(e.target.checked ? -1 : 1)} /> Rücklauf</label>
+          <VideoButton viewer={props.viewer} frames={frames} ids={Array.from(new Set([...(res?.moving ?? []), ...(props.model.assembly?.joints ?? []).filter((j: any) => (res?.moving ?? []).includes(j.child) && j.parent).map((j: any) => j.parent)]))} onDone={(m) => { setVideoMsg(m); setFrame(0); }} onError={(m) => setErrors([{ code: "VIDEO", path: "", message: m }])} />
         </div>
+        {videoMsg && <div className="okbox small" data-testid="motion-video-done">{videoMsg}</div>}
         {f && <div className="small" data-testid="motion-frame">Stellung {frame + 1}/{frames.length} · {f.phase} · {res.joint} = <b>{f.q} {res.unit}</b> · kleinster Abstand <b data-testid="motion-dist">{f.min_distance.toFixed(3)} mm</b> ({f.min_pair.join(" ↔ ")})
           {f.collision && <span className="bad" data-testid="motion-collision"> · Kollision {f.overlap != null ? `${f.overlap.toFixed(3)} mm³` : ""}</span>}
           {f.stops?.length > 0 && <span className="bad"> · {f.stops[0].message}</span>}

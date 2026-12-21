@@ -116,8 +116,10 @@ def build_tools() -> list[Tool]:
                       "tools": [t.name for t in TOOLS],
                       "agent_forbidden": ["Vorschläge annehmen", "Undo/Redo", "Einstellungen und Druckprofile", "Sperren",
                                           "Anforderungen", "Grenzen", "Prüfregeln", "Ressourcen", "beliebiger Code", "Druckstart"],
-                      "workflow": "kontext → bauen (commands + tests + image; wiederholen bis ready) → bauen mit propose:true → "
-                                  "Annahme nur durch den Menschen in der App. Einzelwerkzeuge (ansicht, abstand, teil …) für Details.",
+                      "workflow": "kontext → loesungen_suchen (vorhandene geprüfte Lösung?) → loesung_planen/loesung_vorschlagen "
+                                  "ODER bauen (commands + tests + image; wiederholen bis ready) → bauen mit propose:true → "
+                                  "Annahme nur durch den Menschen in der App. Wiederkehrende Aufgabe ohne Lösung: werkzeug_vorschlagen "
+                                  "(Selbsttest, Freigabe durch den Menschen). Einzelwerkzeuge (ansicht, abstand, teil, auswirkung …) für Details.",
                       "not_available": []},
                       "errors": [], "warnings": []}))
     T.append(Tool("kontext", "Projektstand kurz: Revision, Teile, Parameter (änderbar/gesperrt/abgeleitet), offene Pins, Anforderungen.",
@@ -132,8 +134,9 @@ def build_tools() -> list[Tool]:
                                                  "manual_checks": d["manual_checks"]})))
     T.append(Tool("teil", "Details eines Teils: Schritte, Maße (mm), Lagen, Abhängigkeiten, Fehler.",
                   _schema({"part": {"type": "string"}, "proposal": _PROP}, ["part"]), get("/api/inspect")))
-    T.append(Tool("pruefen", "Prüfbericht (nur nicht bestandene Punkte). Mit proposal: Vorschau eines Vorschlags prüfen.",
-                  _schema({"proposal": _PROP}), get("/api/report", _short_check)))
+    T.append(Tool("pruefen", "Prüfbericht (nur nicht bestandene Punkte). Mit proposal: Vorschau eines Vorschlags prüfen. "
+                  "gruendlich:true belegt Bewegungswege lückenlos zwischen den Stellungen (langsamer).",
+                  _schema({"proposal": _PROP, "gruendlich": {"type": "boolean"}}), get("/api/report", _short_check)))
     T.append(Tool("vorschlaege", "Liste der Vorschläge mit Status.", _schema(), get("/api/proposals")))
     T.append(Tool("vorschlag_vergleich", "Vorher/Nachher eines Vorschlags: Maßdifferenzen, Teile ±, Prüfstatus.",
                   _schema({"proposal": {"type": "string"}}, ["proposal"]), get("/api/diff")))
@@ -301,6 +304,65 @@ def build_tools() -> list[Tool]:
     T.append(Tool("varianten_vergleichen", "Mehrere Vorschläge (Varianten) nebeneinander: Parameter, Maße, Prüfstatus.",
                   _schema({"ids": {"type": "array", "items": {"type": "string"}, "maxItems": 6}}, ["ids"]),
                   lambda b, a: b.request("GET", "/api/variants/compare?" + urllib.parse.urlencode({"ids": ",".join(a.get("ids") or [])}))))
+
+    # ---- Lösungsbibliothek (Vision): zuerst suchen, dann einsetzen; neue Werkzeuge nur mit Selbsttest und Freigabe
+    def short_loesungen(d: dict[str, Any]) -> dict[str, Any]:
+        return {"items": [{"id": i["id"], "version": i["version"], "name": i["name"], "kategorie": i["kategorie"], "status": i["status"],
+                           "nachweis": i["nachweis"]["stufe_label"], "fehlgeschlagen": i["nachweis"]["fehlgeschlagen"],
+                           "treffer": {k: i["treffer"][k] for k in ("score", "erfuellt", "verfehlt")}, "vorbelegung": i["vorbelegung"]}
+                          for i in d["items"]], "kennzahlen": d["kennzahlen"]}
+    T.append(Tool("loesungen_suchen", "ZUERST bei jeder Konstruktionsaufgabe: geprüfte Lösungen nach Funktion suchen (z. B. 'Deckel bei 110 Grad "
+                  "offen halten'). Zeigt Treffer mit erfüllten/verfehlten Fähigkeiten, Vorbelegung aus der Aufgabe und Nachweisstufe.",
+                  _schema({"q": {"type": "string", "maxLength": 300}, "kategorie": {"type": "string"}}), get("/api/loesungen", short_loesungen)))
+    T.append(Tool("loesung", "Eine Lösung mit Eingaben (Grenzen), Einsatzgrenzen (Maße, Spiel, Bewegungsraum, Druckrichtung, Material, "
+                  "Montage, Zukaufteile, Fehlerbilder), Versuchen, Nachweisen und Erfahrungswerten unter den aktuellen Druckbedingungen.",
+                  _schema({"id": {"type": "string"}, "version": {"type": "integer"}}, ["id"]), get("/api/loesungen/detail")))
+    T.append(Tool("loesung_planen", "Plan zum Einsetzen: Annahmen (Wert und Herkunft: Aufgabe, Erfahrung, Standard), Befehle, Prüfungen, "
+                  "Bedingungen. Ändert nichts. 'aufgabe' belegt passende Eingaben vor.",
+                  _schema({"id": {"type": "string"}, "eingaben": {"type": "object"}, "at": {"type": "array", "items": {"type": "number"}},
+                           "aufgabe": {"type": "string", "maxLength": 300}, "praefix": {"type": "string"}}, ["id"]),
+                  lambda b, a: b.request("POST", "/api/loesungen/plan", a)))
+    T.append(Tool("loesung_vorschlagen", "Lösung als Vorschlag mit ihren Prüfungen anlegen (Annahme nur durch den Menschen).",
+                  _schema({"id": {"type": "string"}, "eingaben": {"type": "object"}, "at": {"type": "array", "items": {"type": "number"}},
+                           "aufgabe": {"type": "string", "maxLength": 300}, "praefix": {"type": "string"}}, ["id"]),
+                  lambda b, a: b.request("POST", "/api/loesungen/vorschlag", a), read_only=False))
+    T.append(Tool("werkzeug_vorschlagen", "Nur wenn keine Lösung und keine Kombination vorhandener Befehle passt: neues wiederverwendbares "
+                  "Werkzeug (Rezept 'komba-loesung': Eingaben mit Grenzen, Befehle mit {p}/=Formel, Prüfungen, gültige UND ungültige Testfälle, "
+                  "Doku). Selbsttest läuft sofort (Bau, Prüfungen, Vorschau); dauerhaft erst nach Freigabe durch den Menschen.",
+                  _schema({"rezept": {"type": "object"}}, ["rezept"]), lambda b, a: b.request("POST", "/api/loesungen/werkzeug", a), read_only=False))
+    T.append(Tool("werkzeug_status", "Vorgeschlagene, freigegebene und abgelehnte Werkzeuge mit Selbsttest.", _schema(),
+                  get("/api/loesungen/vorschlaege", lambda d: {"vorschlaege": [{k: v[k] for k in ("id", "version", "status", "autor", "name", "selbsttest")}
+                                                                               for v in d["vorschlaege"]]})))
+    T.append(Tool("loesungen_im_projekt", "Eingesetzte Lösungen: Version, Zustand der Teile (unverändert/verändert), Nachweise, Grenzen.",
+                  _schema(), get("/api/loesungen/projekt")))
+    T.append(Tool("auswirkung", "Was passiert bei '2 mm mehr Platz'? Ohne parameter: Kandidaten für ein Teil. Mit parameter+delta: "
+                  "betroffene Maße und Teile, Abstände zu Nachbarteilen vorher/nachher, Prüfungen. Ändert nichts.",
+                  _schema({"teil": {"type": "string"}, "parameter": {"type": "string"}, "delta": {"type": "number"}, "wert": {"type": "number"}}),
+                  lambda b, a: b.request("POST", "/api/auswirkung", a)))
+    T.append(Tool("kennzahlen", "Erfolgskennzahlen: Praxis (Erstdruck-Erfolg, Zeit bis Funktion, Abweichungen, Eingriffe, Materialverlust, "
+                  "Funktionstests) und Software je Version (Rechenzeit, Wiederverwendung, Benchmark, Regressionen).",
+                  _schema(), get("/api/kennzahlen")))
+    # MakerWorld-Bereich: lesen, Ideen vorschlagen, Aufträge bearbeiten; nichts veröffentlichen
+    T.append(Tool("mw_auftraege", "MakerWorld-Aufträge mit Status, Projektordner, Schritten und Blockern. Aufträge mit Status "
+                  "'wartet_auf_agent' haben im Projektordner ein Briefing AUFTRAG.md: dort konstruieren (über Vorschläge), dann fertig melden.",
+                  _schema(), get("/api/mw/auftraege")))
+    T.append(Tool("mw_bericht", "Zu einem Auftrag melden: art 'fortschritt' (mit text, fortschritt 0–95), 'blocker' (Grund: was fehlt, "
+                  "z. B. ein Maß, das die Funktion unmöglich macht) oder 'fertig' (Factory baut dann das Paket der aktuellen Revision). "
+                  "'gedruckt' und 'veröffentlicht' kann nur der Mensch setzen.",
+                  _schema({"id": {"type": "string"}, "art": {"type": "string", "enum": ["fortschritt", "blocker", "fertig"]},
+                           "text": {"type": "string", "maxLength": 600}, "fortschritt": {"type": "integer"}}, ["id", "art"]),
+                  lambda b, a: b.request("POST", f"/api/mw/auftraege/{a['id']}/bericht", {k: v for k, v in a.items() if k != "id"})))
+    T.append(Tool("mw_idee_vorschlagen", "Neue Produktidee vorschlagen (Status 'idee'; freigeben kann nur der Mensch). Felder: titel, problem, "
+                  "zielgruppe, nutzen, abgrenzung, fdm_aufwand (1–5), kaufteile, quellen, bewertung {nutzen|eigenstaendigkeit|nachfrage|"
+                  "druckbarkeit: {wert 1–5, begruendung}}.",
+                  _schema({"titel": {"type": "string"}, "problem": {"type": "string"}, "zielgruppe": {"type": "string"}, "nutzen": {"type": "string"},
+                           "abgrenzung": {"type": "string"}, "fdm_aufwand": {"type": "integer"}, "kaufteile": {"type": "array", "items": {"type": "string"}},
+                           "quellen": {"type": "array", "items": {"type": "string"}}, "bewertung": {"type": "object"}}, ["titel"]),
+                  lambda b, a: b.request("POST", "/api/mw/idee", a)))
+    T.append(Tool("mw_ideen", "Ideenliste mit Bewertung (begründet), Ähnlichkeitswarnung und Auftragsstatus.", _schema(), get("/api/mw/ideen")))
+    T.append(Tool("mw_radar", "Radar: Trends (nur aus datierten Beobachtungen), Lücken, Wettbewerbe mit Status und Frist.", _schema(), get("/api/mw")))
+    T.append(Tool("mw_entwurf", "Lokaler MakerWorld-Entwurf eines Auftrags: Felder zum Kopieren, Dateizuordnung, Revisions-Konsistenz.",
+                  _schema({"id": {"type": "string"}}, ["id"]), lambda b, a: b.request("GET", f"/api/mw/entwurf/{a['id']}")))
     return T
 
 

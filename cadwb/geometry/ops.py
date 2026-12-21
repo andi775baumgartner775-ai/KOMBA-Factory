@@ -90,18 +90,27 @@ def op_build(model_data: dict[str, Any], quality: str = "normal", mesh: bool = T
     return out
 
 
-def op_report(model_data: dict[str, Any], tests: list[dict[str, Any]] | None = None) -> dict[str, Any]:
-    """Prüfbericht; 'tests' sind zusätzliche Ad-hoc-Prüfungen eines Agenten (nicht gespeichert)."""
+def op_report(model_data: dict[str, Any], tests: list[dict[str, Any]] | None = None, gruendlich: bool = False) -> dict[str, Any]:
+    """Prüfbericht; 'tests' sind zusätzliche Ad-hoc-Prüfungen eines Agenten (nicht gespeichert).
+    gruendlich: Bewegungswege zusätzlich lückenlos belegen (langsamer; Prüfstand)."""
     import json as _json
 
     from .geotests import parse_tests, print_context
     model, mb = _get(model_data)
     extra = parse_tests(tests) if tests else None
-    ctx = print_context()
+    ctx = {**print_context(), "gruendlich": True} if gruendlich else print_context()
     # gleicher Stand, gleiche Prüfungen, gleicher Druckauftrag -> gleiches Ergebnis (bauen + Vorschlag rechnen nur einmal)
     key = (mb.revision, _json.dumps(tests or [], sort_keys=True), _json.dumps(ctx, sort_keys=True, default=str))
     if key not in _REPORTS:
+        import time as _t
+        t0 = _t.monotonic()
         _REPORTS[key] = full_report(model, mb, extra, ctx)
+        try:   # Kennzahl Rechenzeit (nur neu gerechnete Berichte, lokal)
+            from ..loesungen.kennzahlen import Kennzahlen
+            Kennzahlen.default().log("bericht", dauer_s=round(_t.monotonic() - t0, 3), gruendlich=bool(gruendlich),
+                                     teile=len(model.parts), pruefungen=len(model.tests) + len(tests or []))
+        except Exception:  # noqa: BLE001 – Kennzahlen dürfen nie einen Bericht verhindern
+            pass
         while len(_REPORTS) > 12:
             _REPORTS.pop(next(iter(_REPORTS)))
     return copy.deepcopy(_REPORTS[key])
@@ -572,6 +581,22 @@ def op_render(model_data: dict[str, Any], **kw: Any) -> dict[str, Any]:
     return render(model, mb, **kw)
 
 
+def op_demo(model_data: dict[str, Any], motion: str | None = None, n: int = 48, width: int = 640, height: int = 360,
+            yaw: float = 30.0, label: str = "CAD-Demo", bilder: bool = False, schnitt: bool | None = None) -> dict[str, Any]:
+    """Funktionsdemo (GIF, optional Einzelbilder für MP4) aus dieser Revision, siehe demo.py."""
+    import base64
+    from .demo import demo_frames, gif_bytes, png_b64_list
+    model, mb = _get(model_data)
+    d = demo_frames(model, mb, motion, n, width, height, yaw, label, schnitt=schnitt)
+    g = gif_bytes(d["frames"])
+    out = {k: d[k] for k in ("joint", "von", "bis", "bewegt", "bilder", "schnitt")}
+    out.update({"revision": mb.revision, "gif_b64": base64.b64encode(g).decode("ascii"), "gif_bytes": len(g),
+                "dauer_ms": sum(ms for _, ms in d["frames"])})
+    if bilder:
+        out["frames"] = png_b64_list(d["frames"])
+    return out
+
+
 def op_distance(model_data: dict[str, Any], a: str, b: str, mode: str = "assembly") -> dict[str, Any]:
     """Exakter Mindestabstand zweier Teile/Instanzen mit nächsten Punkten (Kernel)."""
     from .render import distance
@@ -589,7 +614,7 @@ def op_orient(model_data: dict[str, Any], part: str, threshold_deg: float | None
 
 OPS = {
     "orient": op_orient,
-    "render": op_render, "distance": op_distance,
+    "render": op_render, "demo": op_demo, "distance": op_distance,
     "access": op_access, "finding": op_finding, "probe": op_probe, "islands": op_islands, "split_plan": op_split_plan, "orientations": op_orientations, "ref_candidates": op_ref_candidates, "calibration": op_calibration, "import_probe": op_import_probe, "reconstruct": op_reconstruct, "motion": op_motion, "kinematics": op_kinematics, "build": op_build, "report": op_report, "metrics": op_metrics, "export": op_export, "testfit": op_testfit,
        "selector": op_selector, "sketch_refs": op_sketch_refs, "measure": op_measure, "pins": op_pins, "printcheck": op_printcheck, "print_stl": op_print_stl, "ping": op_ping, "sleep": op_sleep}
 

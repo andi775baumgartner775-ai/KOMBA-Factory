@@ -95,7 +95,7 @@ wheels = [
 
 [[package]]
 name = "cad-workbench"
-version = "0.5.1"
+version = "0.6.0"
 source = { editable = "." }
 dependencies = [
     { name = "build123d" },

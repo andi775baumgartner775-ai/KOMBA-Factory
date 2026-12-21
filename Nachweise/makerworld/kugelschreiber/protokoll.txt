@@ -1,0 +1,29 @@
+1 Geprüftes Modell übernommen: Nachweise\stufen\kugelschreiber\model.json -> neues Projekt <Temp>\pen_1797861043\Kugelschreiber
+2 Prüfbericht der Kopie: {'pass': 27, 'warn': 0, 'fail': 0, 'unknown': 5, 'error': 0} · blockierend: nichts
+   [pass ] Drücker-Hub 8 mm, über den ganzen Weg frei: Hub druck: 8, kollisionsfrei, geprüft an 17 Stellungen
+   [pass ] Mine fährt 2 mm aus: mine ragt in -Z 2,000 mm über spitze
+   [pass ] Mine eingefahren mindestens 5 mm in der Spitze: mine ragt in -Z -6,000 mm über spitze
+   [pass ] Spiel Mine/Spitze 0,2 mm: Abstand mine–spitze: 0,200 mm
+   [pass ] Stift sitzt im Drücker (Presssitz): Abstand stift–druecker: 0,100 mm
+   [pass ] Stift läuft im Schlitz mit Spiel: Abstand stift–schaft: 0,200 mm
+   [pass ] Riegelkerbe ist offen (Stift gedreht, ausgefahren): schaft bei [4.4, -3.3, 98.0]: frei
+   [pass ] Feder sitzt frei im Federsitz: Abstand feder–spitze: 0,000 mm
+3 Kinematik: Drücker 0 mm -> Mine 0.0 mm · Drücker 8 mm (ausgefahren, Stift in Riegelkerbe) -> Mine 8.0 mm · zurück 0 mm -> Mine 0.0 mm
+   Ablauf: drücken (0 -> 8 mm) = Mine fährt aus; erneut betätigen (Stift aus der Kerbe drehen, Feder drückt zurück) = Mine fährt ein.
+   Grenze: kein Druck-Druck-Klickmechanismus modelliert; die Rückstellung per Feder ist als Annahme hinterlegt (Feder 4,5 × 0,4 × 20).
+4 MakerWorld-Paket in 40.5 s: <Temp>\pen_1797861043\Kugelschreiber\exports\r40d7878f46a48d8f
+   Druckprofil: Kugelschreiber_X2D_0.4_PLA.3mf · Bambu Lab X2D 0.4 nozzle · 0.20mm Standard @BBL X2D · Generic PLA @BBL X2D 0.4 nozzle · Platte Textured PEI Plate
+   Slicer (Bambu Studio 02.09.01.70): 25 min, 9.4 g, 135 Schichten, Stützen nein
+   Gegenprobe (Projekt-3MF erneut geöffnet und geslict): bestanden
+   Slicer-Warnungen: keine · Objekte: ['Drücker.stl', 'Schaft.stl', 'Spitze.stl', 'Mitnehmerstift.stl']
+5 CAD-Demo: demo.gif · Gelenk druck 0.0–8.0 mm · 49 Bilder, 5.0 s · Schnitt: ja · bewegt: ['druecker', 'mine', 'stift']
+6 Texte: „Ballpoint Pen with Push Mechanism“ / „Kugelschreiber mit Druckmechanik“ · 50 Tag-Kandidaten, Auswahl ['ballpoint pen', 'druckmechanik', 'slider', 'linear guide', 'sliding', 'mechanism', 'moving parts', 'multi part', 'assembly', 'no supports']
+7 Revision r40d7878f46a48d8f: Konsistenz {'revisionen': {'3mf': 'r40d7878f46a48d8f', 'text': 'r40d7878f46a48d8f', 'demo': 'r40d7878f46a48d8f', 'cad': 'r40d7878f46a48d8f'}, 'ok': True, 'abweichend': {}}
+8 Dateien: ['CHECKLISTE.md', 'Kugelschreiber_X2D_0.4_PLA.3mf', 'MONTAGE.md', 'MakerWorld.txt', 'PRUEFBERICHT.md', 'demo.gif', 'factory-projekt.zip', 'geometrie_makerworld.3mf', 'titelbild_cad.png']
+9 Stand: CAD geprüft, geslict. Nicht gedruckt, nicht funktional geprüft, nicht veröffentlicht.
+10 Öffnen in der Bambu-Studio-Oberfläche (Windows-Zielrechner, Bambu Studio 02.09.01.70, 21.12.2026):
+   Kugelschreiber_X2D_0.4_PLA.3mf geöffnet. Fenster „Kugelschreiber_X2D_0.4_PLA - BambuStudio“, kein Fehlerdialog.
+   Angezeigt: Drucker Bambu Lab X2D, Düse 0.4, Filament Generic PLA, Prozess 0.20mm Standard @BBL X2D, Platte 01 mit dem Modell.
+   (Bildschirmfoto verworfen, weil ein fremdes Fenster mit persönlichen Daten darüber lag.)
+11 Oberflächentest MWPEN: Bewegung „Drücker betätigen“ 0 -> 8 -> 0 mm kollisionsfrei (33 Stellungen), MP4 (6 s) aus der App
+   und demo.gif (Schnitt) aus derselben Revision; beide im Browser abgespielt.

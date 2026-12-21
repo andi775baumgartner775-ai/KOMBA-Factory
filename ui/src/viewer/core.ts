@@ -266,6 +266,7 @@ export class ViewerCore {
   requestRender() { this.needsRender = true; }
 
   private resize() {
+    if (this.rec) return;   // während einer Aufnahme bleibt die Videogröße fest
     const w = this.container.clientWidth || 1, h = this.container.clientHeight || 1;
     this.renderer.setSize(w, h, false);
     this.renderer.domElement.style.width = w + "px";
@@ -280,14 +281,40 @@ export class ViewerCore {
 
   private insetRight = 0;
   /** Rechts verdeckte Breite in Pixeln (0 = keine); verschiebt nur die Darstellung, nicht das Modell. */
+  /** Aufnahme (Funktionsvideo): ohne Bedienelemente, feste Auflösung, leichtes Drehen um die Hochachse. */
+  private clean = false;
+  private rec: { w: number; h: number } | null = null;
+  private grid0: boolean | null = null;
+  beginRecording(width: number, height: number) {
+    this.clean = true;
+    this.rec = { w: width, h: height };
+    if (this.grid) { this.grid0 = this.grid.visible; this.grid.visible = false; }
+    this.renderer.setPixelRatio(1);
+    this.renderer.setSize(width, height, false);
+    this.camera.aspect = width / height;
+    this.camera.clearViewOffset();
+    this.camera.updateProjectionMatrix();
+    this.requestRender();
+    return this.renderer.domElement;
+  }
+  endRecording() {
+    this.clean = false;
+    this.rec = null;
+    if (this.grid && this.grid0 != null) this.grid.visible = this.grid0;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.resize();
+    this.requestRender();
+  }
+  spin(rad: number) { this.orbit(rad / 0.006, 0, this.pivot); }
   setInset(px: number) { if (Math.abs(px - this.insetRight) > 1) { this.insetRight = Math.max(0, px); this.resize(); } }
 
   private render() {
     const r = this.renderer;
-    const w = this.container.clientWidth, h = this.container.clientHeight;
+    const w = this.rec?.w ?? this.container.clientWidth, h = this.rec?.h ?? this.container.clientHeight;
     r.setScissorTest(false);
     r.setViewport(0, 0, w, h);
     r.render(this.scene, this.camera);
+    if (this.clean) return;   // Aufnahme: nur das Modell, ohne Achsen und Würfel
     // Achsenanzeige unten links
     const s = 90;
     r.setScissorTest(true);
@@ -625,11 +652,24 @@ export class ViewerCore {
   }
 
   // ------------------------------------------------------------ Kamera
-  fitAll() {
-    const b = this.bounds();
+  /** Begrenzung ausgewählter Teile/Instanzen in der aktuellen Lage (inkl. Bewegungslage). */
+  partBounds(ids: string[]): THREE.Box3 {
+    const b = new THREE.Box3();
+    for (const po of this.parts.values()) {
+      if (!ids.includes(po.id) && !ids.includes(po.key)) continue;
+      po.mesh.geometry.computeBoundingBox();
+      b.union(po.mesh.geometry.boundingBox!.clone().applyMatrix4(po.matrix));
+    }
+    return b;
+  }
+
+  fitAll() { this.fitBox(this.bounds()); }
+
+  /** Kamera auf eine Begrenzung einpassen (Blickrichtung bleibt). */
+  fitBox(b: THREE.Box3, rand = 1.05) {
     const c = b.getCenter(new THREE.Vector3());
     const r = b.getSize(new THREE.Vector3()).length() / 2 || 50;
-    const dist = r / Math.sin(THREE.MathUtils.degToRad(this.camera.fov / 2)) * 1.05;
+    const dist = r / Math.sin(THREE.MathUtils.degToRad(this.camera.fov / 2)) * rand;
     const dir = new THREE.Vector3(0, 0, 1).applyQuaternion(this.camera.quaternion);
     this.camera.position.copy(c).addScaledVector(dir, dist);
     this.pivot.copy(c);

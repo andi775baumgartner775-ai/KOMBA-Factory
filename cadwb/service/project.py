@@ -614,7 +614,8 @@ class Project:
             return a
 
     # ------------------------------------------------------------ Exporte, Varianten
-    def export(self, parts: list[str] | None, formats: list[str], step_per_part: bool, confirm_warnings: bool) -> dict[str, Any]:
+    def export(self, parts: list[str] | None, formats: list[str], step_per_part: bool, confirm_warnings: bool,
+               makerworld: dict[str, Any] | None = None) -> dict[str, Any]:
         with self._mutex:
             m = self.require_model()
             self._check_disk_unchanged()  # nur bestaetigter Stand
@@ -634,11 +635,19 @@ class Project:
             print_ids = [p.id for p in m.parts if p.role == "print" and (parts is None or p.id in parts)]
             if not formats:
                 raise CadError("SCHEMA_INVALID", "Kein Exportformat gewählt", hint="stl, step, 3mf oder bom")
+            paket = "paket" in formats
+            mw = "makerworld" in formats
+            formats = [f for f in formats if f not in ("paket", "makerworld")]
+            if mw:   # MakerWorld-Paket: Geometrie, Montage und Prüfbericht gehören dazu
+                paket = True
+                formats += [f for f in ("stl", "step", "3mf") if f not in formats]
             if not print_ids and set(formats) & {"stl", "step", "3mf"}:
                 raise CadError("NOT_FOUND", "Kein Druckteil zum Exportieren",
                                hint="Mindestens ein Teil als Druckteil anlegen oder auswählen. Referenzkörper werden nicht gefertigt.")
             # tatsächliche Dateinamen (gleiche Regel wie im Worker) für Ziel- und Längenprüfung
-            names = export_file_names(print_ids, formats, step_per_part)
+            names = export_file_names(print_ids, formats, step_per_part) + (["MONTAGE.md", "PRUEFBERICHT.md"] if paket else []) \
+                + (["geometrie_makerworld.3mf", "MakerWorld.txt", "titelbild_cad.png", "CHECKLISTE.md", "manifest_makerworld.json",
+                    "factory-projekt.zip", "demo.gif", f"{self.root.name[:40]}_{self.revision}_makerworld.zip"] if mw else [])
             out = prepare_output_dir(self.root, self.root / "exports" / self.revision, names)  # type: ignore[operator]
             try:
                 stock = None
@@ -647,12 +656,71 @@ class Project:
                     stock = Library.default().stock()
                 res = self.engine.call("export", timeout=120, model_data=dump_model(m), out_dir=str(out), parts=parts,
                                        formats=formats, step_per_part=step_per_part, root=str(self.root), stock=stock)
+                if paket:
+                    from .. import __version__
+                    from ..loesungen.bibliothek import Bibliothek
+                    from .vision import paket_texte, projekt_loesungen
+                    texte = paket_texte(self.root.name, self.revision or "", m, rep, projekt_loesungen(m, Bibliothek.default())["einsaetze"],
+                                        __version__, _dt.date.today().isoformat())
+                    for fname, txt in texte.items():
+                        atomic_write_text(out / fname, txt)
+                    res["paket"] = sorted(texte)
+                if mw:
+                    res["makerworld"] = self._makerworld(m, rep, res, out, makerworld or {})
             except BaseException:
                 _remove_if_empty(out)
                 raise
             res["warnings"] = [c["message"] for c in warn] + [
                 f"Ungeprüft: {c.get('message') or c.get('label')}" for c in relevant if c["status"] == "unknown"]
             return res
+
+    def _makerworld(self, m: Any, rep: dict[str, Any], res: dict[str, Any], out: Path, wahl: dict[str, Any]) -> dict[str, Any]:
+        """MakerWorld-Paket je Produkt und Revision (siehe cadwb/mw/paket.py): geslicte Projekt-3MF, Texte, Demo, Checkliste."""
+        from ..core.jsonio import atomic_write_bytes
+        from ..mw.paket import paket_in
+        from ..mw.store import Store
+        einst = Store.default().einstellungen()
+        w = {"drucker": str(wahl.get("drucker") or einst["drucker"]), "duese": str(wahl.get("duese") or einst["duese"]),
+             "material": str(wahl.get("material") or einst["material"])}
+        if not re.fullmatch(r"[\w .+-]{2,40}", w["drucker"]) or w["duese"] not in ("0.2", "0.4", "0.6", "0.8") \
+                or not re.fullmatch(r"[A-Za-z0-9+-]{2,12}", w["material"]):
+            raise CadError("SCHEMA_INVALID", "Drucker, Düse (0.2/0.4/0.6/0.8) oder Material ungültig")
+        ti = wahl.get("titel") if isinstance(wahl.get("titel"), dict) else None
+        ti = {k: str(v)[:120] for k, v in ti.items() if k in ("de", "en") and isinstance(v, str) and v.strip()} if ti else None
+        r = paket_in(self, out, m, rep, res["manifest"], w, einst, ti or None)
+        if r["funktion"]:   # bereits aufgenommenes Video dieser Revision mit ins Paket
+            alt = sorted((v for d in (self.root / "exports").glob(f"{self.revision}*") if d.is_dir() and d != out
+                          for v in d.glob("funktion*.*") if v.suffix in (".mp4", ".webm")), key=lambda v: v.stat().st_mtime)
+            if alt:
+                atomic_write_bytes(out / alt[-1].name, alt[-1].read_bytes())
+                from ..mw.paket import nachtragen
+                nachtragen(out, alt[-1].name, self.revision or "")
+                r["dateien"].append(alt[-1].name)
+        return r
+
+    def video_speichern(self, data: bytes) -> dict[str, Any]:
+        """Funktionsvideo (aus der App aufgenommen) neben den Export der aktuellen Revision legen; nie überschreiben."""
+        from ..core.jsonio import atomic_write_bytes
+        from .makerworld import video_art
+        art = video_art(data)
+        with self._mutex:
+            rev = self.revision or "ohne-revision"
+            exp = self.root / "exports"
+            mw = sorted((x for x in exp.glob(f"{rev}*") if x.is_dir() and (x / "manifest_makerworld.json").exists()),
+                        key=lambda x: x.stat().st_mtime) if exp.is_dir() else []
+            d = mw[-1] if mw else exp / rev   # neben das MakerWorld-Paket dieser Revision, sonst in den Revisionsordner
+            d.mkdir(parents=True, exist_ok=True)
+            n, fp = 1, d / f"funktion.{art}"
+            while fp.exists():
+                n += 1
+                fp = d / f"funktion-{n}.{art}"
+            atomic_write_bytes(fp, data)
+            paket = False
+            if (d / "manifest_makerworld.json").exists():
+                from ..mw.paket import nachtragen
+                nachtragen(d, fp.name, rev)
+                paket = True
+            return {"file": fp.name, "dir": d.name, "bytes": len(data), "format": art, "paket": paket}
 
     def testfit(self) -> dict[str, Any]:
         with self._mutex:

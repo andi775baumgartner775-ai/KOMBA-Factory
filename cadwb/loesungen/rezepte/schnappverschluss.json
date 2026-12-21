@@ -1,0 +1,314 @@
+{
+  "format": "komba-loesung",
+  "id": "schnappverschluss",
+  "version": 1,
+  "name": "Schnappverschluss Deckel–Wand",
+  "kategorie": "verschluss",
+  "beschreibung": "Ein Schnapphaken am Deckel greift in ein Fenster der Gehäusewand. Der Haken ist ein Biegebalken mit Einführschräge; die Randdehnung beim Fügen wird gegen den Materialrichtwert des Druckauftrags gerechnet. Lösbar durch Drücken auf die Nase.",
+  "funktionen": [
+    "Deckel ohne Schrauben verschließen",
+    "Deckel einrasten",
+    "Gehäuse zuschnappen",
+    "Klappe verriegeln",
+    "Rastverbindung"
+  ],
+  "stichworte": [
+    "schnapp",
+    "schnapphaken",
+    "rast",
+    "clip",
+    "verschluss",
+    "deckel",
+    "einrasten",
+    "zuschnappen",
+    "gehaeuse"
+  ],
+  "eingaben": {
+    "balken": {
+      "label": "Balkenlänge",
+      "standard": 12,
+      "min": 8,
+      "max": 30
+    },
+    "dicke": {
+      "label": "Balkendicke",
+      "art": "wall",
+      "standard": 1.6,
+      "min": 1.0,
+      "max": 3
+    },
+    "breite": {
+      "label": "Hakenbreite",
+      "standard": 8,
+      "min": 4,
+      "max": 20
+    },
+    "nase": {
+      "label": "Hinterschnitt (Nasenhöhe)",
+      "standard": 1.0,
+      "min": 0.5,
+      "max": 2.5
+    },
+    "wand": {
+      "label": "Wanddicke Gehäuse",
+      "art": "wall",
+      "standard": 2.4,
+      "min": 1.6,
+      "max": 5
+    },
+    "deckel": {
+      "label": "Deckeldicke",
+      "art": "wall",
+      "standard": 2,
+      "min": 1.2,
+      "max": 5
+    },
+    "spiel": {
+      "label": "Spiel Haken–Wand",
+      "art": "clearance",
+      "standard": 0.25,
+      "min": 0.1,
+      "max": 0.6
+    }
+  },
+  "berechnet": {
+    "land": "max(0.3, 0.25*nase)",
+    "ln": "nase/tan(30) + max(0.3, 0.25*nase)",
+    "zr": "z - (balken - ln)",
+    "hw": "balken + 6",
+    "lb": "breite + 16"
+  },
+  "bedingungen": [
+    {
+      "expr": "{p}nase - {p}spiel - {p}wand",
+      "max": -0.4,
+      "meldung": "Nase reicht durch die ganze Wand: Wand dicker oder Hinterschnitt kleiner"
+    },
+    {
+      "expr": "{p}nase - 2*{p}spiel",
+      "min": 0.3,
+      "meldung": "Hinterschnitt zu klein gegenüber dem Spiel: der Haken hält nicht sicher"
+    }
+  ],
+  "grenzen": {
+    "masse": "Balken 8–30 mm, Dicke 1–3 mm, Hinterschnitt 0,5–2,5 mm. Randdehnung ≈ 1,5·h·t/L² muss unter dem Materialrichtwert bleiben.",
+    "spiel": "Haken läuft mit Spiel an der Wandinnenseite; Fenster mit Spiel um die Nase.",
+    "bewegungsraum": "Beim Schließen biegt der Balken um den Hinterschnitt nach innen: innen hinter dem Haken frei halten.",
+    "druckrichtung": "Deckel mit der Außenseite auf dem Bett, Haken steht senkrecht: Biegung quer zu den Schichten ist schwach, für viele Zyklen den Deckel so legen, dass der Balken in der Ebene gedruckt wird.",
+    "material": "PETG oder PA für viele Zyklen. PLA ist spröde: nur für wenige Öffnungen.",
+    "montage": [
+      "Deckel ansetzen, Haken über die Einführschräge in das Fenster drücken, bis er hörbar einrastet.",
+      "Lösen: Nase durch das Fenster nach innen drücken und Deckel abheben."
+    ],
+    "fremdteile": [],
+    "fehlerbilder": [
+      "Balken bricht am Fuß: Dehnung zu groß (Balken länger, dünner, Hinterschnitt kleiner, Material zäher).",
+      "Haken rastet nicht: Spiel zu groß oder Fenster zu tief.",
+      "Deckel wackelt: Fenster zu groß, Spiel kleiner wählen."
+    ]
+  },
+  "faehigkeiten": [
+    {
+      "groesse": "Hinterschnitt",
+      "einheit": "mm",
+      "eingabe": "nase"
+    }
+  ],
+  "befehle": [
+    {
+      "op": "add_part",
+      "part": {
+        "id": "{p}gehaeuse",
+        "label": "Gehäusewand",
+        "features": [
+          {
+            "id": "wand",
+            "op": "box",
+            "size": [
+              "=wand",
+              "=lb",
+              "=hw"
+            ],
+            "at": [
+              "=x",
+              "=y - lb/2",
+              "=z - hw"
+            ]
+          },
+          {
+            "id": "fuss",
+            "op": "add_box",
+            "size": [
+              "=wand + 8",
+              "=lb",
+              "=wand"
+            ],
+            "at": [
+              "=x - 8",
+              "=y - lb/2",
+              "=z - hw"
+            ]
+          },
+          {
+            "id": "fenster",
+            "op": "cut_box",
+            "label": "Rastfenster",
+            "size": [
+              "=wand + 2",
+              "=breite + 2*spiel",
+              "=ln + spiel + 0.8"
+            ],
+            "at": [
+              "=x - 1",
+              "=y - breite/2 - spiel",
+              "=z - balken - 0.8"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "op": "add_part",
+      "part": {
+        "id": "{p}deckel",
+        "label": "Deckel",
+        "features": [
+          {
+            "id": "platte",
+            "op": "box",
+            "size": [
+              "=wand + 14",
+              "=lb",
+              "=deckel"
+            ],
+            "at": [
+              "=x - 14",
+              "=y - lb/2",
+              "=z"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "op": "baustein",
+      "typ": "schnapphaken",
+      "part": "{p}deckel",
+      "id": "haken",
+      "at": [
+        "=x - spiel",
+        "=y",
+        "=z"
+      ],
+      "richtung": "-Z",
+      "nase": "+X",
+      "laenge": "=balken",
+      "dicke": "=dicke",
+      "breite": "=breite",
+      "hinterschnitt": "=nase"
+    }
+  ],
+  "pruefungen": [
+    {
+      "id": "{p}geschlossen",
+      "label": "Geschlossen ohne Durchdringung",
+      "type": "kollisionsfrei",
+      "a": "{p}deckel",
+      "b": "{p}gehaeuse"
+    },
+    {
+      "id": "{p}haelt",
+      "label": "Nase greift unter die Fensterkante",
+      "type": "punkt",
+      "teil": "{p}deckel",
+      "punkt": [
+        "=x + nase - spiel - 0.15",
+        "=y",
+        "=zr - 0.3"
+      ],
+      "material": true
+    },
+    {
+      "id": "{p}kante",
+      "label": "Wand über dem Fenster hält die Nase",
+      "type": "punkt",
+      "teil": "{p}gehaeuse",
+      "punkt": [
+        "=x + 0.1",
+        "=y",
+        "=zr + spiel + 0.3"
+      ],
+      "material": true
+    },
+    {
+      "id": "{p}fenster_frei",
+      "label": "Fenster lässt die Nase durch (Spiel)",
+      "type": "abstand",
+      "a": "{p}deckel",
+      "b": "{p}gehaeuse",
+      "min": 0
+    }
+  ],
+  "testfaelle": [
+    {
+      "name": "kurzer steifer Haken",
+      "eingaben": {
+        "balken": 8,
+        "dicke": 1.2,
+        "breite": 5,
+        "nase": 0.6,
+        "wand": 2,
+        "spiel": 0.15
+      }
+    },
+    {
+      "name": "langer Haken, dicke Wand",
+      "eingaben": {
+        "balken": 25,
+        "dicke": 2.4,
+        "breite": 14,
+        "nase": 2,
+        "wand": 4,
+        "spiel": 0.4
+      }
+    },
+    {
+      "name": "Nase zu hoch für die Wand",
+      "eingaben": {
+        "nase": 2.5,
+        "wand": 1.6
+      },
+      "erwartet": "ungueltig",
+      "meldung_enthaelt": "Nase reicht"
+    },
+    {
+      "name": "zu wenig Hinterschnitt",
+      "eingaben": {
+        "nase": 0.5,
+        "spiel": 0.3
+      },
+      "erwartet": "ungueltig",
+      "meldung_enthaelt": "Hinterschnitt"
+    }
+  ],
+  "versuche": [
+    {
+      "name": "Einrasten",
+      "messgroesse": "Haken rastet hörbar ein (von 10)",
+      "einheit": "Anzahl",
+      "ziel_min": 10,
+      "methode": "Deckel zehnmal schließen und öffnen."
+    },
+    {
+      "name": "Haltekraft",
+      "messgroesse": "Kraft zum Abziehen ohne Lösen der Nase",
+      "einheit": "N",
+      "methode": "Deckel mit Federwaage senkrecht abziehen, Wert beim Ausrasten ablesen."
+    }
+  ],
+  "dauertest": {
+    "groesse": "Öffnungszyklen",
+    "ziel": 200
+  },
+  "doku": "Die Wandinnenseite liegt im Einsatzpunkt bei x, die Deckelunterseite bei z. Der Haken hängt innen an der Wand und greift nach außen in das Fenster. Die Dehnungsrechnung braucht einen Druckauftrag mit Material; ohne ihn steht ein Hinweis in den Notizen."
+}

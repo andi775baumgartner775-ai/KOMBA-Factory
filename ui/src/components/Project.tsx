@@ -55,7 +55,7 @@ export function ProjectDialog(props: { mode: "open" | "new"; template?: string; 
   );
 }
 
-export function StartScreen(props: { onPick: (mode: "open" | "new", template?: string) => void; loadError?: ApiError[] | null; restore?: () => void; reload?: () => void; onOpened?: () => void }) {
+export function StartScreen(props: { onPick: (mode: "open" | "new", template?: string) => void; loadError?: ApiError[] | null; restore?: () => void; reload?: () => void; onOpened?: () => void; onMakerWorld?: () => void }) {
   const [recent, setRecent] = useState<{ path: string; name: string; opened: string }[]>([]);
   const [errors, setErrors] = useState<ApiError[]>([]);
   const [examples, setExamples] = useState<{ examples: { template: string; name: string }[]; folder: string } | null>(null);
@@ -88,6 +88,7 @@ export function StartScreen(props: { onPick: (mode: "open" | "new", template?: s
         <button className="card big" data-testid="start-enclosure" onClick={() => props.onPick("new", "enclosure")}><b>Gehäusevorlage</b><span>80 × 50 × 25 mm mit Einsteckdeckel</span></button>
         <button className="card big" data-testid="start-plate" onClick={() => props.onPick("new", "plate")}><b>Grundplatte</b><span>Kleinstes Beispiel mit Bohrung</span></button>
         <button className="card big" data-testid="start-open" onClick={() => props.onPick("open")}><b>Öffnen…</b><span>Vorhandenen Projektordner</span></button>
+        {props.onMakerWorld && <button className="card big" data-testid="start-makerworld" onClick={props.onMakerWorld}><b>MakerWorld</b><span>Ideen, Aufträge und Pakete für die Veröffentlichung</span></button>}
       </div>
       {examples && (
         <div className="recent" data-testid="examples">
@@ -122,6 +123,8 @@ export function ExportDialog(props: { model: any; report: any; onClose: () => vo
   const [perPart, setPerPart] = useState(false);
   const [mf, setMf] = useState(false);
   const [bom, setBom] = useState(false);
+  const [paket, setPaket] = useState(false);
+  const [mw, setMw] = useState(false);
   const [errors, setErrors] = useState<ApiError[]>([]);
   const [needConfirm, setNeedConfirm] = useState(false);
   const [result, setResult] = useState<any>(null);
@@ -129,7 +132,7 @@ export function ExportDialog(props: { model: any; report: any; onClose: () => vo
   const run = async (confirm: boolean) => {
     setBusy(true); setErrors([]);
     try {
-      const env = await api.postEnv("/api/export", { parts: sel, formats: [...(stl ? ["stl"] : []), ...(step ? ["step"] : []), ...(mf ? ["3mf"] : []), ...(bom ? ["bom"] : [])], step_per_part: perPart, confirm });
+      const env = await api.postEnv("/api/export", { parts: sel, formats: [...(stl ? ["stl"] : []), ...(step ? ["step"] : []), ...(mf ? ["3mf"] : []), ...(bom ? ["bom"] : []), ...(paket ? ["paket"] : []), ...(mw ? ["makerworld"] : [])], step_per_part: perPart, confirm });
       setResult({ ...env.data, warnings: env.warnings });
       setNeedConfirm(false);
       props.onDone();
@@ -142,7 +145,7 @@ export function ExportDialog(props: { model: any; report: any; onClose: () => vo
   return (
     <Dialog title="Export für den Slicer" onClose={props.onClose} testid="dlg-export" wide
       footer={result ? <><button onClick={openFolder} data-testid="open-export">Exportordner öffnen</button><button className="primary" onClick={props.onClose}>Schließen</button></> :
-        <><button onClick={props.onClose}>Abbrechen</button>{needConfirm && <button className="danger" data-testid="export-confirm" onClick={() => run(true)}>Trotz Hinweisen exportieren</button>}<button className="primary" data-testid="export-run" disabled={busy || !sel.length || (!stl && !step && !mf && !bom)} onClick={() => run(false)}>{busy ? "Exportiere…" : "Exportieren"}</button></>}>
+        <><button onClick={props.onClose}>Abbrechen</button>{needConfirm && <button className="danger" data-testid="export-confirm" onClick={() => run(true)}>Trotz Hinweisen exportieren</button>}<button className="primary" data-testid="export-run" disabled={busy || !sel.length || (!stl && !step && !mf && !bom && !paket && !mw)} onClick={() => run(false)}>{busy ? "Exportiere…" : "Exportieren"}</button></>}>
       {!result && <>
         <Row label="Teile">
           <div>{props.model.parts.map((p: any) => (
@@ -158,6 +161,8 @@ export function ExportDialog(props: { model: any; report: any; onClose: () => vo
           <label className="block"><input type="checkbox" checked={perPart} onChange={(e) => setPerPart(e.target.checked)} /> zusätzlich STEP je Teil</label>
           <label className="block"><input type="checkbox" data-testid="export-3mf" checked={mf} onChange={(e) => setMf(e.target.checked)} /> 3MF mit allen Druckteilen in Drucklage (für Bambu Studio)</label>
           <label className="block"><input type="checkbox" data-testid="export-bom" checked={bom} onChange={(e) => setBom(e.target.checked)} /> Stückliste (CSV; Druckteile und Referenzkörper, keine Bestellung)</label>
+          <label className="block"><input type="checkbox" data-testid="export-paket" checked={paket} onChange={(e) => { setPaket(e.target.checked); if (e.target.checked) setBom(true); }} /> Projektpaket: Montageanleitung und Prüfbericht mit offenen Punkten (Markdown)</label>
+          <label className="block"><input type="checkbox" data-testid="export-makerworld" checked={mw} onChange={(e) => setMw(e.target.checked)} /> MakerWorld-Paket: geslicte Bambu-Studio-3MF mit generischem Profil, Texte und Tags (MakerWorld.txt), CAD-Demo, Checkliste, ZIP</label>
         </Row>
         {unknown.length > 0 && <div className="small muted" data-testid="export-unknown">Noch ungeprüft ({unknown.length}): {Array.from(new Set(unknown.map((c: any) => String(c.label ?? c.message ?? c.id).replace(/[.\s]+$/, "")))).join(" · ")}</div>}
         <p className="muted small">Export erfolgt nach exports/&lt;revision&gt;/. Vorhandene Ausgaben werden nie ersetzt. Profil, Plattenanordnung, Support und Druckstart bleiben im Slicer.</p>
@@ -172,11 +177,21 @@ export function ExportDialog(props: { model: any; report: any; onClose: () => vo
                 <tr key={e.id}><td>{e.label}</td><td>{e.stl?.file ?? "–"}</td><td>{e.stl?.bbox.size.map((x: number) => fmt(x)).join(" × ")}</td><td>{e.stl ? (e.stl.closed ? "ja" : "NEIN") : ""}</td><td>{e.stl ? (e.stl.ok ? "ok" : "Abweichung") : ""}</td></tr>
               ))}
               {result.manifest.threemf && <tr data-testid="export-3mf-row"><td>3MF ({result.manifest.threemf.objects.length} Objekte)</td><td>{result.manifest.threemf.file}</td><td>{result.manifest.threemf.unit}</td><td>{result.manifest.threemf.objects.every((o: any) => o.closed) ? "ja" : "NEIN"}</td><td>{result.manifest.threemf.ok ? "ok (zurückgelesen)" : "Abweichung"}</td></tr>}
+              {result.makerworld && <tr data-testid="export-mw-row"><td>MakerWorld</td><td>{result.makerworld.dateien.join(", ")}</td><td>„{result.makerworld.titel}“ · {result.makerworld.tags.length} Tag-Kandidaten</td><td></td><td>{result.makerworld.stand}{result.makerworld.slice?.schaetzung?.zeit_s ? ` · ${(result.makerworld.slice.schaetzung.zeit_s / 3600).toFixed(1)} h, ${Math.round(result.makerworld.slice.schaetzung.gewicht_g)} g (Slicer)` : ""}</td></tr>}
+              {result.paket && <tr data-testid="export-paket-row"><td>Projektpaket</td><td>{result.paket.join(", ")}</td><td>Montage, offene Punkte</td><td></td><td>geschrieben</td></tr>}
               {result.manifest.bom && <tr data-testid="export-bom-row"><td>Stückliste</td><td>{result.manifest.bom.file}</td><td>{result.manifest.bom.rows} Positionen</td><td></td><td>{result.manifest.bom.ok ? "ok (zurückgelesen)" : "Abweichung"}</td></tr>}
               {result.manifest.assembly_step && <tr><td>Baugruppe</td><td>{result.manifest.assembly_step.file}</td><td>{result.manifest.assembly_step.bbox.size.map((x: number) => fmt(x)).join(" × ")}</td><td>{result.manifest.assembly_step.solids} Solids</td><td>{result.manifest.assembly_step.ok ? "ok" : "Abweichung"}</td></tr>}
             </tbody></table>
           {result.manifest.excluded.length > 0 && <p className="small muted">Ausgeschlossen: {result.manifest.excluded.map((x: any) => `${x.id} (${x.reason})`).join(", ")}</p>}
           {result.warnings?.length > 0 && <div className="warnbox">{result.warnings.map((w: string, i: number) => <div key={i}>{w}</div>)}</div>}
+          {result.makerworld && <div className="lib-swapplan small" data-testid="export-mw">
+            <b>MakerWorld</b>: Titel, Beschreibung und Tags stehen in MakerWorld.txt zum Einfügen; alles zusammen in {result.makerworld.zip}.
+            {result.makerworld.slice?.datei ? <> Druckprofil: {result.makerworld.slice.datei} ({result.makerworld.slice.profile.machine}, {result.makerworld.slice.profile.filament}).</> : <> Druckprofil/Slice offen: {result.makerworld.slice?.grund}</>}
+            {result.makerworld.funktion && <> Funktionsvideo: im Bereich Bewegung den Weg prüfen und „Video aufnehmen“ klicken.</>}
+            {result.makerworld.offen.length > 0 && <ul>{result.makerworld.offen.map((o: string, i: number) => <li key={i}>{o}</li>)}</ul>}
+            <div className="btnrow"><button className="mini" data-testid="export-mw-open" onClick={() => api.post("/api/makerworld/oeffnen").catch(() => undefined)}>MakerWorld im Browser öffnen</button></div>
+            <span className="muted">Hochladen und Anmelden machen Sie selbst; die App sendet nichts.</span>
+          </div>}
         </div>
       )}
     </Dialog>

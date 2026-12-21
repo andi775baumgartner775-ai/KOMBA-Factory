@@ -1,4 +1,59 @@
-# Ergebnis KOMBA Factory · Stand 2026-12-21, Version 0.4.0
+# Ergebnis KOMBA Factory · Stand 2026-12-21, Version 0.6.0
+
+## Neu in 0.6.0: MakerWorld-Bereich vom Ideen-Prompt bis zur Auswertung
+
+| Bauauftrag | Umsetzung | Beleg |
+|---|---|---|
+| 01 Radar | Quellen mit Zeitplan und Hinweis, solange die App läuft. Beobachtungen tragen Quelle, Zeitpunkt (Zeitzone) und Erfassungsart. Trends entstehen nur aus ≥ 2 datierten Werten, eine einzelne Gesamtzahl ist kein Wachstum. Lücken werden gezählt. Wettbewerbe haben Frist mit Zeitzone und Status machbar/knapp/unklar/abgelaufen; eingerechnet sind Druck, Test, Fotos und Reserve, und vor dem Upload gibt es eine Regelprüfung. | `test_makerworld_bereich.py`, e2e `MWB` |
+| 02 Ideen | „10 Ideen vorschlagen“ ohne KI: Lücken und Wettbewerbe × geprüfte Mechanismen. Jede Idee hat Problem, Zielgruppe, Nutzen, Abgrenzung, Aufwand, Kaufteile, Quellen und eine begründete, änderbare Bewertung. Sortieren nach vier Kriterien und Frist. Ähnliche Ideen werden zusammengelegt oder markiert. Freigabe = genau ein Auftrag je Idee. | dito |
+| 03 Konstruieren | Warteschlange mit eigener Engine, Fortschritt, Stopp/Fortsetzen und Wiedereinreihen nach Absturz. Jeder Auftrag erhält einen neuen Projektordner. Ein Blocker trifft nur seinen Auftrag. Bibliotheksmechanismus mit dokumentierten Annahmen, sonst ein Briefing `AUFTRAG.md` für Claude/Codex mit Rückmeldung über MCP. | dito (10 → 5 → 5) |
+| 04 Paket | Geslicte Bambu-Studio-3MF mit generischem Profil (Drucker/Düse/Material wählbar, Platte je Material, Stützen nach Überhangprüfung) und Gegenprobe durch erneutes Slicen. Dazu Geometrie-3MF, `MakerWorld.txt` (Titel ≤ 50, EN/DE, Kategorie und Lizenz zur Prüfung, Tag-Auswahl im Limit, 50 Kandidaten), CAD-Demo-GIF mit Drehung und automatischem Schnitt, App-MP4, Checkliste, Montage, Prüfbericht, Factory-Projekt, STL/STEP, Manifest mit SHA-256 und Revisionsprüfung, ZIP. | `test_vision_api.py`, e2e `MW`, `MWPEN` |
+| 05 Entwurf | Lokaler Entwurf mit Kopierknöpfen, Dateizuordnung, Upload-Schritten und Link zum Creator Center. Kein Login, kein Upload, keine Automation. | e2e `MWB` |
+| 06 Meine Modelle | Verknüpfung mit Projekt und Revision. Messungen per Hand oder CSV (leer = unbekannt). Fenster 7/30 Tage ab Veröffentlichung, gemessen, interpoliert oder unvollständig. Unsicherheit bei wenig Daten oder Wettbewerb. Empfehlungen mit Datengrund ohne Ursachenbehauptung. Erträge getrennt nach Art, ohne Prognose. | `test_makerworld_bereich.py` |
+
+**Abnahme Kugelschreiber** (`Nachweise/makerworld/kugelschreiber/`):
+- Das geprüfte Modell (27 bestanden, 0 rot, 5 ungeprüft) wurde kopiert und erneut geprüft.
+- Kinematik: Drücker 0 → 8 → 0 mm bewegt die Mine aus und ein, kollisionsfrei über 33 Stellungen.
+- Paket: Slice X2D / Generic PLA mit 25 min und 9,4 g, Gegenprobe bestanden. Demo im Schnitt, gleiche Revision überall.
+- Die Projekt-3MF öffnet in der Bambu-Studio-Oberfläche auf diesem Windows-Rechner ohne Fehler (X2D, Generic PLA,
+  0.20mm Standard).
+- MP4 und GIF spielen im Browser ab.
+- **Grenzen:** Ein Druck-Druck-Klickmechanismus ist nicht modelliert. Ausgefahren hält ein Stift in einer Riegelkerbe,
+  gelöst wird durch Drehen. Nichts wurde gedruckt; ob der Stift physisch funktioniert, ist offen.
+
+**Gefundene und behobene Fehler:**
+- Die Bewegungsprüfung brach bei schlanken Baugruppen nach 30 s ab; das Zeitlimit liegt jetzt bei 300 s.
+- Ein Ergebnis der Bewegungsprüfung ging verloren, wenn der erste Aufbau später eintraf. Jetzt gilt es für seine
+  Revision.
+
+**Nicht möglich oder bewusst nicht gebaut:**
+- Ein echter Creator-Center-Entwurf: Es gibt keine offiziell bestätigte Schnittstelle, und Login-Automation ist
+  ausgeschlossen.
+- Live-Statistiken: Es gibt keinen erlaubten Abruf, daher Handeingabe, CSV oder Beleg.
+- Das Tag-Limit von 10 ist nur aus einem Forenbericht bekannt und als unbestätigt markiert.
+
+## Die Vision umgesetzt
+
+| Vision | Umsetzung | Beleg |
+|---|---|---|
+| §1 Aufgabe → Modell | Funktionssuche mit Zahlen und Einheit. Der Plan zeigt Annahmen mit Herkunft (Aufgabe, Erfahrung, Standard, Eingabe) und Rückfragen. Dazu Einsatzgrenzen mit Öffnungsraum, Montage und Zukaufteilen. Lösungen werden über ihre Grenzen und Nachweise verglichen. | `test_loesungen.py`, e2e `VISION` |
+| §2 KI entwickelt Werkzeuge | Rezeptformat mit Eingaben/Grenzen, Testfällen (gültig/ungültig), Doku und Vorschau. Der Selbsttest läuft sofort, die Freigabe gibt nur der Mensch. Versionen sind unveränderlich, eingesetzte Teile bleiben gültig. | `test_loesungen.py`, `test_vision_api.py` |
+| §3 Bibliothek mit Praxisnachweis | 6 Lösungen mit Nachweisleiter digital → Bewegung → gedruckt → Dauertest. Nachweise hängen an Version, Hash und Druckbedingungen. Fehlschläge bleiben sichtbar, veränderte Varianten müssen sich neu bewähren. | `test_loesungen.py` |
+| §4 Qualität vor dem ersten Druck | Lückenloser Bewegungsweg (zertifizierte Bisektion, auch bei gekoppelten Zahnrädern). Versuche mit messbarem Ziel. | `test_bewegungsweg.py` |
+| §5 Tempo | Alles lokal, Wiederverwendung von Lösungen, Rechenzeit je Version gemessen, keine GitHub Actions. | Kennzahlen |
+| §6 Oberfläche | „Mehr Platz“ zeigt Teile, Nachbarn und Prüfungen vorher/nachher. Animation mit Pause und Einzelschritt. Annehmen/Verwerfen/Rückgängig. Alles ohne KI bedienbar. | e2e `VISION` |
+| §7 Ergebnisse | Projektpaket: Montageanleitung und Prüfbericht mit offenen Punkten. Rückfluss über Nachweise; Erfahrungswerte aus Messreihen belegen Eingaben vor. | `test_vision_api.py` |
+| §8 Kennzahlen | Praxiswerte (Erstdruck, Zeit, Abweichung, Eingriffe, Material) und Software je Version (Rechenzeit, Wiederverwendung, Benchmark, Regressionen). | `test_vision_api.py` |
+| Zusatz MakerWorld | 3MF mit generischem Profil je Teil und Titelbild, MAKERWORLD.txt (Titel ≤ 50 Zeichen, Beschreibung EN/DE, 50 Tags) und Funktionsvideo 1920 × 1080 mit leichter Drehung. | e2e `MW` |
+
+**Nicht automatisch erreichbar:**
+- Praxisnachweise, Dauertests und Praxiskennzahlen entstehen erst durch echte Drucke.
+- Die Schubkurbel aus §9 braucht geschlossene kinematische Ketten. Die kann das Modell noch nicht.
+- Der Kugelschreiber ist gründlich nur an Stellungen belegt.
+- Einen echten MakerWorld-Entwurf legt die App nicht an. Es gibt keine öffentliche Schnittstelle, und die App meldet
+  sich nicht in Ihrem Namen an.
+
+## Stand 0.4.0
 
 **Kurz:** Alle Funktionsblöcke des Masterprompts (A Konstruktion, B Agenten, C Bibliothek/Import,
 D Baugruppen/Bewegung, E Drucken, F Lernen/Export) sind gebaut und automatisch geprüft. Dazu gehören Design,

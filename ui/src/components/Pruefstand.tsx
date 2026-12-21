@@ -12,7 +12,8 @@ const TYPE_TEXT: Record<string, string> = {
 };
 
 type Step = { id: string; label: string; type: string; status: string; value?: number | null; unit?: string; limit?: string; message?: string;
-  parts: string[]; sweep?: { joint: string; from: number; to: number; hit?: number | null }; collision?: any; basis?: boolean };
+  parts: string[]; sweep?: { joint: string; from: number; to: number; hit?: number | null }; collision?: any; basis?: boolean;
+  weg?: { lueckenlos: boolean; min_abstand?: number | null; q_min?: number | null; grund?: string; gleitkontakt?: string[][]; offen_bei?: number } };
 type Phase = "aus" | "scan" | "pruefen" | "fertig";
 
 const reduced = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -57,6 +58,7 @@ export function Pruefstand(props: { model: any; viewer: Viewer | null; onAssembl
   const [q, setQ] = useState<number | null>(null);
   const [err, setErr] = useState("");
   const [summary, setSummary] = useState<any>(null);
+  const [deep, setDeep] = useState(false);
   const run = useRef(0);
   const box = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
@@ -116,7 +118,9 @@ export function Pruefstand(props: { model: any; viewer: Viewer | null; onAssembl
     setErr(""); setSummary(null); setCur(-1); setQ(null); setSteps([]);
     setPhase("scan");
     cleanup();
-    const repP = api.get("/api/report").catch((e) => { if (e instanceof ApiFailure) setErr(e.errors.map((x) => x.message).join("; ")); return null; });
+    const thorough = (props.model.tests ?? []).some((t: any) => t.gelenk);
+    setDeep(thorough);
+    const repP = api.get(thorough ? "/api/report?gruendlich=true" : "/api/report").catch((e) => { if (e instanceof ApiFailure) setErr(e.errors.map((x) => x.message).join("; ")); return null; });
     // Scan: eine Ebene fährt durch das Modell, während der Dienst prüft
     const t0 = performance.now();
     let rep: any = null;
@@ -138,7 +142,7 @@ export function Pruefstand(props: { model: any; viewer: Viewer | null; onAssembl
     const list: Step[] = (props.model.tests ?? []).map((t: any) => {
       const r = res[t.id] ?? {};
       const st: Step = { id: t.id, label: t.label || t.id, type: t.type, status: r.status ?? "unknown", value: r.value, unit: r.unit, limit: r.limit,
-        message: r.message, parts: [t.a, t.b, t.teil].filter(Boolean), collision: r.collision };
+        message: r.message, parts: [t.a, t.b, t.teil].filter(Boolean), collision: r.collision, weg: r.weg };
       const j = t.gelenk ? joints[t.gelenk] : null;
       if (j && t.type === "hub" && j.min != null && j.max != null) st.sweep = { joint: j.id, from: j.min, to: j.max };
       if (j && t.type === "kollisionsfrei" && t.von != null && t.bis != null) st.sweep = { joint: j.id, from: t.von, to: t.bis };
@@ -194,7 +198,7 @@ export function Pruefstand(props: { model: any; viewer: Viewer | null; onAssembl
         </Ring>
         <div className="ps-title">
           <div className="ps-name">Prüfstand</div>
-          <div className="ps-state" data-testid="pruefstand-state" role="status" aria-live="polite">{phase === "scan" ? "Geometrie wird erfasst und geprüft" : phase === "pruefen" ? `Prüfung ${cur + 1} von ${steps.length}`
+          <div className="ps-state" data-testid="pruefstand-state" role="status" aria-live="polite">{phase === "scan" ? (deep ? "Geometrie wird erfasst, Bewegungswege werden lückenlos geprüft" : "Geometrie wird erfasst und geprüft") : phase === "pruefen" ? `Prüfung ${cur + 1} von ${steps.length}`
             : steps.length === 0 ? "Keine Prüfungen vorhanden" : fail ? `${fail} Prüfung${fail > 1 ? "en" : ""} nicht bestanden` : pass === steps.length ? "Alle Prüfungen bestanden"
             : `${pass} bestanden${warn ? `, ${warn} Hinweis${warn > 1 ? "e" : ""}` : ""}${open ? `, ${open} noch offen` : ""}`}</div>
           {summary && phase === "fertig" && open > 0 && <div className="ps-sum">Offen heißt: nicht automatisch prüfbar oder Angabe fehlt (z. B. Druckraum).</div>}
@@ -225,6 +229,11 @@ export function Pruefstand(props: { model: any; viewer: Viewer | null; onAssembl
             <span className="ps-v">{shown ? (s.value != null ? `${fmt(s.value, 3)} ${s.unit ?? ""}` : s.status === "pass" ? "frei" : "") : ""}</span>
             <span className="ps-s">{shown ? (s.status === "pass" ? "bestanden" : s.status === "fail" ? "nicht bestanden" : s.status === "error" ? "Fehler" : s.status === "warn" ? "Hinweis" : "offen") : i === cur ? "läuft" : ""}</span>
             {shown && s.status !== "pass" && s.message && !s.label.includes(s.message) && !s.message.includes(s.label) && <span className="ps-m">{s.message}</span>}
+            {shown && s.weg && <span className={"ps-weg" + (s.weg.lueckenlos ? " ok" : "")} data-testid={`ps-weg-${s.id}`}
+              title="Lückenlos: zwischen den geprüften Stellungen ist eine Berührung rechnerisch ausgeschlossen (Wegschranke der bewegten Körper).">
+              {s.weg.lueckenlos ? "Weg lückenlos belegt" : `Weg nur an Stellungen belegt: ${s.weg.grund ?? ""}`}
+              {s.weg.min_abstand != null && ` · kleinster Spalt ${String(s.weg.min_abstand.toFixed(2)).replace(".", ",")} mm`}
+              {s.weg.gleitkontakt?.length ? ` · Gleitkontakt ${s.weg.gleitkontakt.map((p) => p.join("–")).join(", ")}` : ""}</span>}
           </li>);
         })}
       </ol>

@@ -1,0 +1,151 @@
+MAKERWORLD – Texte zum Einfügen
+================================
+
+Revision r40d7878f46a48d8f (Texte, Druckdatei, Demo und CAD stammen aus dieser Revision)
+
+DRUCKPROFIL
+-----------
+Datei: Kugelschreiber_X2D_0.4_PLA.3mf (Bambu Studio 02.09.01.70)
+Drucker: Bambu Lab X2D 0.4 nozzle
+Prozess: 0.20mm Standard @BBL X2D
+Filament: Generic PLA @BBL X2D 0.4 nozzle (generisch)
+Platte: Textured PEI Plate
+Stützen: nein
+Schätzung aus echtem Slice: 0.4 h, 9 g
+Gegenprobe (erneut geöffnet und geslict): bestanden
+Slicer-Warnungen: keine
+
+KATEGORIE (Vorschlag zur Prüfung)
+Haushalt / Organisation
+
+LIZENZ
+Vorschlag zur Prüfung: Standard Digital File License oder CC BY-NC-SA 4.0 – Entscheidung liegt bei dir
+
+TAGS AUSWAHL (10, Limit 10 – unbestätigt: Forenberichte nennen 10 Tags je Modell (2026); vor dem Upload im Creator Center prüfen)
+------------
+ballpoint pen, druckmechanik, slider, linear guide, sliding, mechanism, moving parts, multi part, assembly, no supports
+
+TITEL (EN, 33/50 Zeichen)
+Ballpoint Pen with Push Mechanism
+
+TITEL (DE, 32/50 Zeichen)
+Kugelschreiber mit Druckmechanik
+
+BESCHREIBUNG (EN)
+-----------------
+Ballpoint Pen with Push Mechanism: 4 printed parts, linear slide. All parts are already oriented for printing.
+
+Function:
+- Drücker: slides 0–8 mm
+- mine_mit: slides
+- stift_mit: slides
+
+Digitally checked: all 27 checks passed (including a collision-free motion path).
+
+Print settings (generic profile, 0.4 mm nozzle; stored per part in the 3MF):
+- Schaft: PLA, 0.16 mm layer, 3 walls, 25 % infill, supports: no
+- Spitze: PLA, 0.20 mm layer, 2 walls, 15 % infill, supports: no
+- Drücker: PLA, 0.16 mm layer, 3 walls, 25 % infill, supports: no
+- Mitnehmerstift: PLA, 0.16 mm layer, 3 walls, 25 % infill, supports: no
+Fits: Bambu Lab A1 Mini, Bambu Lab A1, Bambu Lab P1S, Bambu Lab X1C.
+
+Designed and checked with KOMBA Factory.
+
+BESCHREIBUNG (DE)
+-----------------
+Kugelschreiber mit Druckmechanik: 4 Druckteile, Schiebeführung. Alle Teile liegen bereits in Drucklage.
+
+Funktion:
+- Drücker: schiebt 0–8 mm
+- mine_mit: schiebt
+- stift_mit: schiebt
+
+Digital geprüft: alle 27 Prüfungen bestanden (inklusive Bewegungsweg ohne Kollision).
+
+Druckeinstellungen (generisches Profil, 0,4-mm-Düse; in der 3MF je Teil hinterlegt):
+- Schaft: PLA, 0.16 mm Schicht, 3 Wände, 25 % Füllung, Stützen: nein
+- Spitze: PLA, 0.20 mm Schicht, 2 Wände, 15 % Füllung, Stützen: nein
+- Drücker: PLA, 0.16 mm Schicht, 3 Wände, 25 % Füllung, Stützen: nein
+- Mitnehmerstift: PLA, 0.16 mm Schicht, 3 Wände, 25 % Füllung, Stützen: nein
+Passt auf: Bambu Lab A1 Mini, Bambu Lab A1, Bambu Lab P1S, Bambu Lab X1C.
+
+Konstruiert und geprüft mit KOMBA Factory.
+
+TAG-KANDIDATEN (50, nach Wichtigkeit, ohne Doppelte, Deutsch und Englisch)
+----
+ballpoint pen, druckmechanik, slider, linear guide, sliding, mechanism, moving parts, multi part, assembly, no supports, support free, pla, rail, führung, schiebeführung, schaft, spitze, push button, mitnehmerstift, a1 mini, bambu lab a1 mini, a1, bambu lab a1, p1s, bambu lab p1s, x1c, bambu lab x1c, bambu lab, kugelschreiber, 3d printing, 3d printed, 3d print, functional, functional print, fdm, printable, maker, diy, useful, practical, engineering, mechanical, design, workshop, hobby, home, prototype, bambu studio, orca slicer, 3mf
+
+TAGS (eine Zeile je Tag)
+----
+ballpoint pen
+druckmechanik
+slider
+linear guide
+sliding
+mechanism
+moving parts
+multi part
+assembly
+no supports
+support free
+pla
+rail
+führung
+schiebeführung
+schaft
+spitze
+push button
+mitnehmerstift
+a1 mini
+bambu lab a1 mini
+a1
+bambu lab a1
+p1s
+bambu lab p1s
+x1c
+bambu lab x1c
+bambu lab
+kugelschreiber
+3d printing
+3d printed
+3d print
+functional
+functional print
+fdm
+printable
+maker
+diy
+useful
+practical
+engineering
+mechanical
+design
+workshop
+hobby
+home
+prototype
+bambu studio
+orca slicer
+3mf
+
+DATEIEN FÜR DEN UPLOAD
+----------------------
+- Kugelschreiber_X2D_0.4_PLA.3mf
+- geometrie_makerworld.3mf
+- titelbild_cad.png
+- demo.gif
+- factory-projekt.zip
+- MakerWorld.txt
+- CHECKLISTE.md
+- MONTAGE.md
+- PRUEFBERICHT.md
+
+VOR DEM VERÖFFENTLICHEN
+-----------------------
+[ ] Noch kein Druck als Nachweis eingetragen: vor dem Veröffentlichen selbst drucken und Fotos machen.
+[ ] Lizenz auf MakerWorld wählen; eigene Fotos des gedruckten Teils hinzufügen.
+
+Hinweise: Das Druckprofil auf MakerWorld braucht ein in Bambu Studio gespeichertes Projekt. Die geslicte 3MF oben ist
+ein solches Projekt; ohne sie: Geometrie in Bambu Studio öffnen, generisches Filament wählen, slicen, als Projekt speichern.
+Die Demo (demo.gif/funktion.mp4) ist eine CAD-Demo, kein Film eines echten Drucks.
+Das Funktionsvideo bindet MakerWorld laut eigener Anleitung über einen Link in der Beschreibung ein (z. B. eigenes Video-Hosting).

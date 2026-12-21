@@ -1,0 +1,328 @@
+{
+  "format": "komba-loesung",
+  "id": "platinenhalter",
+  "version": 1,
+  "name": "Platinenhalter mit Abstandsbolzen",
+  "kategorie": "halterung",
+  "beschreibung": "Grundplatte mit vier Abstandsbolzen im Lochbild einer Platine. Die Bolzen haben ein Kernloch für selbstschneidende Schrauben oder für Gewindeeinsätze. Die Platine ist als Bezugsteil eingesetzt.",
+  "funktionen": [
+    "Platine befestigen",
+    "Leiterplatte auf Abstand halten",
+    "Elektronik montieren",
+    "Board halten"
+  ],
+  "stichworte": [
+    "platine",
+    "leiterplatte",
+    "pcb",
+    "board",
+    "abstandsbolzen",
+    "distanz",
+    "elektronik",
+    "arduino",
+    "raspberry"
+  ],
+  "eingaben": {
+    "loch_x": {
+      "label": "Lochabstand X",
+      "standard": 58,
+      "min": 10,
+      "max": 250,
+      "hinweis": "Aus dem Datenblatt der Platine (z. B. Raspberry Pi 4: 58 × 49)"
+    },
+    "loch_y": {
+      "label": "Lochabstand Y",
+      "standard": 49,
+      "min": 10,
+      "max": 250
+    },
+    "rand": {
+      "label": "Platinenrand um die Löcher",
+      "standard": 3.5,
+      "min": 2,
+      "max": 15
+    },
+    "platine_d": {
+      "label": "Platinendicke",
+      "standard": 1.6,
+      "min": 0.8,
+      "max": 3,
+      "hinweis": "Üblich 1,6 mm; nachmessen"
+    },
+    "hoehe": {
+      "label": "Bolzenhöhe (Abstand)",
+      "standard": 6,
+      "min": 3,
+      "max": 40
+    },
+    "bolzen_d": {
+      "label": "Bolzendurchmesser",
+      "standard": 6,
+      "min": 4,
+      "max": 12
+    },
+    "kernloch": {
+      "label": "Kernloch",
+      "standard": 2.4,
+      "min": 1.5,
+      "max": 5,
+      "hinweis": "Richtwert für M2,5 selbstschneidend; hängt von Schraube und Material ab: mit Versuch bestimmen"
+    },
+    "platte": {
+      "label": "Dicke Grundplatte",
+      "art": "wall",
+      "standard": 3,
+      "min": 2,
+      "max": 8
+    }
+  },
+  "berechnet": {
+    "px": "loch_x + 2*rand",
+    "py": "loch_y + 2*rand",
+    "x0": "x - loch_x/2",
+    "y0": "y - loch_y/2"
+  },
+  "bedingungen": [
+    {
+      "expr": "{p}bolzen_d - {p}kernloch",
+      "min": 2.4,
+      "meldung": "Bolzenwand zu dünn: Bolzen mindestens 2,4 mm dicker als das Kernloch"
+    },
+    {
+      "expr": "2*{p}rand - {p}bolzen_d",
+      "min": 0,
+      "meldung": "Bolzen ragt über den Platinenrand: Rand vergrößern oder Bolzen dünner"
+    }
+  ],
+  "grenzen": {
+    "masse": "Lochbild 10–250 mm, Bolzenhöhe 3–40 mm, Bolzen Ø 4–12 mm.",
+    "spiel": "Kernloch ist ein Richtwert: Schrauben greifen je nach Hersteller und Material verschieden. Versuch 'Halt' machen.",
+    "bewegungsraum": "Unter der Platine bleibt der Bolzenabstand frei für Lötstellen (Höhe ≥ längster Pin + 1 mm).",
+    "druckrichtung": "Grundplatte auf dem Bett, Bolzen stehen senkrecht: Löcher rund, keine Stützen.",
+    "material": "PLA, PETG. Bei Wärme (Spannungsregler) PETG oder ASA.",
+    "montage": [
+      "Platine auflegen, Löcher ausrichten.",
+      "Schrauben von Hand eindrehen, nicht überdrehen."
+    ],
+    "fremdteile": [
+      {
+        "text": "Schraube M2,5 selbstschneidend oder M2,5 + Gewindeeinsatz",
+        "anzahl": 4
+      }
+    ],
+    "fehlerbilder": [
+      "Bolzen platzt beim Eindrehen: Kernloch zu klein oder Bolzen zu dünn.",
+      "Schraube dreht durch: Kernloch zu groß.",
+      "Platine verspannt: Lochbild weicht vom Datenblatt ab, nachmessen."
+    ]
+  },
+  "faehigkeiten": [
+    {
+      "groesse": "Lochabstand",
+      "einheit": "mm",
+      "min": 10,
+      "max": 250
+    },
+    {
+      "groesse": "Abstand unter der Platine",
+      "einheit": "mm",
+      "eingabe": "hoehe"
+    }
+  ],
+  "befehle": [
+    {
+      "op": "add_part",
+      "part": {
+        "id": "{p}halter",
+        "label": "Platinenhalter",
+        "features": [
+          {
+            "id": "platte",
+            "op": "box",
+            "size": [
+              "=px",
+              "=py",
+              "=platte"
+            ],
+            "at": [
+              "=x - px/2",
+              "=y - py/2",
+              "=z"
+            ]
+          },
+          {
+            "id": "bolzen",
+            "op": "add_cylinder",
+            "diameter": "=bolzen_d",
+            "height": "=hoehe",
+            "at": [
+              "=x0",
+              "=y0",
+              "=z + platte"
+            ]
+          },
+          {
+            "id": "kern",
+            "op": "cut_cylinder",
+            "diameter": "=kernloch",
+            "height": "=hoehe + platte - 0.8",
+            "at": [
+              "=x0",
+              "=y0",
+              "=z + 0.8"
+            ]
+          },
+          {
+            "id": "muster",
+            "op": "pattern",
+            "kind": "linear",
+            "features": [
+              "bolzen",
+              "kern"
+            ],
+            "count": 2,
+            "direction": "+X",
+            "spacing": "=loch_x",
+            "direction2": "+Y",
+            "count2": 2,
+            "spacing2": "=loch_y"
+          }
+        ]
+      }
+    },
+    {
+      "op": "add_part",
+      "part": {
+        "id": "{p}platine",
+        "label": "Platine (Bezug)",
+        "role": "reference",
+        "color": "#2f7d4f",
+        "features": [
+          {
+            "id": "platte",
+            "op": "box",
+            "size": [
+              "=px",
+              "=py",
+              "=platine_d"
+            ],
+            "at": [
+              "=x - px/2",
+              "=y - py/2",
+              "=z + platte + hoehe"
+            ]
+          },
+          {
+            "id": "loch",
+            "op": "cut_cylinder",
+            "diameter": 2.7,
+            "height": "=platine_d",
+            "at": [
+              "=x0",
+              "=y0",
+              "=z + platte + hoehe"
+            ]
+          },
+          {
+            "id": "loecher",
+            "op": "pattern",
+            "kind": "linear",
+            "features": [
+              "loch"
+            ],
+            "count": 2,
+            "direction": "+X",
+            "spacing": "=loch_x",
+            "direction2": "+Y",
+            "count2": 2,
+            "spacing2": "=loch_y"
+          }
+        ]
+      }
+    }
+  ],
+  "pruefungen": [
+    {
+      "id": "{p}frei",
+      "label": "Platine liegt auf, ohne Durchdringung",
+      "type": "kollisionsfrei",
+      "a": "{p}platine",
+      "b": "{p}halter"
+    },
+    {
+      "id": "{p}auflage",
+      "label": "Bolzen tragen die Platine",
+      "type": "abstand",
+      "a": "{p}platine",
+      "b": "{p}halter",
+      "max": 0.01
+    },
+    {
+      "id": "{p}boden",
+      "label": "Unter der Platine frei (Kernloch nicht durch die Platte)",
+      "type": "punkt",
+      "teil": "{p}halter",
+      "punkt": [
+        "=x0",
+        "=y0",
+        "=z + 0.4"
+      ],
+      "material": true
+    }
+  ],
+  "testfaelle": [
+    {
+      "name": "Arduino-Uno-Ausschnitt 50,8 × 27,9",
+      "eingaben": {
+        "loch_x": 50.8,
+        "loch_y": 27.9,
+        "hoehe": 5
+      }
+    },
+    {
+      "name": "großes Board, hohe Bolzen",
+      "eingaben": {
+        "loch_x": 200,
+        "loch_y": 120,
+        "hoehe": 30,
+        "bolzen_d": 8,
+        "kernloch": 2.9,
+        "rand": 5
+      }
+    },
+    {
+      "name": "Bolzen zu dünn",
+      "eingaben": {
+        "bolzen_d": 4,
+        "kernloch": 2.5
+      },
+      "erwartet": "ungueltig",
+      "meldung_enthaelt": "Bolzenwand"
+    },
+    {
+      "name": "Bolzen zu dick für den Rand",
+      "eingaben": {
+        "bolzen_d": 10,
+        "rand": 3
+      },
+      "erwartet": "ungueltig",
+      "meldung_enthaelt": "Platinenrand"
+    }
+  ],
+  "versuche": [
+    {
+      "name": "Halt",
+      "messgroesse": "Schrauben ziehen fest, ohne durchzudrehen (von 4)",
+      "einheit": "Anzahl",
+      "ziel_min": 4,
+      "methode": "Alle vier Schrauben von Hand anziehen."
+    },
+    {
+      "name": "Lochbild",
+      "messgroesse": "Platine passt ohne Spannung",
+      "einheit": "ja/nein",
+      "methode": "Platine auflegen, alle Löcher fluchten."
+    }
+  ],
+  "doku": "Lochbild aus dem Datenblatt der Platine eintragen (Mitte des Lochbilds im Einsatzpunkt). Kernloch mit einem Probedruck für die eigenen Schrauben bestimmen."
+}

@@ -1,0 +1,564 @@
+{
+  "format": "komba-loesung",
+  "id": "scharnier_offenhalter",
+  "version": 1,
+  "name": "Scharnier mit Offenhalte-Anschlag",
+  "kategorie": "gelenk",
+  "beschreibung": "Dreiteiliges Stiftscharnier (zwei Knöchel am Unterteil, einer am Deckel) mit einem Anschlagflügel am Unterteil. Der Deckel schwenkt von 0° bis zum eingestellten Winkel und liegt dort an. Ab etwa 95° kippt der Schwerpunkt des Deckels hinter die Senkrechte: der Deckel bleibt ohne Feder offen stehen. Achse ist Z; das Scharnier lässt sich über die Lage in jede Richtung drehen.",
+  "funktionen": [
+    "Deckel schwenkbar lagern",
+    "Deckel offen halten",
+    "Klappe bei einem Winkel offen stehen lassen",
+    "Tür mit Anschlag",
+    "Deckel ohne Werkzeug öffnen"
+  ],
+  "stichworte": [
+    "scharnier",
+    "gelenk",
+    "deckel",
+    "klappe",
+    "anschlag",
+    "offenhalter",
+    "aufsteller",
+    "stift",
+    "knöchel",
+    "tür"
+  ],
+  "eingaben": {
+    "breite": {
+      "label": "Scharnierlänge (Achse)",
+      "einheit": "mm",
+      "standard": 36,
+      "min": 18,
+      "max": 150
+    },
+    "blatt": {
+      "label": "Blatttiefe",
+      "einheit": "mm",
+      "standard": 22,
+      "min": 14,
+      "max": 80
+    },
+    "dicke": {
+      "label": "Blattdicke",
+      "einheit": "mm",
+      "art": "wall",
+      "standard": 3,
+      "min": 2,
+      "max": 6
+    },
+    "stift_d": {
+      "label": "Stiftdurchmesser",
+      "einheit": "mm",
+      "standard": 3,
+      "min": 2,
+      "max": 6,
+      "hinweis": "Zukaufstift (Stahl) oder Schraube; Nennmaß"
+    },
+    "spiel": {
+      "label": "Spiel Deckelknöchel (je Seite)",
+      "einheit": "mm",
+      "art": "clearance",
+      "standard": 0.3,
+      "min": 0.15,
+      "max": 0.8,
+      "hinweis": "Mit einer Spieltest-Reihe auf dem eigenen Drucker bestimmen"
+    },
+    "winkel": {
+      "label": "Öffnungswinkel",
+      "einheit": "°",
+      "art": "angle",
+      "standard": 110,
+      "min": 95,
+      "max": 135,
+      "hinweis": "Unter 95° fällt der Deckel zurück; dafür eine Lösung mit Rastung wählen"
+    }
+  },
+  "berechnet": {
+    "r": "stift_d/2 + dicke",
+    "a": "stift_d/2 + dicke + spiel",
+    "k1": "breite/3",
+    "k2": "2*breite/3",
+    "vb": "-stift_d/2 + 0.05",
+    "vt": "-stift_d/2 + 0.05 + dicke",
+    "u0": "stift_d/2 + dicke - 0.5",
+    "u1": "stift_d/2 + dicke + spiel + 2*dicke + 2",
+    "x1": "u0*cos(winkel) - vb*sin(winkel)",
+    "y1": "u0*sin(winkel) + vb*cos(winkel)",
+    "x2": "u1*cos(winkel) - vb*sin(winkel)",
+    "y2": "u1*sin(winkel) + vb*cos(winkel)",
+    "x3": "u1*cos(winkel) - vt*sin(winkel)",
+    "y3": "u1*sin(winkel) + vt*cos(winkel)",
+    "x4": "u0*cos(winkel) - vt*sin(winkel)",
+    "y4": "u0*sin(winkel) + vt*cos(winkel)"
+  },
+  "bedingungen": [
+    {
+      "expr": "{p}blatt - {p}stift_d/2 - 3*{p}dicke - {p}spiel",
+      "min": 7,
+      "meldung": "Blatt zu kurz: das Deckelblatt muss mindestens 7 mm über den Anschlag hinausreichen"
+    },
+    {
+      "expr": "{p}breite/3 - {p}spiel",
+      "min": 5,
+      "meldung": "Scharnier zu kurz: jeder Knöchel braucht mindestens 5 mm Länge"
+    }
+  ],
+  "grenzen": {
+    "masse": "Länge 18–150 mm, Blatt 14–80 mm, Blattdicke 2–6 mm, Stift Ø 2–6 mm.",
+    "spiel": "Deckelknöchel radial 0,15–0,8 mm je Seite, axial derselbe Spalt zwischen den Knöcheln. Unterteil: Stiftbohrung Nennmaß + 0,1 mm (Stift einkleben oder einpressen).",
+    "bewegungsraum": "Deckel schwenkt um die Z-Achse von 0° bis zum Öffnungswinkel. Hinter dem Scharnier muss der Raum für den Deckelausschlag frei sein.",
+    "druckrichtung": "Beide Teile flach auf der Blattunterseite drucken. Der Anschlagflügel steht schräg über: Stütze nur unter dem Flügel oder Flügel per Fase abstützen.",
+    "material": "PLA, PETG, ABS/ASA. Für viele Öffnungen PETG; der Anschlag trägt das Deckelgewicht als Biegung.",
+    "montage": [
+      "Unterteil und Deckel so zusammenstecken, dass der Deckelknöchel zwischen den Unterteilknöcheln sitzt.",
+      "Stift von oben durch alle drei Knöchel schieben.",
+      "Stift im Unterteil einkleben oder mit Presssitz sichern; der Deckel muss frei drehen.",
+      "Öffnen bis zum Anschlag und prüfen, dass der Deckel stehen bleibt."
+    ],
+    "fremdteile": [
+      {
+        "text": "Zylinderstift oder Schraube, Ø Stiftdurchmesser, Länge = Scharnierlänge",
+        "anzahl": 1
+      }
+    ],
+    "fehlerbilder": [
+      "Deckel klemmt: Spiel zu klein für Drucker oder Elefantenfuß am Knöchel (Fase oder Spieltest).",
+      "Deckel fällt zurück: Winkel kleiner als etwa 95° oder Scharnier liegt schräg eingebaut.",
+      "Anschlagflügel bricht: zu dünnes Blatt, quer zur Schicht belastet; Dicke erhöhen."
+    ]
+  },
+  "faehigkeiten": [
+    {
+      "groesse": "Öffnungswinkel",
+      "einheit": "°",
+      "eingabe": "winkel",
+      "text": "Deckel bleibt bei diesem Winkel offen stehen"
+    },
+    {
+      "groesse": "Scharnierlänge",
+      "einheit": "mm",
+      "eingabe": "breite"
+    }
+  ],
+  "befehle": [
+    {
+      "op": "add_part",
+      "part": {
+        "id": "{p}unterteil",
+        "label": "Scharnier Unterteil",
+        "features": [
+          {
+            "id": "blatt",
+            "op": "box",
+            "size": [
+              "=blatt - a",
+              "=dicke",
+              "=breite"
+            ],
+            "at": [
+              "=x - blatt",
+              "=y - r",
+              "=z"
+            ]
+          },
+          {
+            "id": "steg1",
+            "op": "add_box",
+            "size": [
+              "=a",
+              "=dicke",
+              "=k1"
+            ],
+            "at": [
+              "=x - a",
+              "=y - r",
+              "=z"
+            ]
+          },
+          {
+            "id": "steg2",
+            "op": "add_box",
+            "size": [
+              "=a",
+              "=dicke",
+              "=breite - k2"
+            ],
+            "at": [
+              "=x - a",
+              "=y - r",
+              "=z + k2"
+            ]
+          },
+          {
+            "id": "knoechel1",
+            "op": "add_cylinder",
+            "diameter": "=2*r",
+            "height": "=k1",
+            "at": [
+              "=x",
+              "=y",
+              "=z"
+            ]
+          },
+          {
+            "id": "knoechel2",
+            "op": "add_cylinder",
+            "diameter": "=2*r",
+            "height": "=breite - k2",
+            "at": [
+              "=x",
+              "=y",
+              "=z + k2"
+            ]
+          },
+          {
+            "id": "anschlag1",
+            "op": "add_extrude",
+            "label": "Anschlagflügel unten",
+            "distance": "=k1",
+            "sketch": {
+              "plane": {
+                "base": "XY",
+                "offset": "=z"
+              },
+              "entities": [
+                {
+                  "id": "l1",
+                  "type": "line",
+                  "p1": [
+                    "=x + x1",
+                    "=y + y1"
+                  ],
+                  "p2": [
+                    "=x + x2",
+                    "=y + y2"
+                  ]
+                },
+                {
+                  "id": "l2",
+                  "type": "line",
+                  "p1": [
+                    "=x + x2",
+                    "=y + y2"
+                  ],
+                  "p2": [
+                    "=x + x3",
+                    "=y + y3"
+                  ]
+                },
+                {
+                  "id": "l3",
+                  "type": "line",
+                  "p1": [
+                    "=x + x3",
+                    "=y + y3"
+                  ],
+                  "p2": [
+                    "=x + x4",
+                    "=y + y4"
+                  ]
+                },
+                {
+                  "id": "l4",
+                  "type": "line",
+                  "p1": [
+                    "=x + x4",
+                    "=y + y4"
+                  ],
+                  "p2": [
+                    "=x + x1",
+                    "=y + y1"
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "id": "anschlag2",
+            "op": "add_extrude",
+            "label": "Anschlagflügel oben",
+            "distance": "=breite - k2",
+            "sketch": {
+              "plane": {
+                "base": "XY",
+                "offset": "=z + k2"
+              },
+              "entities": [
+                {
+                  "id": "l1",
+                  "type": "line",
+                  "p1": [
+                    "=x + x1",
+                    "=y + y1"
+                  ],
+                  "p2": [
+                    "=x + x2",
+                    "=y + y2"
+                  ]
+                },
+                {
+                  "id": "l2",
+                  "type": "line",
+                  "p1": [
+                    "=x + x2",
+                    "=y + y2"
+                  ],
+                  "p2": [
+                    "=x + x3",
+                    "=y + y3"
+                  ]
+                },
+                {
+                  "id": "l3",
+                  "type": "line",
+                  "p1": [
+                    "=x + x3",
+                    "=y + y3"
+                  ],
+                  "p2": [
+                    "=x + x4",
+                    "=y + y4"
+                  ]
+                },
+                {
+                  "id": "l4",
+                  "type": "line",
+                  "p1": [
+                    "=x + x4",
+                    "=y + y4"
+                  ],
+                  "p2": [
+                    "=x + x1",
+                    "=y + y1"
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "id": "stiftloch",
+            "op": "hole",
+            "diameter": "=stift_d + 0.1",
+            "at": [
+              "=x",
+              "=y",
+              "=z + breite"
+            ],
+            "direction": "-Z",
+            "through": true
+          }
+        ]
+      }
+    },
+    {
+      "op": "add_part",
+      "part": {
+        "id": "{p}deckel",
+        "label": "Scharnier Deckelblatt",
+        "features": [
+          {
+            "id": "blatt",
+            "op": "box",
+            "size": [
+              "=blatt - a",
+              "=dicke",
+              "=breite"
+            ],
+            "at": [
+              "=x + a",
+              "=y - r",
+              "=z"
+            ]
+          },
+          {
+            "id": "steg",
+            "op": "add_box",
+            "size": [
+              "=a",
+              "=dicke",
+              "=k2 - k1 - 2*spiel"
+            ],
+            "at": [
+              "=x",
+              "=y - r",
+              "=z + k1 + spiel"
+            ]
+          },
+          {
+            "id": "knoechel",
+            "op": "add_cylinder",
+            "diameter": "=2*r",
+            "height": "=k2 - k1 - 2*spiel",
+            "at": [
+              "=x",
+              "=y",
+              "=z + k1 + spiel"
+            ]
+          },
+          {
+            "id": "stiftloch",
+            "op": "hole",
+            "diameter": "=stift_d + 2*spiel",
+            "at": [
+              "=x",
+              "=y",
+              "=z + breite"
+            ],
+            "direction": "-Z",
+            "through": true
+          }
+        ]
+      }
+    },
+    {
+      "op": "add_part",
+      "part": {
+        "id": "{p}stift",
+        "label": "Scharnierstift (Zukauf)",
+        "role": "reference",
+        "color": "#9aa4b2",
+        "features": [
+          {
+            "id": "stift",
+            "op": "cylinder",
+            "diameter": "=stift_d",
+            "height": "=breite",
+            "at": [
+              "=x",
+              "=y",
+              "=z"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "op": "set_assembly_item",
+      "kind": "joint",
+      "item": {
+        "id": "{p}gelenk",
+        "label": "Scharnier",
+        "type": "revolute",
+        "child": "{p}deckel",
+        "origin": [
+          "=x",
+          "=y",
+          "=z"
+        ],
+        "axis": "Z",
+        "min": 0,
+        "max": "=winkel"
+      }
+    },
+    {
+      "op": "set_assembly_item",
+      "kind": "motion",
+      "item": {
+        "id": "{p}oeffnen",
+        "label": "Deckel öffnen",
+        "joint": "{p}gelenk",
+        "start": 0,
+        "end": "=winkel",
+        "steps": 60
+      }
+    }
+  ],
+  "pruefungen": [
+    {
+      "id": "{p}weg",
+      "label": "Deckel schwenkt frei bis zum Anschlag",
+      "type": "hub",
+      "gelenk": "{p}gelenk",
+      "min": "=winkel - 0.5",
+      "max": "=winkel + 0.5"
+    },
+    {
+      "id": "{p}anschlag",
+      "label": "Anschlag greift beim Öffnungswinkel",
+      "type": "abstand",
+      "a": "{p}deckel",
+      "b": "{p}unterteil",
+      "bei": {
+        "{p}gelenk": "=winkel"
+      },
+      "max": 0.2
+    },
+    {
+      "id": "{p}lager",
+      "label": "Deckelknöchel läuft frei auf dem Stift",
+      "type": "abstand",
+      "a": "{p}deckel",
+      "b": "{p}stift",
+      "min": "=spiel*0.9"
+    }
+  ],
+  "testfaelle": [
+    {
+      "name": "kleines Scharnier, 95°",
+      "eingaben": {
+        "breite": 18,
+        "blatt": 16,
+        "dicke": 2,
+        "stift_d": 2,
+        "spiel": 0.2,
+        "winkel": 95
+      }
+    },
+    {
+      "name": "großes Scharnier, 135°",
+      "eingaben": {
+        "breite": 90,
+        "blatt": 50,
+        "dicke": 5,
+        "stift_d": 5,
+        "spiel": 0.4,
+        "winkel": 135
+      }
+    },
+    {
+      "name": "Winkel zu klein",
+      "eingaben": {
+        "winkel": 80
+      },
+      "erwartet": "ungueltig",
+      "meldung_enthaelt": "Einsatzgrenzen"
+    },
+    {
+      "name": "Blatt zu kurz für den Anschlag",
+      "eingaben": {
+        "blatt": 14,
+        "dicke": 6,
+        "stift_d": 6
+      },
+      "erwartet": "ungueltig",
+      "meldung_enthaelt": "Blatt zu kurz"
+    }
+  ],
+  "versuche": [
+    {
+      "name": "Offenhalten",
+      "messgroesse": "Deckel bleibt offen stehen (von 10 Versuchen)",
+      "einheit": "Anzahl",
+      "ziel_min": 10,
+      "methode": "Deckel 10-mal bis zum Anschlag öffnen und loslassen; zählen, wie oft er stehen bleibt."
+    },
+    {
+      "name": "Öffnungswinkel",
+      "messgroesse": "gemessener Winkel am Anschlag",
+      "einheit": "°",
+      "methode": "Mit Winkelmesser oder Handy-App messen; Abweichung zum Sollwinkel notieren."
+    },
+    {
+      "name": "Leichtgängigkeit",
+      "messgroesse": "Deckel fällt aus 90° von selbst zu",
+      "einheit": "ja/nein",
+      "methode": "Deckel senkrecht stellen, leicht antippen: er soll ohne Hängenbleiben zufallen."
+    }
+  ],
+  "dauertest": {
+    "groesse": "Öffnungszyklen",
+    "ziel": 1000
+  },
+  "doku": "Eingaben bestimmen Länge, Blatt, Stift, Spiel und Öffnungswinkel. Die Teile entstehen um den Einsatzpunkt (x, y, z) mit der Scharnierachse in Z. Den Deckel des eigenen Gehäuses an das Deckelblatt anschließen (vereinigen oder verschrauben). Vor dem ersten Gehäusedruck ein Scharnier allein drucken und den Versuch 'Offenhalten' machen."
+}

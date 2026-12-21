@@ -1045,6 +1045,17 @@ export type Kind2 = "zug" | "biegung" | "schub" | "druck";
  */
 export type Axis4 = "X" | "Y" | "Z";
 export type Note = string;
+export type Loesung = string;
+export type Version1 = number;
+/**
+ * Inhalt des Rezepts (gekürzter SHA-256)
+ */
+export type Hash = string;
+export type Praefix = string;
+/**
+ * Schritte des Teils beim Einsetzen; weicht es ab, ist das Teil verändert
+ */
+export type TeilHash = string;
 /**
  * @maxItems 100
  */
@@ -1219,6 +1230,10 @@ export interface Part {
   branches?: Branches;
   branch_label?: BranchLabel;
   loads?: Loads;
+  /**
+   * Herkunft aus der Lösungsbibliothek
+   */
+  quelle?: SolutionRef | null;
 }
 /**
  * This interface was referenced by `CADWorkbenchModelJsonSchemaVersion1`'s JSON-Schema
@@ -1643,6 +1658,24 @@ export interface Load {
   kind?: Kind2;
   axis: Axis4;
   note?: Note;
+}
+/**
+ * Herkunft aus der Lösungsbibliothek: welches Rezept in welcher Version mit welchen Eingaben dieses Teil erzeugt hat.
+ * Nachweise (gedruckt, Dauertest) gelten nur, solange das Teil unverändert dieser Herkunft entspricht.
+ *
+ * This interface was referenced by `CADWorkbenchModelJsonSchemaVersion1`'s JSON-Schema
+ * via the `definition` "SolutionRef".
+ */
+export interface SolutionRef {
+  loesung: Loesung;
+  version: Version1;
+  hash: Hash;
+  praefix: Praefix;
+  eingaben?: Eingaben;
+  teil_hash: TeilHash;
+}
+export interface Eingaben {
+  [k: string]: number;
 }
 /**
  * This interface was referenced by `CADWorkbenchModelJsonSchemaVersion1`'s JSON-Schema

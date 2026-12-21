@@ -1,0 +1,355 @@
+{
+  "format": "komba-loesung",
+  "id": "lageraufnahme",
+  "version": 1,
+  "name": "Lageraufnahme für Rillenkugellager",
+  "kategorie": "halterung",
+  "beschreibung": "Lagerbock mit Sitz für ein Rillenkugellager, Schulter als axialer Anschlag und zwei Schraubenlöchern im Fuß. Das Lager ist als Bezugsteil (Zukauf) eingesetzt. Lagerachse ist Z.",
+  "funktionen": [
+    "Welle lagern",
+    "Kugellager aufnehmen",
+    "Drehende Welle halten",
+    "Lager einpressen",
+    "Lagerbock"
+  ],
+  "stichworte": [
+    "lager",
+    "kugellager",
+    "608",
+    "625",
+    "6000",
+    "welle",
+    "lagerbock",
+    "lagersitz",
+    "presssitz"
+  ],
+  "eingaben": {
+    "lager_d": {
+      "label": "Lager Innendurchmesser d",
+      "standard": 8,
+      "min": 3,
+      "max": 30,
+      "hinweis": "Nennmaß nach ISO 15, z. B. 608: 8 mm"
+    },
+    "lager_da": {
+      "label": "Lager Außendurchmesser D",
+      "standard": 22,
+      "min": 8,
+      "max": 62,
+      "hinweis": "Nennmaß nach ISO 15, z. B. 608: 22 mm"
+    },
+    "lager_b": {
+      "label": "Lagerbreite B",
+      "standard": 7,
+      "min": 3,
+      "max": 16,
+      "hinweis": "Nennmaß nach ISO 15, z. B. 608: 7 mm"
+    },
+    "passung": {
+      "label": "Aufmaß Lagersitz (Durchmesser)",
+      "art": "clearance",
+      "standard": 0.1,
+      "min": 0,
+      "max": 0.4,
+      "hinweis": "Gedruckte Bohrungen fallen meist kleiner aus: mit einer Presssitz-Reihe bestimmen"
+    },
+    "wand": {
+      "label": "Wand um das Lager",
+      "art": "wall",
+      "standard": 4,
+      "min": 2.4,
+      "max": 12
+    },
+    "schulter": {
+      "label": "Schulterbreite (radial)",
+      "standard": 1.5,
+      "min": 0.8,
+      "max": 4
+    },
+    "boden": {
+      "label": "Dicke der Schulter (axial)",
+      "standard": 2,
+      "min": 1.2,
+      "max": 6
+    },
+    "schraube": {
+      "label": "Schraubengröße M",
+      "einheit": "Stück",
+      "art": "count",
+      "standard": 4,
+      "min": 3,
+      "max": 6,
+      "hinweis": "Nenngröße als ganze Zahl: 3, 4, 5 oder 6"
+    }
+  },
+  "berechnet": {
+    "sitz": "lager_da + passung",
+    "aussen": "lager_da + 2*wand",
+    "hoehe": "lager_b + boden",
+    "loch": "schraube + (0.4 if schraube <= 3 else (0.5 if schraube <= 5 else 0.6))",
+    "fuss": "lager_da + 2*wand + 4*schraube + 6",
+    "fuss_d": "max(4, schraube + 1)"
+  },
+  "bedingungen": [
+    {
+      "expr": "{p}lager_da - {p}lager_d",
+      "min": 3,
+      "meldung": "Außendurchmesser muss deutlich größer als der Innendurchmesser sein"
+    },
+    {
+      "expr": "{p}lager_da - 2*{p}schulter - {p}lager_d",
+      "min": 1,
+      "meldung": "Schulter zu breit: sie würde den Innenring berühren"
+    }
+  ],
+  "grenzen": {
+    "masse": "Lager d 3–30, D 8–62, B 3–16 mm (Nennmaße nach ISO 15), Schrauben M3–M6.",
+    "spiel": "Lagersitz D + Aufmaß 0–0,4 mm. Durchgangsbohrung nach ISO 273 mittel (M3 3,4 / M4 4,5 / M5 5,5 / M6 6,6).",
+    "bewegungsraum": "Welle läuft durch die Schulterbohrung; der Innenring berührt den Bock nicht.",
+    "druckrichtung": "Fuß auf dem Bett, Lagersitz oben offen: rund ohne Stützen, maßhaltig in XY.",
+    "material": "PLA, PETG, ASA. Für warme Umgebung (Motor) PETG oder ASA.",
+    "montage": [
+      "Lager gerade aufsetzen und mit einer Schraubzwinge oder Mutter-Gewindestange bis zur Schulter einpressen.",
+      "Sitz zu lose: Lager mit einem Tropfen Fügeklebstoff sichern oder Aufmaß verkleinern.",
+      "Bock mit zwei Schrauben befestigen."
+    ],
+    "fremdteile": [
+      {
+        "text": "Rillenkugellager (d × D × B nach Eingabe)",
+        "anzahl": 1
+      },
+      {
+        "text": "Zylinderschraube M (Eingabe), Länge nach Bauteil",
+        "anzahl": 2
+      }
+    ],
+    "fehlerbilder": [
+      "Lager lässt sich nicht einpressen: Bohrung zu klein gedruckt, Aufmaß erhöhen.",
+      "Lager dreht im Sitz mit: Aufmaß verkleinern oder kleben.",
+      "Bock reißt beim Einpressen: Wand zu dünn."
+    ]
+  },
+  "faehigkeiten": [
+    {
+      "groesse": "Wellendurchmesser",
+      "einheit": "mm",
+      "eingabe": "lager_d"
+    },
+    {
+      "groesse": "Lageraußendurchmesser",
+      "einheit": "mm",
+      "eingabe": "lager_da"
+    }
+  ],
+  "befehle": [
+    {
+      "op": "add_part",
+      "part": {
+        "id": "{p}bock",
+        "label": "Lagerbock",
+        "features": [
+          {
+            "id": "fuss",
+            "op": "box",
+            "size": [
+              "=fuss",
+              "=aussen",
+              "=fuss_d"
+            ],
+            "at": [
+              "=x - fuss/2",
+              "=y - aussen/2",
+              "=z"
+            ]
+          },
+          {
+            "id": "nabe",
+            "op": "add_cylinder",
+            "diameter": "=aussen",
+            "height": "=hoehe",
+            "at": [
+              "=x",
+              "=y",
+              "=z"
+            ]
+          },
+          {
+            "id": "sitz",
+            "op": "cut_cylinder",
+            "label": "Lagersitz",
+            "diameter": "=sitz",
+            "height": "=lager_b + 1",
+            "at": [
+              "=x",
+              "=y",
+              "=z + boden"
+            ]
+          },
+          {
+            "id": "durchgang",
+            "op": "hole",
+            "diameter": "=lager_da - 2*schulter",
+            "at": [
+              "=x",
+              "=y",
+              "=z + hoehe"
+            ],
+            "direction": "-Z",
+            "through": true
+          },
+          {
+            "id": "schraube_a",
+            "op": "hole",
+            "diameter": "=loch",
+            "at": [
+              "=x - aussen/2 - schraube - 1.5",
+              "=y",
+              "=z + fuss_d"
+            ],
+            "direction": "-Z",
+            "through": true
+          },
+          {
+            "id": "schraube_b",
+            "op": "hole",
+            "diameter": "=loch",
+            "at": [
+              "=x + aussen/2 + schraube + 1.5",
+              "=y",
+              "=z + fuss_d"
+            ],
+            "direction": "-Z",
+            "through": true
+          }
+        ]
+      }
+    },
+    {
+      "op": "add_part",
+      "part": {
+        "id": "{p}lager",
+        "label": "Kugellager (Zukauf)",
+        "role": "reference",
+        "color": "#9aa4b2",
+        "features": [
+          {
+            "id": "ring",
+            "op": "cylinder",
+            "diameter": "=lager_da",
+            "height": "=lager_b",
+            "at": [
+              "=x",
+              "=y",
+              "=z + boden"
+            ]
+          },
+          {
+            "id": "bohrung",
+            "op": "hole",
+            "diameter": "=lager_d",
+            "at": [
+              "=x",
+              "=y",
+              "=z + boden + lager_b"
+            ],
+            "direction": "-Z",
+            "through": true
+          }
+        ]
+      }
+    }
+  ],
+  "pruefungen": [
+    {
+      "id": "{p}sitz",
+      "label": "Lager sitzt ohne Durchdringung",
+      "type": "kollisionsfrei",
+      "a": "{p}lager",
+      "b": "{p}bock"
+    },
+    {
+      "id": "{p}wand",
+      "label": "Sitzwand umschließt das Lager",
+      "type": "punkt",
+      "teil": "{p}bock",
+      "punkt": [
+        "=x + sitz/2 + 0.3",
+        "=y",
+        "=z + boden + lager_b/2"
+      ],
+      "material": true
+    },
+    {
+      "id": "{p}auflage",
+      "label": "Lager liegt auf der Schulter (Material unter dem Außenring)",
+      "type": "punkt",
+      "teil": "{p}bock",
+      "punkt": [
+        "=x + lager_da/2 - schulter/2",
+        "=y",
+        "=z + boden - 0.3"
+      ],
+      "material": true
+    }
+  ],
+  "testfaelle": [
+    {
+      "name": "625 (5×16×5), M3",
+      "eingaben": {
+        "lager_d": 5,
+        "lager_da": 16,
+        "lager_b": 5,
+        "schraube": 3,
+        "wand": 3
+      }
+    },
+    {
+      "name": "6001 (12×28×8), M5",
+      "eingaben": {
+        "lager_d": 12,
+        "lager_da": 28,
+        "lager_b": 8,
+        "schraube": 5,
+        "passung": 0.2
+      }
+    },
+    {
+      "name": "Schulter berührt Innenring",
+      "eingaben": {
+        "lager_d": 8,
+        "lager_da": 12,
+        "schulter": 2
+      },
+      "erwartet": "ungueltig",
+      "meldung_enthaelt": "Schulter"
+    },
+    {
+      "name": "Schraube M3,5",
+      "eingaben": {
+        "schraube": 3.5
+      },
+      "erwartet": "ungueltig",
+      "meldung_enthaelt": "ganzzahlig"
+    }
+  ],
+  "versuche": [
+    {
+      "name": "Einpressen",
+      "messgroesse": "Lager sitzt nach dem Einpressen fest (dreht nicht mit)",
+      "einheit": "ja/nein",
+      "methode": "Lager bis zur Schulter einpressen, Außenring von Hand zu drehen versuchen."
+    },
+    {
+      "name": "Rundlauf",
+      "messgroesse": "Taumeln der Welle am Wellenende",
+      "einheit": "mm",
+      "ziel_max": 0.3,
+      "methode": "Welle einstecken, Ende mit Messuhr oder Messschieber über eine Umdrehung beobachten."
+    }
+  ],
+  "dauertest": {
+    "groesse": "Betriebsstunden",
+    "ziel": 50
+  },
+  "doku": "Lagermaße (Nennmaße nach ISO 15) eintragen, Aufmaß des Sitzes aus einer eigenen Presssitz-Reihe übernehmen. Der Bock steht mit der Lagerachse im Einsatzpunkt auf der XY-Ebene."
+}

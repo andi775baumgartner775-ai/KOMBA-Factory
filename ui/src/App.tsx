@@ -5,6 +5,8 @@ import { ParamList, Properties, Report, Timeline, Tree, type Selection } from ".
 import { AddParamDialog, DuplicateDialog, EdgeOpDialog, ExtrudeDialog, HoleDialog, MoveDialog, PrimitiveDialog } from "./components/Tools";
 import { ImportDialog, LibraryDialog } from "./components/Library";
 import { LearningDialog } from "./components/Learning";
+import { AuswirkungDialog, LoesungenDialog } from "./components/Loesungen";
+import { MakerWorldDialog } from "./components/MakerWorld";
 import { RefRepairDialog, type Pending } from "./components/RefRepair";
 import { SplitDialog } from "./components/Split";
 import { loadSm, SpaceMouseDialog, useSpaceMouse } from "./components/SpaceMouse";
@@ -23,7 +25,7 @@ import { DatenbankDialog } from "./components/Datenbank";
 type DialogState =
   | null | { t: "project"; mode: "open" | "new"; template?: string } | { t: "primitive"; kind: "box" | "cylinder" }
   | { t: "extrude" } | { t: "hole" } | { t: "edgeop"; op: "fillet" | "chamfer"; part: string; selector: any } | { t: "move" }
-  | { t: "dup" } | { t: "param" } | { t: "export" } | { t: "testfit" } | { t: "settings" } | { t: "notes"; pick?: Pick } | { t: "learning" } | { t: "refrepair" } | { t: "split" } | { t: "variant" } | { t: "versions" } | { t: "library" } | { t: "datenbank" } | { t: "import" }
+  | { t: "dup" } | { t: "param" } | { t: "export" } | { t: "testfit" } | { t: "settings" } | { t: "notes"; pick?: Pick } | { t: "learning" } | { t: "refrepair" } | { t: "split" } | { t: "variant" } | { t: "versions" } | { t: "library" } | { t: "datenbank" } | { t: "import" } | { t: "loesungen"; start?: string } | { t: "auswirkung" } | { t: "makerworld"; start?: string }
   | { t: "pin"; pick: Pick } | { t: "palette" } | { t: "help" }
   | { t: "sketch"; edit?: { part: string; feature: string } | null; pick?: Pick | null }
   | { t: "shell"; pick?: Pick | null } | { t: "pattern" } | { t: "mirror" } | { t: "sweep" } | { t: "loft" };
@@ -68,6 +70,17 @@ export default function App() {
   const [dialog, setDialog] = useState<DialogState>(null);
   const [errors, setErrors] = useState<ApiError[]>([]);
   const [info, setInfo] = useState<string>("");
+  // MakerWorld-Radar: fällige Quellen laut eigenem Zeitplan melden (nur solange die App läuft; es wird nichts abgerufen)
+  useEffect(() => {
+    let gemeldet = "";
+    const pruefe = () => api.get("/api/mw").then((d: any) => {
+      const f = (d.faellig ?? []).map((x: any) => x.name).join(", ");
+      if (d.einstellungen?.benachrichtigen && f && f !== gemeldet) { gemeldet = f; setInfo(`MakerWorld-Radar: fällig zur Durchsicht – ${f}`); }
+    }).catch(() => undefined);
+    const t0 = setTimeout(pruefe, 4000);
+    const t = setInterval(pruefe, 10 * 60 * 1000);
+    return () => { clearTimeout(t0); clearInterval(t); };
+  }, []);
   const [busy, setBusy] = useState(false);
   const [lastMs, setLastMs] = useState<number | null>(null);
   const [activeProp, setActiveProp] = useState<string | null>(null);
@@ -510,6 +523,11 @@ export default function App() {
     { id: "variant", label: "Als Variante speichern", run: () => setDialog({ t: "variant" }), enabled: !!model },
     { id: "versions", label: "Versionen vergleichen / Teil übernehmen", run: () => setDialog({ t: "versions" }), enabled: !!model },
     { id: "library", label: "Bibliothek: Normteil/Kaufteil einfügen, Bestand, Tausch", run: () => setDialog({ t: "library" }), enabled: !!model },
+    { id: "loesungen", label: "Lösungen: geprüfte Mechanismen nach Funktion suchen und einsetzen (Scharnier, Führung, Zahnräder …)", run: () => setDialog({ t: "loesungen" }), enabled: !!model },
+    { id: "werkzeuge", label: "Werkzeuge der KI prüfen und freigeben", run: () => setDialog({ t: "loesungen", start: "werkzeuge" }), enabled: !!model },
+    { id: "kennzahlen", label: "Kennzahlen: Erstdruck-Erfolg, Materialverlust, Rechenzeit, Regressionen", run: () => setDialog({ t: "loesungen", start: "kennzahlen" }), enabled: !!model },
+    { id: "auswirkung", label: "Mehr Platz: Auswirkung einer Maßänderung auf Teile und Nachbarn zeigen", run: () => setDialog({ t: "auswirkung" }), enabled: !!model?.parts.length },
+    { id: "makerworld", label: "MakerWorld: Radar, Ideen, Aufträge, Entwürfe, Meine Modelle", run: () => setDialog({ t: "makerworld" }) },
     { id: "datenbank", label: "Druckdatenbank: Materialien, Drucker, Filamente aller Hersteller", run: () => setDialog({ t: "datenbank" }) },
     { id: "pruefstand", label: "Prüfstand: alle Prüfungen sichtbar in der 3D-Ansicht abspielen", run: () => setStandOpen(true), enabled: !!model },
     { id: "import", label: "Datei importieren (STEP, STL, 3MF, DXF)", run: () => setDialog({ t: "import" }), enabled: !!model },
@@ -571,7 +589,8 @@ export default function App() {
   if (srv && !srv.project) {
     return (
       <div className="app">
-        <StartScreen onPick={(m, tpl) => setDialog({ t: "project", mode: m, template: tpl })} onOpened={refresh} />
+        <StartScreen onPick={(m, tpl) => setDialog({ t: "project", mode: m, template: tpl })} onOpened={refresh} onMakerWorld={() => setDialog({ t: "makerworld" })} />
+        {dialog?.t === "makerworld" && <MakerWorldDialog start={dialog.start} onClose={() => setDialog(null)} onOpened={() => { setDialog(null); refresh(); }} />}
         {dialog?.t === "project" && <ProjectDialog mode={dialog.mode} template={dialog.template} onClose={() => setDialog(null)} onDone={() => { setDialog(null); refresh(); }} />}
         <Errors errors={errors} />
       </div>
@@ -598,6 +617,7 @@ export default function App() {
           <span className="proj" title={srv?.project?.path}>{srv?.project?.name}</span>
           <button onClick={() => setDialog({ t: "project", mode: "new" })}>Neu</button>
           <button onClick={() => setDialog({ t: "project", mode: "open" })}>Öffnen</button>
+          <button data-testid="tb-makerworld" onClick={() => setDialog({ t: "makerworld" })} title="Radar, Ideen, Aufträge, Entwürfe und Meine Modelle">MakerWorld</button>
           <span className={"chip-state" + (srv?.project?.read_only ? " warn" : "")} data-testid="save-state"
             title={srv?.project?.read_only ? srv?.project?.read_only_reason : "Jede übernommene Änderung wird sofort im Projektordner gespeichert (eine Revision je Schritt)."}>
             {srv?.project?.read_only ? "schreibgeschützt" : busy ? "speichert…" : "✓ gespeichert"}</span>
@@ -636,6 +656,7 @@ export default function App() {
           </div>
           <div className={"area" + (area === "baugruppe" ? " active" : "")} data-testid="area-baugruppe" role="group" aria-label="Baugruppe">
             <span className="area-l">Baugruppe</span>
+            <button data-testid="tool-loesungen" onClick={() => setDialog({ t: "loesungen" })} title="Geprüfte Lösungen nach Funktion: Scharnier, Führung, Zahnräder, Lager, Halter, Verschluss">Lösungen</button>
             <button data-testid="tool-library" onClick={() => setDialog({ t: "library" })} title="Normteile, Elektronik, Antriebe, Lager">Bibliothek</button>
             <button data-testid="tool-import" onClick={() => setDialog({ t: "import" })} title="STEP, STL, 3MF oder DXF importieren">Import</button>
             <button data-testid="tool-motion" className={rightTab === "asm" ? "on" : ""} onClick={() => setRightTab(rightTab === "asm" ? "props" : "asm")}>Bewegung</button>
@@ -646,6 +667,7 @@ export default function App() {
             <button data-testid="tool-measure" className={tool === "measure" ? "on" : ""} onClick={actions.measure} title={keymap.measure.toUpperCase()}>Messen</button>
             <button data-testid="tool-section" className={section.enabled ? "on" : ""} onClick={() => setSection({ ...section, enabled: !section.enabled })}>Schnitt</button>
             <button data-testid="tool-pin" className={tool === "pin" ? "on" : ""} onClick={actions.pin} title="P">Pin</button>
+            <button data-testid="tool-auswirkung" onClick={() => setDialog({ t: "auswirkung" })} disabled={!model?.parts.length} title="Was passiert, wenn hier 2 mm mehr Platz gebraucht werden?">Mehr Platz</button>
           </div>
           <div className={"area" + (area === "drucken" ? " active" : "")} data-testid="area-drucken" role="group" aria-label="Drucken">
             <span className="area-l">Drucken</span>
@@ -823,6 +845,9 @@ export default function App() {
       {dialog?.t === "versions" && <VersionsDialog commit={commit} onClose={() => setDialog(null)} />}
       {dialog?.t === "datenbank" && <DatenbankDialog onClose={() => setDialog(null)} />}
       {dialog?.t === "library" && model && <LibraryDialog model={model} selectedPart={sel.part} commit={commit} onClose={() => setDialog(null)} />}
+      {dialog?.t === "makerworld" && <MakerWorldDialog start={dialog.start} onClose={() => setDialog(null)} onOpened={() => { setDialog(null); refresh(); }} />}
+      {dialog?.t === "loesungen" && model && <LoesungenDialog model={model} readOnly={!!srv?.project?.read_only} start={dialog.start} commit={commit} onClose={() => setDialog(null)} />}
+      {dialog?.t === "auswirkung" && model && <AuswirkungDialog model={model} selectedPart={sel.part} readOnly={!!srv?.project?.read_only} commit={commit} onClose={() => setDialog(null)} />}
       {dialog?.t === "import" && model && <ImportDialog model={model} commit={commit} onClose={() => setDialog(null)} />}
       {dialog?.t === "pin" && <PinDialog onClose={() => setDialog(null)} onSave={async (c) => {
         const pk = dialog.pick;

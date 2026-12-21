@@ -148,3 +148,42 @@ Der Kugelschreiber verriegelt über Stift und Kerbe durch Drehen; geprüft ist d
 - **Prüfstand** (`ui/src/components/Pruefstand.tsx`): eigene Prüfungen zuerst, danach die Einträge aus `/api/report` ohne `test` als kurze Schritte (`basis`).
 - **Vorladen der Profile**: `cadwb/service/launcher.py` (`warm`), nur im echten Dienst, nicht in Tests.
 - **Speichern in zwei Schritten** (`cadwb/service/project.py`, `_switch`): erst `pending.json`, dann `model.json`, dann `index.json`. `_settle_pending` schließt beim Öffnen ab. Die Befunde stammen aus dem Codex-Bericht auf dem Zweig `claude/magical-ride-ezbc1c`. Diese Linie ist von 0.5.1 getrennt und wurde nicht zusammengeführt.
+
+## Version 0.6 (2026-12-21): wo was liegt
+
+- Rezeptformat `cadwb/loesungen/rezept.py`; Bibliothek, Selbsttest und Nachweise in `cadwb/loesungen/bibliothek.py`
+  (sqlite `loesungen.sqlite` im Zustandsordner); Kennzahlen in `cadwb/loesungen/kennzahlen.py` (`kennzahlen.sqlite`).
+- Rezepte `cadwb/loesungen/rezepte/*.json`: Stirnrad, Schiebeführung, Lageraufnahme, Platinenhalter und
+  Schnappverschluss werden von `tools/rezepte/*.py` erzeugt; dort ändern und neu erzeugen.
+- Lückenloser Bewegungsweg: `_certify` in `cadwb/geometry/geotests.py`. Die Bisektion nutzt eine Schranke aus
+  Netzpunkten, auch für gekoppelte Paare. Opt-in über `gruendlich`.
+- Auswirkung, Projektlösungen und Projektpaket-Texte: `cadwb/service/vision.py`. MakerWorld:
+  `cadwb/service/makerworld.py` (Texte, Tags, Profil-3MF) und `Project._makerworld` / `video_speichern`.
+- Oberfläche:
+  - `ui/src/components/Loesungen.tsx` (Lösungen, Werkzeuge, Kennzahlen, Mehr Platz)
+  - `ui/src/components/Video.tsx` (Aufnahme der 3D-Ansicht mit MediaRecorder)
+  - `ViewerCore.beginRecording/endRecording/spin/fitBox/partBounds`
+- Tests: `tests/test_loesungen.py`, `tests/test_vision_api.py`, `tests/test_bewegungsweg.py`, e2e `VISION` und `MW`.
+- Grenzen (ehrlich):
+  - Kurbelschwinge/Schubkurbel fehlt, weil das Baugruppenmodell keine geschlossenen Ketten und keine
+    nichtlinearen Kopplungen kennt. Das wäre der nächste Kernausbau.
+  - Der Kugelschreiber mit verschachtelten Schiebeteilen ist gründlich nicht lückenlos belegt (Budget).
+  - Praxisnachweise und Kennzahlen entstehen erst durch echte Drucke.
+
+## MakerWorld-Bereich (2026-12-21): wo was liegt
+
+- `cadwb/mw/`:
+  - `store.py`: sqlite `makerworld.sqlite` im Zustandsordner
+  - `radar.py`: Trends, Lücken, Wettbewerbsstatus, fällige Quellen
+  - `ideen.py`: Generator ohne KI, Bewertung, Ähnlichkeit
+  - `auftraege.py`: Warteschlange mit eigener Engine, Stopp/Fortsetzen, Briefing
+  - `paket.py`: Slice mit Gegenprobe, Demo, Checkliste, Manifest, ZIP, Video nachtragen
+  - `modelle.py`: Fenster, CSV, Empfehlungen, Erträge
+  - `api.py`: Routen `/api/mw/...`
+- `cadwb/geometry/demo.py`: CAD-Demo (GIF) aus der Kinematik, mit Auto-Schnitt und Hinlegen langer Teile. Engine-Op `demo`.
+- `cadwb/fab/bambu.py`: `run_slice(..., arrange=True)` und Gegenprobe (Profile `None` = eingebettete Einstellungen).
+- UI `ui/src/components/MakerWorld.tsx`. Die e2e-Tests `MW`, `MWPEN` und `MWB` setzen `CADWB_MW_DIR` und
+  `CADWB_NO_BROWSER` (dann öffnet sich kein Browser oder Explorer).
+- Abnahme Kugelschreiber: `Nachweise/makerworld/kugelschreiber/abnahme.py <Zielordner>` mit Protokoll, Demo, 3MF und Texten.
+- Tests: `tests/test_makerworld_bereich.py` deckt Radar, 10→5→5 mit Stopp/Fortsetzen/Blocker, Entwurf, Meine Modelle
+  und Rechte ab. Dazu kommt `tests/test_vision_api.py::test_makerworld_paket...`.

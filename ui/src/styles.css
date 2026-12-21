@@ -609,3 +609,49 @@ body { background-color: var(--bg); }
 .chip-prop { border: 1px solid var(--warn-line); background: var(--warn-soft); color: var(--warn-ink); border-radius: 999px; padding: 2px 10px; font-size: 12px; white-space: nowrap; animation: stamp 320ms var(--ease-out); }
 .chip-prop:hover:not(:disabled) { background: var(--warn-soft); border-color: var(--warn-ink); box-shadow: 0 0 14px rgba(255,184,92,.35); color: var(--warn-ink); }
 .prop-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+/* Prüfstand: Nachweis des Bewegungswegs */
+.ps-weg { display: block; font-size: 11px; color: var(--warn-ink); margin-top: 2px; }
+.ps-weg.ok { color: var(--ok, #3ddc97); }
+
+/* --- Lösungsbibliothek: Nachweisleiter, Herkunft der Annahmen ------------------------------------ */
+.leiter { display: inline-flex; align-items: stretch; gap: 2px; margin: 4px 0; font-size: 10.5px; font-family: var(--font-head); vertical-align: middle; }
+.leiter .sprosse { padding: 2px 7px; border: 1px solid var(--line); color: var(--muted); background: rgba(95,212,255,.03); clip-path: polygon(0 0, calc(100% - 5px) 0, 100% 50%, calc(100% - 5px) 100%, 0 100%, 5px 50%); padding-left: 9px; }
+.leiter .sprosse:first-child { clip-path: polygon(0 0, calc(100% - 5px) 0, 100% 50%, calc(100% - 5px) 100%, 0 100%); padding-left: 7px; }
+.leiter .sprosse.an { color: var(--accent-ink); background: linear-gradient(90deg, rgba(77,255,176,.75), rgba(95,212,255,.75)); border-color: transparent; text-shadow: none; }
+.leiter .sprosse.fehl { box-shadow: inset 0 -2px 0 var(--bad); }
+.leiter.klein .sprosse { width: 14px; height: 10px; padding: 0; }
+.leiter-fehl { color: var(--bad-ink); background: var(--bad-soft); border: 1px solid var(--bad-line); padding: 0 5px; margin-left: 4px; display: inline-flex; align-items: center; }
+.chip.ok { background: var(--ok-soft); color: var(--ok); border-color: var(--ok-line); }
+.herkunft { font-family: var(--font-head); padding: 0 5px; border: 1px solid var(--line); border-radius: 8px; }
+.herkunft.h-Aufgabe { color: var(--accent); border-color: var(--accent-line); }
+.herkunft.h-Erfahrung { color: var(--ok); border-color: var(--ok-line); }
+.herkunft.h-Eingabe { color: var(--geist); border-color: var(--geist-line); }
+.ok-ink { color: var(--ok); } .bad-ink { color: var(--bad-ink); } .warn-ink { color: var(--warn-ink); }
+.db-table tr.fehlzeile td { background: var(--bad-soft); }
+.loe-vorschau { display: block; max-width: 100%; margin-top: 6px; border: 1px solid var(--line); background: #f3f4f0; }
+.loe-json { max-height: 200px; overflow: auto; font-family: var(--font-mono); font-size: 10.5px; background: rgba(4,10,20,.6); padding: 6px; }
+@media (prefers-reduced-motion: no-preference) { .leiter .sprosse.an { transition: background var(--t-mid) var(--ease-out); } }
+
+/* MakerWorld-Bereich */
+.mw .tbl td { vertical-align: top; }
+.mw-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 18px; }
+.mw-grid h4, .mw h4 { margin: 12px 0 4px; font-size: 12.5px; }
+.mw-form { display: flex; flex-direction: column; gap: 5px; max-width: 520px; }
+.mw-form.row { flex-direction: row; flex-wrap: wrap; align-items: center; max-width: none; margin-top: 8px; }
+.mw-form.row input { flex: 1 1 200px; }
+.mw-form label { display: flex; flex-direction: column; gap: 2px; font-size: 12px; }
+.mw-form textarea { min-height: 44px; resize: vertical; }
+.mw-zahlen { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 4px; }
+.mw-zahlen label { font-size: 11px; }
+.mw-zaehler { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0; }
+.mw-balken { width: 90px; height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; }
+.mw-balken span { display: block; height: 100%; background: var(--ok); transition: width .4s ease; }
+.mw-schritte { margin: 4px 0; padding-left: 18px; font-size: 11.5px; max-height: 200px; overflow: auto; }
+.mw-wert { white-space: pre-wrap; margin: 0; font: inherit; max-height: 160px; overflow: auto; }
+.mw-felder td:first-child { width: 170px; }
+.mw-idee-detail div { margin: 2px 0; }
+.mw-modell { margin: 8px 0; padding: 8px 10px; }
+.mw .link { background: none; border: 0; padding: 0; color: inherit; cursor: pointer; text-align: left; }
+.mw .link:hover b { text-decoration: underline; }
+.mw .grow { flex: 1; }
+@media (max-width: 900px) { .mw-grid { grid-template-columns: 1fr; } }

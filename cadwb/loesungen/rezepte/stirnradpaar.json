@@ -1,0 +1,650 @@
+{
+  "format": "komba-loesung",
+  "id": "stirnradpaar",
+  "version": 1,
+  "name": "Stirnradpaar (Evolvente)",
+  "kategorie": "getriebe",
+  "beschreibung": "Zwei gerade Stirnräder mit Evolventenverzahnung (Eingriffswinkel 20°, Kopfhöhe 1·m, Fußhöhe 1,25·m) im Achsabstand a = m·(z1+z2)/2. Die Flanken sind als Polygonzug mit vier Stützpunkten je Flanke angenähert. Das Flankenspiel entsteht durch dünnere Zähne. Rad 2 ist mit Rad 1 gekoppelt (Übersetzung −z1/z2).",
+  "funktionen": [
+    "Drehung übertragen",
+    "Drehzahl untersetzen",
+    "Drehzahl übersetzen",
+    "Drehrichtung umkehren",
+    "Zahnradgetriebe"
+  ],
+  "stichworte": [
+    "zahnrad",
+    "zahnraeder",
+    "getriebe",
+    "stirnrad",
+    "uebersetzung",
+    "untersetzung",
+    "evolvente",
+    "ritzel",
+    "antrieb"
+  ],
+  "eingaben": {
+    "modul": {
+      "label": "Modul",
+      "einheit": "mm",
+      "standard": 1.5,
+      "min": 0.8,
+      "max": 3,
+      "hinweis": "Ab Modul 1 gut druckbar (0,4-mm-Düse)"
+    },
+    "z1": {
+      "label": "Zähne Rad 1 (Antrieb)",
+      "einheit": "Stück",
+      "art": "count",
+      "standard": 15,
+      "min": 12,
+      "max": 60
+    },
+    "z2": {
+      "label": "Zähne Rad 2",
+      "einheit": "Stück",
+      "art": "count",
+      "standard": 30,
+      "min": 12,
+      "max": 90
+    },
+    "breite": {
+      "label": "Zahnbreite",
+      "einheit": "mm",
+      "standard": 8,
+      "min": 3,
+      "max": 30
+    },
+    "spiel": {
+      "label": "Flankenspiel",
+      "einheit": "mm",
+      "art": "clearance",
+      "standard": 0.3,
+      "min": 0.1,
+      "max": 0.8,
+      "hinweis": "Gedruckte Räder brauchen mehr Flankenspiel als gefräste"
+    },
+    "bohrung": {
+      "label": "Bohrung (Welle)",
+      "einheit": "mm",
+      "standard": 5,
+      "min": 2,
+      "max": 12
+    }
+  },
+  "berechnet": {
+    "inv20": "tan(20) - radians(20)",
+    "a": "modul*(z1 + z2)/2",
+    "phi2": "180 + 180/z2",
+    "r1": "modul*z1/2",
+    "rb1": "r1*cos(20)",
+    "ra1": "r1 + modul",
+    "rf1": "r1 - 1.25*modul",
+    "psi1": "pi/(2*z1) - spiel/(4*r1)",
+    "ri1": "rf1 - 0.3*modul",
+    "p0_1": "max(rb1, rf1 + 0.05*modul)",
+    "p1_1": "p0_1 + 1*(ra1 - p0_1)/3",
+    "p2_1": "p0_1 + 2*(ra1 - p0_1)/3",
+    "p3_1": "ra1",
+    "t0_1": "degrees(psi1 + inv20 - (tan(acos(rb1/p0_1)) - radians(acos(rb1/p0_1))))",
+    "t1_1": "degrees(psi1 + inv20 - (tan(acos(rb1/p1_1)) - radians(acos(rb1/p1_1))))",
+    "t2_1": "degrees(psi1 + inv20 - (tan(acos(rb1/p2_1)) - radians(acos(rb1/p2_1))))",
+    "t3_1": "degrees(psi1 + inv20 - (tan(acos(rb1/p3_1)) - radians(acos(rb1/p3_1))))",
+    "r2": "modul*z2/2",
+    "rb2": "r2*cos(20)",
+    "ra2": "r2 + modul",
+    "rf2": "r2 - 1.25*modul",
+    "psi2": "pi/(2*z2) - spiel/(4*r2)",
+    "ri2": "rf2 - 0.3*modul",
+    "p0_2": "max(rb2, rf2 + 0.05*modul)",
+    "p1_2": "p0_2 + 1*(ra2 - p0_2)/3",
+    "p2_2": "p0_2 + 2*(ra2 - p0_2)/3",
+    "p3_2": "ra2",
+    "t0_2": "degrees(psi2 + inv20 - (tan(acos(rb2/p0_2)) - radians(acos(rb2/p0_2))))",
+    "t1_2": "degrees(psi2 + inv20 - (tan(acos(rb2/p1_2)) - radians(acos(rb2/p1_2))))",
+    "t2_2": "degrees(psi2 + inv20 - (tan(acos(rb2/p2_2)) - radians(acos(rb2/p2_2))))",
+    "t3_2": "degrees(psi2 + inv20 - (tan(acos(rb2/p3_2)) - radians(acos(rb2/p3_2))))"
+  },
+  "bedingungen": [
+    {
+      "expr": "{p}modul*({p}z1 - 2.5)/2 - {p}bohrung/2",
+      "min": 1.5,
+      "meldung": "Bohrung zu groß für Rad 1: unter dem Zahnfuß bleiben weniger als 1,5 mm Wand"
+    },
+    {
+      "expr": "{p}modul*({p}z2 - 2.5)/2 - {p}bohrung/2",
+      "min": 1.5,
+      "meldung": "Bohrung zu groß für Rad 2: unter dem Zahnfuß bleiben weniger als 1,5 mm Wand"
+    }
+  ],
+  "grenzen": {
+    "masse": "Modul 0,8–3 mm, 12–60 bzw. 12–90 Zähne (unter 12 Zähnen Unterschnitt), Zahnbreite 3–30 mm.",
+    "spiel": "Flankenspiel 0,1–0,8 mm, Achsabstand exakt m·(z1+z2)/2. Bohrung auf Welle mit Spieltest abstimmen.",
+    "bewegungsraum": "Beide Räder drehen um parallele Z-Achsen; Kopfkreise frei halten (Durchmesser m·(z+2)).",
+    "druckrichtung": "Flach drucken (Zahnbreite in Z): Flanken entstehen aus Umfängen, kein Stützmaterial.",
+    "material": "PLA für Vorführungen, PETG oder PA für Dauerbetrieb. Nur für kleine Drehmomente; keine Festigkeitsrechnung enthalten.",
+    "montage": [
+      "Wellen oder Achsstifte im Achsabstand m·(z1+z2)/2 fest einbauen.",
+      "Räder aufstecken und axial sichern.",
+      "Von Hand durchdrehen: kein Klemmen über eine volle Umdrehung von Rad 2."
+    ],
+    "fremdteile": [
+      {
+        "text": "Welle oder Achsstift, Ø Bohrung",
+        "anzahl": 2
+      }
+    ],
+    "fehlerbilder": [
+      "Klemmen an einer Stelle: Achsabstand zu klein oder Rad unrund (Elefantenfuß, Naht).",
+      "Rattern/Überspringen: Achsabstand zu groß oder Achsen biegen sich.",
+      "Zahnbruch: Modul zu klein für das Drehmoment."
+    ]
+  },
+  "faehigkeiten": [
+    {
+      "groesse": "Übersetzung",
+      "einheit": "Stück",
+      "min": 0.2,
+      "max": 7.5,
+      "text": "z2/z1 von 12/60 bis 90/12"
+    },
+    {
+      "groesse": "Modul",
+      "einheit": "mm",
+      "eingabe": "modul"
+    }
+  ],
+  "befehle": [
+    {
+      "op": "add_part",
+      "part": {
+        "id": "{p}rad1",
+        "label": "Zahnrad 1 (Antrieb)",
+        "features": [
+          {
+            "id": "kern",
+            "op": "cylinder",
+            "diameter": "=2*rf1 + 0.02",
+            "height": "=breite",
+            "at": [
+              "=x",
+              "=y",
+              "=z"
+            ]
+          },
+          {
+            "id": "zahn",
+            "op": "add_extrude",
+            "label": "Zahn (Evolvente)",
+            "distance": "=breite",
+            "sketch": {
+              "plane": {
+                "base": "XY",
+                "offset": "=z"
+              },
+              "entities": [
+                {
+                  "id": "l1",
+                  "type": "line",
+                  "p1": [
+                    "=x + ri1*cos(0 + -t0_1)",
+                    "=y + ri1*sin(0 + -t0_1)"
+                  ],
+                  "p2": [
+                    "=x + p0_1*cos(0 + -t0_1)",
+                    "=y + p0_1*sin(0 + -t0_1)"
+                  ]
+                },
+                {
+                  "id": "l2",
+                  "type": "line",
+                  "p1": [
+                    "=x + p0_1*cos(0 + -t0_1)",
+                    "=y + p0_1*sin(0 + -t0_1)"
+                  ],
+                  "p2": [
+                    "=x + p1_1*cos(0 + -t1_1)",
+                    "=y + p1_1*sin(0 + -t1_1)"
+                  ]
+                },
+                {
+                  "id": "l3",
+                  "type": "line",
+                  "p1": [
+                    "=x + p1_1*cos(0 + -t1_1)",
+                    "=y + p1_1*sin(0 + -t1_1)"
+                  ],
+                  "p2": [
+                    "=x + p2_1*cos(0 + -t2_1)",
+                    "=y + p2_1*sin(0 + -t2_1)"
+                  ]
+                },
+                {
+                  "id": "l4",
+                  "type": "line",
+                  "p1": [
+                    "=x + p2_1*cos(0 + -t2_1)",
+                    "=y + p2_1*sin(0 + -t2_1)"
+                  ],
+                  "p2": [
+                    "=x + p3_1*cos(0 + -t3_1)",
+                    "=y + p3_1*sin(0 + -t3_1)"
+                  ]
+                },
+                {
+                  "id": "l5",
+                  "type": "line",
+                  "p1": [
+                    "=x + p3_1*cos(0 + -t3_1)",
+                    "=y + p3_1*sin(0 + -t3_1)"
+                  ],
+                  "p2": [
+                    "=x + p3_1*cos(0 + t3_1)",
+                    "=y + p3_1*sin(0 + t3_1)"
+                  ]
+                },
+                {
+                  "id": "l6",
+                  "type": "line",
+                  "p1": [
+                    "=x + p3_1*cos(0 + t3_1)",
+                    "=y + p3_1*sin(0 + t3_1)"
+                  ],
+                  "p2": [
+                    "=x + p2_1*cos(0 + t2_1)",
+                    "=y + p2_1*sin(0 + t2_1)"
+                  ]
+                },
+                {
+                  "id": "l7",
+                  "type": "line",
+                  "p1": [
+                    "=x + p2_1*cos(0 + t2_1)",
+                    "=y + p2_1*sin(0 + t2_1)"
+                  ],
+                  "p2": [
+                    "=x + p1_1*cos(0 + t1_1)",
+                    "=y + p1_1*sin(0 + t1_1)"
+                  ]
+                },
+                {
+                  "id": "l8",
+                  "type": "line",
+                  "p1": [
+                    "=x + p1_1*cos(0 + t1_1)",
+                    "=y + p1_1*sin(0 + t1_1)"
+                  ],
+                  "p2": [
+                    "=x + p0_1*cos(0 + t0_1)",
+                    "=y + p0_1*sin(0 + t0_1)"
+                  ]
+                },
+                {
+                  "id": "l9",
+                  "type": "line",
+                  "p1": [
+                    "=x + p0_1*cos(0 + t0_1)",
+                    "=y + p0_1*sin(0 + t0_1)"
+                  ],
+                  "p2": [
+                    "=x + ri1*cos(0 + t0_1)",
+                    "=y + ri1*sin(0 + t0_1)"
+                  ]
+                },
+                {
+                  "id": "l10",
+                  "type": "line",
+                  "p1": [
+                    "=x + ri1*cos(0 + t0_1)",
+                    "=y + ri1*sin(0 + t0_1)"
+                  ],
+                  "p2": [
+                    "=x + ri1*cos(0 + -t0_1)",
+                    "=y + ri1*sin(0 + -t0_1)"
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "id": "zaehne",
+            "op": "pattern",
+            "kind": "circular",
+            "features": [
+              "zahn"
+            ],
+            "count": "=z1",
+            "axis": "Z",
+            "center": [
+              "=x",
+              "=y",
+              "=z"
+            ]
+          },
+          {
+            "id": "bohrung",
+            "op": "hole",
+            "diameter": "=bohrung",
+            "at": [
+              "=x",
+              "=y",
+              "=z + breite"
+            ],
+            "direction": "-Z",
+            "through": true
+          }
+        ]
+      }
+    },
+    {
+      "op": "add_part",
+      "part": {
+        "id": "{p}rad2",
+        "label": "Zahnrad 2",
+        "features": [
+          {
+            "id": "kern",
+            "op": "cylinder",
+            "diameter": "=2*rf2 + 0.02",
+            "height": "=breite",
+            "at": [
+              "=x + a",
+              "=y",
+              "=z"
+            ]
+          },
+          {
+            "id": "zahn",
+            "op": "add_extrude",
+            "label": "Zahn (Evolvente)",
+            "distance": "=breite",
+            "sketch": {
+              "plane": {
+                "base": "XY",
+                "offset": "=z"
+              },
+              "entities": [
+                {
+                  "id": "l1",
+                  "type": "line",
+                  "p1": [
+                    "=x + a + ri2*cos(phi2 + -t0_2)",
+                    "=y + ri2*sin(phi2 + -t0_2)"
+                  ],
+                  "p2": [
+                    "=x + a + p0_2*cos(phi2 + -t0_2)",
+                    "=y + p0_2*sin(phi2 + -t0_2)"
+                  ]
+                },
+                {
+                  "id": "l2",
+                  "type": "line",
+                  "p1": [
+                    "=x + a + p0_2*cos(phi2 + -t0_2)",
+                    "=y + p0_2*sin(phi2 + -t0_2)"
+                  ],
+                  "p2": [
+                    "=x + a + p1_2*cos(phi2 + -t1_2)",
+                    "=y + p1_2*sin(phi2 + -t1_2)"
+                  ]
+                },
+                {
+                  "id": "l3",
+                  "type": "line",
+                  "p1": [
+                    "=x + a + p1_2*cos(phi2 + -t1_2)",
+                    "=y + p1_2*sin(phi2 + -t1_2)"
+                  ],
+                  "p2": [
+                    "=x + a + p2_2*cos(phi2 + -t2_2)",
+                    "=y + p2_2*sin(phi2 + -t2_2)"
+                  ]
+                },
+                {
+                  "id": "l4",
+                  "type": "line",
+                  "p1": [
+                    "=x + a + p2_2*cos(phi2 + -t2_2)",
+                    "=y + p2_2*sin(phi2 + -t2_2)"
+                  ],
+                  "p2": [
+                    "=x + a + p3_2*cos(phi2 + -t3_2)",
+                    "=y + p3_2*sin(phi2 + -t3_2)"
+                  ]
+                },
+                {
+                  "id": "l5",
+                  "type": "line",
+                  "p1": [
+                    "=x + a + p3_2*cos(phi2 + -t3_2)",
+                    "=y + p3_2*sin(phi2 + -t3_2)"
+                  ],
+                  "p2": [
+                    "=x + a + p3_2*cos(phi2 + t3_2)",
+                    "=y + p3_2*sin(phi2 + t3_2)"
+                  ]
+                },
+                {
+                  "id": "l6",
+                  "type": "line",
+                  "p1": [
+                    "=x + a + p3_2*cos(phi2 + t3_2)",
+                    "=y + p3_2*sin(phi2 + t3_2)"
+                  ],
+                  "p2": [
+                    "=x + a + p2_2*cos(phi2 + t2_2)",
+                    "=y + p2_2*sin(phi2 + t2_2)"
+                  ]
+                },
+                {
+                  "id": "l7",
+                  "type": "line",
+                  "p1": [
+                    "=x + a + p2_2*cos(phi2 + t2_2)",
+                    "=y + p2_2*sin(phi2 + t2_2)"
+                  ],
+                  "p2": [
+                    "=x + a + p1_2*cos(phi2 + t1_2)",
+                    "=y + p1_2*sin(phi2 + t1_2)"
+                  ]
+                },
+                {
+                  "id": "l8",
+                  "type": "line",
+                  "p1": [
+                    "=x + a + p1_2*cos(phi2 + t1_2)",
+                    "=y + p1_2*sin(phi2 + t1_2)"
+                  ],
+                  "p2": [
+                    "=x + a + p0_2*cos(phi2 + t0_2)",
+                    "=y + p0_2*sin(phi2 + t0_2)"
+                  ]
+                },
+                {
+                  "id": "l9",
+                  "type": "line",
+                  "p1": [
+                    "=x + a + p0_2*cos(phi2 + t0_2)",
+                    "=y + p0_2*sin(phi2 + t0_2)"
+                  ],
+                  "p2": [
+                    "=x + a + ri2*cos(phi2 + t0_2)",
+                    "=y + ri2*sin(phi2 + t0_2)"
+                  ]
+                },
+                {
+                  "id": "l10",
+                  "type": "line",
+                  "p1": [
+                    "=x + a + ri2*cos(phi2 + t0_2)",
+                    "=y + ri2*sin(phi2 + t0_2)"
+                  ],
+                  "p2": [
+                    "=x + a + ri2*cos(phi2 + -t0_2)",
+                    "=y + ri2*sin(phi2 + -t0_2)"
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "id": "zaehne",
+            "op": "pattern",
+            "kind": "circular",
+            "features": [
+              "zahn"
+            ],
+            "count": "=z2",
+            "axis": "Z",
+            "center": [
+              "=x + a",
+              "=y",
+              "=z"
+            ]
+          },
+          {
+            "id": "bohrung",
+            "op": "hole",
+            "diameter": "=bohrung",
+            "at": [
+              "=x + a",
+              "=y",
+              "=z + breite"
+            ],
+            "direction": "-Z",
+            "through": true
+          }
+        ]
+      }
+    },
+    {
+      "op": "set_assembly_item",
+      "kind": "joint",
+      "item": {
+        "id": "{p}welle1",
+        "label": "Welle Rad 1",
+        "type": "revolute",
+        "child": "{p}rad1",
+        "origin": [
+          "=x",
+          "=y",
+          "=z"
+        ],
+        "axis": "Z"
+      }
+    },
+    {
+      "op": "set_assembly_item",
+      "kind": "joint",
+      "item": {
+        "id": "{p}welle2",
+        "label": "Welle Rad 2",
+        "type": "revolute",
+        "child": "{p}rad2",
+        "origin": [
+          "=x + a",
+          "=y",
+          "=z"
+        ],
+        "axis": "Z",
+        "coupled": {
+          "joint": "{p}welle1",
+          "ratio": "=-z1/z2"
+        }
+      }
+    },
+    {
+      "op": "set_assembly_item",
+      "kind": "motion",
+      "item": {
+        "id": "{p}drehen",
+        "label": "Rad 1 dreht eine Umdrehung",
+        "joint": "{p}welle1",
+        "start": 0,
+        "end": 360,
+        "steps": 120
+      }
+    }
+  ],
+  "pruefungen": [
+    {
+      "id": "{p}eingriff",
+      "label": "Zähne kämmen ohne Kollision (eine Zahnteilung)",
+      "type": "kollisionsfrei",
+      "gelenk": "{p}welle1",
+      "von": 0,
+      "bis": "=360/z1",
+      "schritte": 16
+    },
+    {
+      "id": "{p}spiel",
+      "label": "Flankenspiel vorhanden",
+      "type": "abstand",
+      "a": "{p}rad1",
+      "b": "{p}rad2",
+      "min": "=spiel*0.15"
+    }
+  ],
+  "testfaelle": [
+    {
+      "name": "kleines Ritzel 12:40, Modul 1",
+      "eingaben": {
+        "modul": 1,
+        "z1": 12,
+        "z2": 40,
+        "breite": 5,
+        "spiel": 0.25,
+        "bohrung": 3
+      }
+    },
+    {
+      "name": "1:1, Modul 2",
+      "eingaben": {
+        "modul": 2,
+        "z1": 20,
+        "z2": 20,
+        "breite": 6,
+        "spiel": 0.4,
+        "bohrung": 6
+      }
+    },
+    {
+      "name": "zu wenig Zähne",
+      "eingaben": {
+        "z1": 9
+      },
+      "erwartet": "ungueltig",
+      "meldung_enthaelt": "Einsatzgrenzen"
+    },
+    {
+      "name": "Bohrung zu groß",
+      "eingaben": {
+        "modul": 1,
+        "z1": 12,
+        "bohrung": 10
+      },
+      "erwartet": "ungueltig",
+      "meldung_enthaelt": "Bohrung zu groß"
+    }
+  ],
+  "versuche": [
+    {
+      "name": "Leichtlauf",
+      "messgroesse": "Klemmstellen über eine Umdrehung von Rad 2",
+      "einheit": "Anzahl",
+      "ziel_max": 0,
+      "methode": "Räder auf Achsen im Achsabstand montieren und langsam von Hand drehen."
+    },
+    {
+      "name": "Flankenspiel",
+      "messgroesse": "Verdrehspiel an Rad 2 bei festgehaltenem Rad 1",
+      "einheit": "°",
+      "methode": "Rad 1 festhalten, Rad 2 hin und her drehen, Winkel mit Zeiger und Skala ablesen."
+    }
+  ],
+  "dauertest": {
+    "groesse": "Umdrehungen Rad 1",
+    "ziel": 10000
+  },
+  "doku": "Modul, Zähnezahlen, Breite, Flankenspiel und Bohrung wählen. Rad 1 liegt mit der Achse im Einsatzpunkt, Rad 2 im Achsabstand in +X. Im Prüfstand dreht Rad 1 eine Zahnteilung; die Kopplung dreht Rad 2 mit −z1/z2. Für Lasten über Handbetrieb Festigkeit gesondert prüfen."
+}

@@ -253,3 +253,43 @@ Annehmen, Einstellungen, Sperren, Profile und Druckstart sind nicht darunter.
 - Werkzeug `datenbank` (Geisto): liefert höchstens 15 kompakte Einträge mit `anzahl` vorn. Eine Suche ohne Treffer liefert eine leere Liste.
 - Lokaler Endpunkt: Umleitungen werden nicht verfolgt, ein Port, der keine Zahl ist, wird abgewiesen.
 - Profilnamen der Engine sind die Dateinamen (z. B. `Bambu Support For PA PET @BBL A1`); der Anzeigename mit „/“ steht in `label`.
+
+## Version 0.6: Lösungen zuerst, Werkzeuge nur als Vorschlag
+
+Arbeitsweise für Agenten (MCP-Werkzeuge in Klammern):
+1. **Erst suchen:** `loesungen_suchen` mit der Funktion in Worten und Zahlen mit Einheit. Passende Lösung mit
+   `loesung` ansehen (Grenzen, Nachweise, Versuche).
+2. **Planen:** `loesung_planen` liefert Annahmen mit Herkunft, Befehle, Prüfungen und Bedingungen. Agenten bekommen
+   die Parameter ungesperrt, gesperrt setzt nur der Mensch ein.
+3. **Vorschlagen:** `loesung_vorschlagen` legt den Einsatz als Vorschlag an. Die Prüfungen liegen als Beleg bei,
+   dauerhaft übernimmt sie der Mensch („Prüfungen übernehmen“).
+4. **Nur wenn nichts passt:** `werkzeug_vorschlagen` mit einem vollständigen Rezept (Format `komba-loesung`).
+   - Eingaben brauchen Grenzen.
+   - Testfälle brauchen mindestens einen weiteren gültigen und einen ungültigen Fall.
+   - Doku und Prüfungen sind Pflicht.
+   - Der Selbsttest läuft sofort, `werkzeug_status` zeigt das Ergebnis.
+   - Freigeben oder ablehnen darf nur der Mensch.
+5. **Auswirkung** vor Maßänderungen: `auswirkung` mit Parameter und Delta zeigt Teile, Nachbarn und Prüfungen.
+6. `loesungen_im_projekt` zeigt Einsätze, den Zustand ihrer Teile und den Nachweisstand. `kennzahlen` liefert
+   Praxis- und Softwarekennzahlen.
+
+Verboten bleiben wie bisher: Nachweise eintragen, Werkzeuge freigeben, Einsetzen ohne Vorschlag und
+MakerWorld-Video speichern. Diese Endpunkte sind nur über die Oberfläche erreichbar.
+
+HTTP: `GET /api/loesungen`, `/api/loesungen/detail`, `/api/loesungen/projekt`, `/api/loesungen/vorschlaege`,
+`/api/kennzahlen`, `POST /api/loesungen/plan`, `/api/loesungen/vorschlag`, `/api/loesungen/pruefen`,
+`/api/loesungen/werkzeug`, `/api/auswirkung`, `/api/kennzahlen/benchmark`; `POST /api/report?gruendlich=true`
+belegt Bewegungswege lückenlos. Export-Formate `paket` und `makerworld`.
+
+## MakerWorld: Aufträge für Agenten
+
+- **Lesen (alle Rollen):** `GET /api/mw` (Radar, Trends, Lücken, Wettbewerbe), `GET /api/mw/ideen`, `GET /api/mw/auftraege`,
+  `GET /api/mw/entwurf/{id}`, `GET /api/mw/modelle`. MCP: `mw_radar`, `mw_ideen`, `mw_auftraege`, `mw_entwurf`.
+- **Vorschlagen:** `POST /api/mw/idee` (MCP `mw_idee_vorschlagen`). Status bleibt „idee“; freigeben kann nur der Mensch.
+- **Bearbeiten:** Aufträge mit Status `wartet_auf_agent` haben im Projektordner `AUFTRAG.md`. Arbeite dort nur über Vorschläge.
+  Melde dich über `POST /api/mw/auftraege/{id}/bericht` (MCP `mw_bericht`):
+  - `fortschritt` mit Text
+  - `blocker` mit Grund. Nur wenn ein fehlendes Maß die Funktion unmöglich macht; sonst Annahmen dokumentieren.
+  - `fertig`: Factory baut dann das Paket der aktuellen Revision.
+- **Verboten (403):** Quellen, Beobachtungen, Wettbewerbe, Modelle, Messungen, Erträge, Einstellungen, Freigabe, Stopp,
+  „gedruckt und geprüft“, „veröffentlicht“. Factory lädt nichts hoch und meldet sich nirgends an.

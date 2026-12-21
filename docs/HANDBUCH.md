@@ -310,3 +310,121 @@ Geisto kann pro Runde Folgendes tun:
 - **Chat.** Nummerierte Listen und Überschriften des Modells werden sauber dargestellt. Abbrechen stoppt auch laufende Werkzeugaufrufe. Erledigte Vorschläge im Verlauf sind als erledigt markiert.
 - **Start.** Die Startseite hat das Aussehen des Leitstands. Die Profilliste der Engine wird im Hintergrund vorgeladen, damit „Drucken“ und „Datenbank“ sofort öffnen.
 - **Seitenleiste.** Alle fünf Reiter bleiben auch im kleinen Fenster sichtbar.
+
+## Version 0.6: Lösungen mit Praxisnachweis, Mehr Platz, Projektpaket, MakerWorld
+
+**Lösungen** (oben im Bereich Baugruppe „Lösungen“, oder Befehlspalette): geprüfte Mechanismen nach Funktion suchen,
+z. B. „Deckel bei 110 Grad offen halten“. Zahlen mit Einheit in der Suche werden mit den Einsatzgrenzen verglichen
+(grün: passt, rot: nur innerhalb des genannten Bereichs).
+- Mitgeliefert: Scharnier mit Offenhalter, Stirnradpaar (Evolvente), Schiebeführung, Lageraufnahme, Platinenhalter
+  und Schnappverschluss.
+- Im Detail stehen Eingaben mit Herkunft (Aufgabe, Erfahrung aus Ihren Messreihen, Standard, Eingabe). Dazu kommen
+  Rückfragen, Einsatzgrenzen (Maße, Spiel, Bewegungsraum, Druckrichtung, Material, Montage, Zukaufteile, bekannte
+  Fehlerbilder), Versuche mit messbarem Ziel und die Nachweisleiter (digital gebaut → Bewegung geprüft → gedruckt →
+  Dauertest).
+- **Plan prüfen** zeigt, was eingesetzt wird. **Einsetzen** setzt alles in einem Schritt ein: Teile, gesperrte
+  Parameter, Prüfungen und harte Bedingungen. Ein Schritt zurück nimmt alles wieder heraus.
+- **Selbsttest** baut alle Testfälle (gültige und ungültige) und belegt den Bewegungsweg lückenlos.
+- Reiter **Im Projekt**: Zustand der eingesetzten Teile (unverändert/verändert) und Nachweis eintragen.
+  - Ein Fehlschlag braucht ein Fehlerbild und bleibt immer sichtbar.
+  - Die Druckbedingungen kommen aus dem Druckauftrag.
+  - Ein veränderter Einsatz gilt als Variante und muss sich neu bewähren.
+- Reiter **Werkzeuge**: von der KI vorgeschlagene neue Lösungen mit Selbsttest, Vorschau, Eingaben und Doku.
+  Dauerhaft werden sie nur mit **Freigeben**. Versionen sind unveränderlich, und eingesetzte Teile bleiben gültig.
+- Reiter **Kennzahlen**:
+  - Praxiswerte: Erstdruck-Erfolg, Zeit bis zur Funktion, Abweichung, Eingriffe, Materialverlust.
+  - Software je Version: Rechenzeit, Wiederverwendung und Benchmark.
+  - Regressionen: ein Benchmark, der vorher bestand, scheitert jetzt.
+
+**Mehr Platz** (Bereich Prüfen): Teil wählen (oder vorher anklicken), dann das Maß und „ändern um“ (z. B. 2 mm).
+Angezeigt werden abhängige Maße, Teile vorher/nachher, Abstände zu Nachbarteilen mit Folge
+(„berührt“, „Spalt kleiner“) und Prüfungen/Anforderungen vorher → nachher. Erst **Übernehmen** ändert das Modell
+(ein Schritt, rückgängig machbar). Gesperrte Maße werden genannt, nicht geändert.
+
+**Export → Projektpaket:** MONTAGE.md (Teile, Zukaufteile mit Maßen des Einsatzes, Schritte, bewegliche
+Verbindungen, Versuche nach dem Druck) und PRUEFBERICHT.md (offene Punkte als Checkliste, alle Prüfungen,
+eingesetzte Lösungen mit Nachweisstand und Fehlschlägen).
+
+**Export → MakerWorld:**
+- `makerworld.3mf`: alle Druckteile in Drucklage. Titel und Beschreibung stehen in den 3MF-Metadaten.
+  - Das Titelbild liegt als Vorschaubild bei.
+  - Je Teil gilt ein generisches Druckprofil (0,4-mm-Düse) mit Schichthöhe, Wänden, Füllung und Stützen.
+  - Funktionsteile bekommen 0,16 mm Schicht, 3 Wände und 25 % Füllung.
+  - Bambu Studio und Orca legen diese Werte auf das gewählte Profil.
+- `MAKERWORLD.txt` enthält:
+  - Titel auf Englisch und Deutsch, je höchstens 50 Zeichen.
+  - Beschreibung auf Englisch und Deutsch. Behauptet wird nur, was Prüfungen und Nachweise belegen.
+  - 50 Tags, die wichtigsten zuerst.
+  - Die passenden Drucker (nach Bauraum).
+  - Eine Checkliste „Vor dem Veröffentlichen“.
+- `titelbild.png`.
+- **Funktionsvideo:** Reiter Bewegung → Bewegungsweg prüfen → **● Video aufnehmen** (6–20 s). Die Ansicht zeigt
+  den Mechanismus über den ganzen Weg und dreht sich dabei leicht. Aufgenommen wird in 1920 × 1080, ohne Achsen
+  und Würfel, als MP4 (sonst WebM). Das Video liegt neben dem MakerWorld-Paket.
+- **MakerWorld im Browser öffnen** öffnet nur die Seite. Anmelden, Hochladen und Bilder einfügen machen Sie selbst.
+  MakerWorld bietet keine öffentliche Upload-Schnittstelle, und die App meldet sich nie in Ihrem Namen an.
+- Für ein **Druckprofil auf MakerWorld**: makerworld.3mf in Bambu Studio öffnen, Drucker und Generic-Filament
+  wählen, einmal slicen, als Projekt speichern und hochladen.
+
+## MakerWorld-Bereich (oben „MakerWorld“, auch auf der Startseite)
+
+Ein Bereich mit sechs Reitern. Alles bleibt lokal: Factory meldet sich nirgends an, ruft keine Seiten ab und lädt nichts hoch.
+
+- **Radar.** Quellen mit optionalem Zeitplan (Stunden). Solange die App läuft, meldet sie fällige Quellen. „Öffnen“ zeigt
+  die Quelle im Browser; was du siehst, trägst du als **Beobachtung** ein: Quelle, Zeitpunkt mit Zeitzone, Erfassungsart
+  (manuell, Link mit übernommenem Text, Screenshot, CSV), Zahlen und Lücken/Wünsche.
+  - Ein **Trend** entsteht erst aus zwei datierten Beobachtungen derselben Seite. Eine einzelne Gesamtzahl ist kein
+    Wachstum. Leere Felder bleiben „unbekannt“, nie 0.
+  - **Lücken** werden über alle Beobachtungen gezählt.
+  - **Wettbewerbe** mit Thema, Quelle, Frist samt Zeitzone, Bedingungen und Preisen. Der Status ist „machbar“,
+    „knapp“, „unklar“ oder „abgelaufen“. Er rechnet Zeit für Druck, Test, Fotos und Reserve ein
+    (Einstellungen). Regeln älter als 3 Tage erinnern an eine erneute Prüfung vor dem Upload.
+  - „Testdaten laden“ legt gekennzeichnete Beispieldaten an.
+- **Ideenliste.** „10 Ideen vorschlagen“ arbeitet ohne KI. Es verbindet Lücken und Wettbewerbe aus dem Radar mit den geprüften
+  Mechanismen der Lösungsbibliothek.
+  - Jede Idee nennt Problem, Zielgruppe, Nutzen, Abgrenzung, FDM-Aufwand, Kaufteile, Quellen und Mechanismus.
+  - Bewertet wird nach Nutzen, Eigenständigkeit, Nachfrage und Druckbarkeit (1–5, je mit Begründung, änderbar).
+    Sortieren geht nach jedem Kriterium und nach Frist.
+  - Nahezu gleiche Ideen werden nicht doppelt vorgeschlagen; ähnliche sind markiert.
+  - Auswählen und **„Zur Konstruktion freigeben“** legt genau einen Auftrag je Idee an.
+- **Aufträge.** Eine Warteschlange arbeitet Auftrag für Auftrag ab, mit Fortschritt und Schrittprotokoll.
+  - Jeder Auftrag bekommt einen **neuen Projektordner** (Standard: `Dokumente\KOMBA Factory\MakerWorld`); nichts wird
+    überschrieben.
+  - Mit Mechanismus aus der Bibliothek: Lösung einsetzen (Annahmen werden dokumentiert), prüfen, Paket bauen.
+  - Ohne Mechanismus: Briefing `AUFTRAG.md` für Claude/Codex. Der Agent meldet Fortschritt, Blocker oder „fertig“.
+  - „Stoppen“ wirkt nach dem laufenden Schritt, „Fortsetzen“ macht weiter. Ein blockierter Auftrag hält die anderen
+    nicht auf. Ein beim Beenden unterbrochener Auftrag wird beim nächsten Start wieder eingereiht.
+  - Status: freigegeben, in Konstruktion, wartet auf Agent, blockiert, gestoppt, Paket bereit, **gedruckt und geprüft**,
+    **veröffentlicht**. Die letzten beiden setzt nur du, mit Beleg.
+- **Entwürfe.** Der lokale Entwurf je Auftrag:
+  - Felder mit Kopierknopf: Titel, Beschreibung DE/EN, Tag-Auswahl im Limit, 50 Tag-Kandidaten, Kategorie- und
+    Lizenzvorschlag zur Prüfung
+  - Dateizuordnung und Revisionsprüfung (Text, Druckdatei, Demo und CAD aus derselben Revision)
+  - Wettbewerbsstatus, Upload-Schritte und Knopf „Creator Center im Browser öffnen“
+- **Meine Modelle.** Modell-URL oder -ID mit Projekt und Revision verknüpfen. Messungen gehen von Hand oder per CSV
+  (`zeitpunkt;modell;ansichten;downloads;drucke;…`, leere Zellen = unbekannt).
+  - **Fenster 7 und 30 Tage ab Veröffentlichung**: gemessen, interpoliert (markiert) oder unvollständig.
+  - Hinweise bei wenig Daten und verzerrenden Ereignissen (z. B. Wettbewerb).
+  - Empfehlungen nennen ihren Datengrund und sagen „Verdacht“, wo keine Ursache belegt ist. Wünsche und wiederkehrende
+    Probleme aus Rückmeldungen werden zu Vorschlägen (Variante, neue Revision).
+  - Erträge getrennt nach Punkten, Exclusive Points, Wettbewerbspreis, Gutschein, Auszahlung. Keine Prognose.
+- **Einstellungen.** Drucker, Düse und Material für das Druckprofil (generische Bambu-Systemprofile), Tag-Limit
+  (Standard 10, als unbestätigt markiert), Zeiten für Test/Fotos/Reserve, Auftragsordner, Hinweise an/aus.
+
+### Das MakerWorld-Paket (Export „MakerWorld-Paket“ oder automatisch je Auftrag)
+
+Ein Ordner `exports/<Revision>` und dasselbe als `<Produkt>_<Revision>_makerworld.zip`:
+
+| Datei | Inhalt |
+|---|---|
+| `<Produkt>_<Drucker>_<Düse>_<Material>.3mf` | Von deiner installierten **Bambu-Studio-Engine geschnittene Projekt-3MF** mit generischem Systemprofil (z. B. X2D, 0.4, Generic PETG). Platte passend zum Material, Stützen nur wo die Überhangprüfung sie verlangt, Teile nach Namen. Gegenprobe: dieselbe Engine öffnet die Datei erneut und schneidet sie. Zeit und Material stammen nur aus diesem Slice. |
+| `geometrie_makerworld.3mf` | Geometrie mit Einstellungen je Teil, Titel und Vorschaubild. Ohne Engine ist sie der Ersatz, und die Texte sagen „Druckprofil/Slice offen“. |
+| `MakerWorld.txt` | Revision, Druckprofil mit Slicer-Schätzung und Warnungen, Kategorie und Lizenz (Vorschlag), Tag-Auswahl im Limit, Titel EN/DE (≤ 50 Zeichen), Beschreibung EN/DE, 50 Tag-Kandidaten, Dateien, offene Punkte |
+| `demo.gif` | **CAD-Demo** derselben Revision: kurze Drehung, dann langsames Betätigen hin und zurück. Liegen bewegte Teile innen, zeigt sie automatisch einen Schnitt. Lange, schlanke Produkte werden hingelegt. |
+| `funktion.mp4` | Optional, in der App unter Bewegung → „Video aufnehmen“ (1920 × 1080). Es wird ins Paket, Manifest und ZIP derselben Revision aufgenommen. |
+| `CHECKLISTE.md` | Erster vollständiger Druck, Funktionsprüfung, Fotomotive, Zuordnung der Upload-Felder |
+| `MONTAGE.md`, `PRUEFBERICHT.md` | Montage mit Kaufteil-Maßen, ehrlicher Prüfstand |
+| `factory-projekt.zip`, STL, STEP | Editierbares Projekt und Modelldateien |
+| `manifest_makerworld.json` | Revision, SHA-256 je Datei, Konsistenzprüfung |
+
+Es gilt immer: CAD geprüft ≠ geslict ≠ gedruckt ≠ funktional geprüft. Die App behauptet nur, was belegt ist.

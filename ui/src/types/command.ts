@@ -1078,6 +1078,17 @@ export type Kind3 = "zug" | "biegung" | "schub" | "druck";
  */
 export type Axis4 = "X" | "Y" | "Z";
 export type Note = string;
+export type Loesung = string;
+export type Version1 = number;
+/**
+ * Inhalt des Rezepts (gekürzter SHA-256)
+ */
+export type Hash = string;
+export type Praefix = string;
+/**
+ * Schritte des Teils beim Einsetzen; weicht es ab, ist das Teil verändert
+ */
+export type TeilHash = string;
 export type Op18 = "update_part";
 export type Id24 = string;
 export type Label17 = string | null;
@@ -2004,6 +2015,10 @@ export interface Part {
   branches?: Branches;
   branch_label?: BranchLabel;
   loads?: Loads;
+  /**
+   * Herkunft aus der Lösungsbibliothek
+   */
+  quelle?: SolutionRef | null;
 }
 export interface Pose {
   rotation?: Rotation;
@@ -2328,6 +2343,21 @@ export interface Load {
   kind?: Kind3;
   axis: Axis4;
   note?: Note;
+}
+/**
+ * Herkunft aus der Lösungsbibliothek: welches Rezept in welcher Version mit welchen Eingaben dieses Teil erzeugt hat.
+ * Nachweise (gedruckt, Dauertest) gelten nur, solange das Teil unverändert dieser Herkunft entspricht.
+ */
+export interface SolutionRef {
+  loesung: Loesung;
+  version: Version1;
+  hash: Hash;
+  praefix: Praefix;
+  eingaben?: Eingaben;
+  teil_hash: TeilHash;
+}
+export interface Eingaben {
+  [k: string]: number;
 }
 export interface UpdatePart {
   op: Op18;

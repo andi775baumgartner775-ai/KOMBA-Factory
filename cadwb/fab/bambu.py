@@ -428,14 +428,16 @@ def _kill_tree(pid: int) -> None:
             pass
 
 
-def run_slice(engine: Engine, work: Path, stls: list[Path], machine: Profile, process: Profile, filament: Profile,
-              timeout: float = DEFAULT_TIMEOUT, cancel: Any = None) -> dict[str, Any]:
+def run_slice(engine: Engine, work: Path, stls: list[Path], machine: Profile | None, process: Profile | None, filament: Profile | None,
+              timeout: float = DEFAULT_TIMEOUT, cancel: Any = None, arrange: bool = False) -> dict[str, Any]:
     """Startet die Engine im Hintergrund (kein Fenster), wartet mit Zeitlimit, liest nur lokale Ausgaben."""
     work.mkdir(parents=True, exist_ok=True)
     out = work / "out"
     out.mkdir(exist_ok=True)
     files = {}
     for p in (machine, process, filament):
+        if p is None:   # Projekt-3MF mit eingebetteten Einstellungen erneut schneiden (Gegenprobe)
+            continue
         # Dateiname = Profilname: die Engine prüft die Kompatibilität über Namen.
         f = work / f"{p.name}.json"
         d = dict(p.data)
@@ -443,8 +445,8 @@ def run_slice(engine: Engine, work: Path, stls: list[Path], machine: Profile, pr
         f.write_text(json.dumps(d, ensure_ascii=False, indent=1), "utf-8")
         files[p.kind] = f
     args = [str(engine.exe), "--slice", "0", "--outputdir", str(out), "--export-3mf", "plate.gcode.3mf",
-            "--load-settings", f"{files['machine']};{files['process']}", "--load-filaments", str(files["filament"]),
-            *[str(s) for s in stls]]
+            *(["--load-settings", f"{files['machine']};{files['process']}", "--load-filaments", str(files["filament"])] if files else []),
+            *(["--arrange", "1"] if arrange else []), *[str(s) for s in stls]]
     t0 = time.monotonic()
     log = (work / "engine.log").open("wb")
     flags = 0x08000000 | 0x00000200 if sys.platform == "win32" else 0  # CREATE_NO_WINDOW | NEW_PROCESS_GROUP
