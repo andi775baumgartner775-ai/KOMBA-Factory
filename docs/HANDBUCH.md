@@ -301,3 +301,12 @@ Geisto kann pro Runde Folgendes tun:
 - Vorschläge anlegen
 
 Übernehmen kannst nur du, über „Vorschlag … ansehen“.
+
+## Version 0.5.1: Feinschliff nach Durchsicht und Installationstest
+
+- **Prüfstand zeigt alles.** Er spielt jetzt auch die Grundprüfungen ab (Körper, Anforderungen, Kollision, Wandstärken, Druckraum), nicht nur eigene Prüfungen. „Offen“ heißt: nicht automatisch prüfbar oder eine Angabe fehlt.
+- **Vorschlag in der Kopfzeile.** Reicht ein Agent etwas ein, erscheint oben „1 Vorschlag offen“. Ein Klick wählt ihn und holt Vergleich und „Übernehmen“ ins Bild. Übernehmen kannst weiterhin nur du.
+- **Druckdatenbank.** Jeder Drucker steht einmal in der Liste, mit allen Düsenprofilen. Engine-Filamente werden über die Freigabeliste des Profils dem Drucker zugeordnet. Gibt es ein Profil schon mit anderen Werten, sagt die App das und bietet „Vorhandenes Profil ersetzen“ an.
+- **Chat.** Nummerierte Listen und Überschriften des Modells werden sauber dargestellt. Abbrechen stoppt auch laufende Werkzeugaufrufe. Erledigte Vorschläge im Verlauf sind als erledigt markiert.
+- **Start.** Die Startseite hat das Aussehen des Leitstands. Die Profilliste der Engine wird im Hintergrund vorgeladen, damit „Drucken“ und „Datenbank“ sofort öffnen.
+- **Seitenleiste.** Alle fünf Reiter bleiben auch im kleinen Fenster sichtbar.

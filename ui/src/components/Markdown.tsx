@@ -53,7 +53,7 @@ export function Markdown(props: { text: string }) {
       continue;
     }
     if (!l.trim()) { i++; continue; }
-    const h = /^(#{1,6})\s+(.*)$/.exec(l);
+    const h = /^(#{1,6})\s+([\s\S]*)$/.exec(l);
     if (h) { blocks.push(<div key={k++} className={`md-h md-h${Math.min(3, h[1].length)}`}>{inline(h[2])}</div>); i++; continue; }
     if (l.includes("|") && i + 1 < lines.length && RULE_ROW.test(lines[i + 1])) {
       const head = cells(l);
@@ -66,14 +66,23 @@ export function Markdown(props: { text: string }) {
     }
     if (ITEM.test(l)) {
       const ordered = /^\s*\d/.test(l);
+      const first = ordered ? parseInt(l.trim(), 10) || 1 : 1;
       const items: string[] = [];
-      while (i < lines.length && ITEM.test(lines[i])) items.push(ITEM.exec(lines[i++])![3]);
-      const L = ordered ? "ol" : "ul";
-      blocks.push(<L key={k++} className="md-list">{items.map((it, j) => <li key={j}>{inline(it)}</li>)}</L>);
+      while (i < lines.length) {
+        if (ITEM.test(lines[i])) { items.push(ITEM.exec(lines[i++])![3]); continue; }
+        // Leerzeilen zwischen Punkten gehören zur selben Liste ("1. …", Leerzeile, "2. …")
+        let j = i;
+        while (j < lines.length && !lines[j].trim()) j++;
+        if (j > i && j < lines.length && ITEM.test(lines[j]) && /^\s*\d/.test(lines[j]) === ordered) { i = j; continue; }
+        break;
+      }
+      blocks.push(ordered ? <ol key={k++} className="md-list" start={first}>{items.map((it, j) => <li key={j}>{inline(it)}</li>)}</ol>
+        : <ul key={k++} className="md-list">{items.map((it, j) => <li key={j}>{inline(it)}</li>)}</ul>);
       continue;
     }
     const para: string[] = [];
     while (i < lines.length && lines[i].trim() && !FENCE.test(lines[i]) && !/^#{1,6}\s/.test(lines[i]) && !ITEM.test(lines[i])) para.push(lines[i++]);
+    if (!para.length) para.push(lines[i++]);  // Sicherung: jede Runde verbraucht mindestens eine Zeile
     blocks.push(<p key={k++}>{para.map((p, j) => <Fragment key={j}>{j > 0 && <br />}{inline(p)}</Fragment>)}</p>);
   }
   return <div className="md">{blocks}</div>;

@@ -527,6 +527,7 @@ export default function App() {
   ];
 
   // DES-09: laufende Aufgaben (ehrlich, ohne Prozentwerte) und kontextabhängiger Bereich
+  const openProps: any[] = (srv?.proposals ?? []).filter((p: any) => p.status === "valid" || p.status === "invalid");
   const runningTasks: string[] = [
     ...(busy ? ["Berechne…"] : []),
     ...(tasks?.slice === "läuft" ? [`Schichten: ${tasks.slice_step ?? "läuft"}`] : []),
@@ -604,8 +605,11 @@ export default function App() {
           <button data-testid="undo" disabled={!hist?.can_undo || busy} onClick={undo} title="Strg+Z">↶ Rückgängig</button>
           <button data-testid="redo" disabled={!hist?.can_redo || busy} onClick={redo} title="Strg+Y">↷ Wiederholen</button>
           <span className="sep" />
-          <span className="chip-state mono" title="Aktuelle Revision">{revision ?? "–"}</span>
           <span className={"chip-state" + (runningTasks.length ? " busy" : "")} data-testid="tasks" aria-live="polite">{runningTasks.length ? runningTasks.join(" · ") : "keine laufenden Aufgaben"}</span>
+          {openProps.length > 0 && <button className="chip-prop" data-testid="prop-chip" title="Ein Agent hat einen Vorschlag eingereicht. Ansehen und selbst entscheiden."
+            onClick={() => { setLayout({ ...layout, leftOpen: true }); if (openProps.length === 1) { setActiveProp(openProps[0].id); setShowAfter(true); }
+              window.setTimeout(() => document.querySelector("[data-testid=proposals]")?.scrollIntoView({ block: "nearest", behavior: "smooth" }), 60); }}>
+            {openProps.length} {openProps.length === 1 ? "Vorschlag" : "Vorschläge"} offen</button>}
           <span className="grow" />
           <select data-testid="view-mode" aria-label="Lage" value={mode} onChange={(e) => setMode(e.target.value as any)}><option value="assembly">Montagelage</option><option value="print">Drucklage</option></select>
           <button onClick={() => setDialog({ t: "palette" })} title="S">⌘ Befehle</button>
@@ -667,7 +671,7 @@ export default function App() {
           <div className="viewer" ref={viewerEl} data-testid="viewer" />
           <div className="hud-frame" aria-hidden="true"><i className="c tl" /><i className="c tr" /><i className="c bl" /><i className="c br" /></div>
           {model && !standOpen && <button className="hud-launch" data-testid="pruefstand-open" onClick={() => setStandOpen(true)} title="Alle Prüfungen sichtbar abspielen">
-            <span className="hl-ring" aria-hidden="true" />Prüfstand<small>{(model.tests ?? []).length} Prüfung{(model.tests ?? []).length === 1 ? "" : "en"}</small></button>}
+            <span className="hl-ring" aria-hidden="true" />Prüfstand<small>{(model.tests ?? []).length ? `${(model.tests ?? []).length} eigene Prüfung${(model.tests ?? []).length === 1 ? "" : "en"}` : "abspielen"}</small></button>}
           {model && <Pruefstand open={standOpen} onClose={() => setStandOpen(false)} model={model} viewer={viewer.current} onAssemblyMode={() => setMode("assembly")}
             onReport={(r) => { setReport(r); setReportStale(false); }} />}
           {buildFail && build && <div className="view-stale" data-testid="view-stale" role="status">
@@ -766,7 +770,7 @@ export default function App() {
           </span></div>
           {model && rightTab === "asm" && <AssemblyPanel model={model} build={shown} commit={commit} viewer={viewer.current} onAssemblyMode={() => setMode("assembly")}
             pick={mode === "assembly" && sel.part && sel.entity?.point && sel.entity?.normal ? { part: sel.part, point: sel.entity.point, normal: sel.entity.normal } : null} readOnly={!!srv?.project?.read_only} />}
-          {model && rightTab === "geisto" && <GeistoPanel model={model} mode={geistoMode} setMode={setGeistoMode} quick={quick}
+          {model && rightTab === "geisto" && <GeistoPanel model={model} mode={geistoMode} setMode={setGeistoMode} quick={quick} onQuickDone={() => setQuick((q) => (q ? { ...q, prompt: "" } : q))} proposals={srv?.proposals ?? []}
             context={{ part: sel.part, feature: sel.feature, entity: sel.entity ? `${sel.entity.kind === "face" ? "Fläche" : sel.entity.kind === "edge" ? "Kante" : "Ecke"} #${sel.entity.index}` : undefined, extra: sel.extra?.length ?? 0, pin: sel.pin }}
             onShowProposal={(id) => { setActiveProp(id); setShowAfter(true); refresh(); }} />}
           {model && rightTab === "tests" && <>{reportStale && <div className="pad small muted" data-testid="tests-stale">Ergebnisse veraltet <button className="mini" onClick={loadReport}>Prüfen</button></div>}

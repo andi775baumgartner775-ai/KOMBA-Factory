@@ -114,7 +114,7 @@ export function GeistoMark(props: { state: GeistoState }) {
   );
 }
 
-export function GeistoPanel(props: { onShowProposal: (id: string) => void; model: any; context: GeistoContext; mode: GeistoMode; setMode: (m: GeistoMode) => void; quick?: { prompt: string; cursor: any; n: number } | null }) {
+export function GeistoPanel(props: { onShowProposal: (id: string) => void; model: any; context: GeistoContext; mode: GeistoMode; setMode: (m: GeistoMode) => void; quick?: { prompt: string; cursor: any; n: number } | null; onQuickDone?: () => void; proposals?: any[] }) {
   const [info, setInfo] = useState<any>(null);
   const [prompt, setPrompt] = useState("");
   const [model, setModel] = useState("");
@@ -141,7 +141,15 @@ export function GeistoPanel(props: { onShowProposal: (id: string) => void; model
     try { await api.post("/api/assistant", { ...body, model: model || undefined }); await load(false); }
     catch (e) { if (e instanceof ApiFailure) setErrors(e.errors); }
   };
-  useEffect(() => { if (props.quick && props.quick.prompt.trim()) start({ prompt: props.quick.prompt, cursor: props.quick.cursor, chat: true }); }, [props.quick?.n]);
+  useEffect(() => {
+    if (!props.quick || !props.quick.prompt.trim()) return;
+    const q = props.quick;
+    props.onQuickDone?.();  // genau einmal senden, auch wenn der Reiter später neu geöffnet wird
+    start({ prompt: q.prompt, cursor: q.cursor, chat: true });
+  }, [props.quick?.n]);
+  const act = async (path: string, body?: any) => {
+    try { await api.post(path, body ?? {}); } catch (e) { if (e instanceof ApiFailure) setErrors(e.errors); } finally { load(false); }
+  };
   const job = info?.job;
   const ctx = props.context;
   const gstate: GeistoState = props.mode === "manuell" ? "aus" : job?.state === "läuft" ? "beschaeftigt"
@@ -157,13 +165,13 @@ export function GeistoPanel(props: { onShowProposal: (id: string) => void; model
           <ConnBar info={info} model={model} setModel={setModel} reload={load} setInfo={setInfo} setErrors={setErrors} probing={probing} setProbing={setProbing} />
           <p className="muted">Geisto arbeitet mit Agentenrechten: lesen, prüfen, Vorschläge anlegen. Übernehmen kannst nur du. Keine Cloud, kein Schlüssel.</p>
           {props.mode === "assistiert" && <ChatWindow job={job} running={running} ctx={ctx} prompt={prompt} setPrompt={setPrompt} reachable={!!info?.reachable}
-            send={(t) => start({ prompt: t, chat: true })} onShowProposal={props.onShowProposal}
+            send={(t) => start({ prompt: t, chat: true })} onShowProposal={props.onShowProposal} proposals={props.proposals ?? []}
             clear={async () => { try { await api.post("/api/assistant/chat/clear"); await load(false); } catch (e) { if (e instanceof ApiFailure) setErrors(e.errors); } }} />}
           {props.mode === "autonom" && <AuftragForm model={props.model} disabled={running} onStart={(a) => start({ prompt: "", auftrag: a })} />}
           {running && <div className="btnrow" style={{ padding: "4px 0" }}>
-            {job.state === "läuft" ? <button data-testid="geisto-pause" onClick={async () => { await api.post("/api/assistant/pause", { pause: true }); load(false); }}>Pause</button>
-              : <button data-testid="geisto-resume" onClick={async () => { await api.post("/api/assistant/pause", { pause: false }); load(false); }}>Fortsetzen</button>}
-            <button data-testid="geisto-cancel" onClick={async () => { await api.post("/api/assistant/cancel"); load(false); }}>Abbrechen</button></div>}
+            {job.state === "läuft" ? <button data-testid="geisto-pause" onClick={() => act("/api/assistant/pause", { pause: true })}>Pause</button>
+              : <button data-testid="geisto-resume" onClick={() => act("/api/assistant/pause", { pause: false })}>Fortsetzen</button>}
+            <button data-testid="geisto-cancel" onClick={() => act("/api/assistant/cancel")}>Abbrechen</button></div>}
           <Errors errors={errors} />
           {job && job.state !== "bereit" && !(job.mode === "chat" && props.mode === "assistiert") && (
             <div data-testid="geisto-job">
@@ -217,7 +225,7 @@ function ConnBar(props: { info: any; model: string; setModel: (m: string) => voi
       <div className="conn-row">
         <span className={`conn-dot ${info?.reachable ? "on" : info?.reachable === false ? "off" : ""}`} aria-hidden="true" />
         <b>Lokales Modell</b>
-        <span className="muted">{info == null ? "prüfe…" : info.reachable ? `verbunden · ${info.models.length} Modell${info.models.length === 1 ? "" : "e"}` : "nicht erreichbar"}</span>
+        <span className="muted" data-testid={info == null ? undefined : info.reachable ? "geisto-ready" : "geisto-manual"}>{info == null ? "prüfe…" : info.reachable ? `verbunden · ${info.models.length} Modell${info.models.length === 1 ? "" : "e"}` : "nicht erreichbar – ohne KI bleibt alles manuell bedienbar"}</span>
         <span className="grow" />
         <button className="mini" data-testid="geisto-scan" disabled={scanning} onClick={scan}>{scanning ? "suche…" : "Server suchen"}</button>
       </div>
@@ -255,7 +263,8 @@ const TOOL_TEXT: Record<string, string> = { kontext: "Projekt gelesen", teil: "T
 
 /** Chatfenster: Verlauf mit dem lokalen Modell. Jede Runde arbeitet mit Agentenrechten und endet höchstens in Vorschlägen. */
 function ChatWindow(props: { job: any; running: boolean; ctx: GeistoContext; prompt: string; setPrompt: (s: string) => void; reachable: boolean;
-  send: (t: string) => void; clear: () => void; onShowProposal: (id: string) => void }) {
+  send: (t: string) => void; clear: () => void; onShowProposal: (id: string) => void; proposals: any[] }) {
+  const propState = (id: string) => { const p = props.proposals.find((x) => x.id === id); return !p ? "erledigt" : p.stale ? "veraltet" : p.status !== "valid" ? "ungültig" : ""; };
   const chat: any[] = props.job?.chat ?? [];
   const end = useRef<HTMLDivElement | null>(null);
   const live = props.running && props.job?.mode === "chat" ? (props.job.log ?? []).filter((e: any) => e.type === "werkzeug") : [];
@@ -271,11 +280,14 @@ function ChatWindow(props: { job: any; running: boolean; ctx: GeistoContext; pro
           <div className="muted">Geisto baut und prüft in einer Arbeitskopie und legt höchstens Vorschläge an. Übernehmen kannst nur du.</div>
         </div>}
         {chat.map((t, i) => <div key={i} className={`msg ${t.role} ${t.state === "fehler" ? "err" : ""}`} data-testid={`chat-msg-${i}`}>
-          {t.role === "user" ? <div className="msg-b">{t.content}</div> : <div className="msg-b">
+          {t.role === "user" ? <div className="msg-b">{t.content}</div> : <div className="msg-b" data-testid={i === chat.length - 1 ? "geisto-answer" : undefined}>
             <Markdown text={t.content || (t.proposals?.length ? "Vorschlag angelegt." : "(keine Antwort)")} />
             {(t.tools?.length > 0 || t.seconds != null) && <div className="msg-meta">{Array.from(new Set<string>(t.tools ?? [])).map((x) => <span key={x} className="tool">{TOOL_TEXT[x] ?? x}</span>)}
               {t.seconds != null && <span className="muted">{fmtS(t.seconds)} s{t.model ? ` · ${t.model}` : ""}</span>}</div>}
-            {(t.proposals ?? []).map((id: string) => <button key={id} className="primary prop-btn" data-testid={`geisto-prop-${id}`} onClick={() => props.onShowProposal(id)}>Vorschlag {id} ansehen</button>)}
+            {(t.proposals ?? []).map((id: string) => { const st = propState(id); return st === ""
+              ? <button key={id} className="primary prop-btn" data-testid={`geisto-prop-${id}`} onClick={() => props.onShowProposal(id)}>Vorschlag {id} ansehen</button>
+              : st === "erledigt" ? <div key={id} className="muted prop-old">Vorschlag {id}: erledigt (übernommen oder verworfen)</div>
+              : <button key={id} className="prop-btn" data-testid={`geisto-oldprop-${id}`} onClick={() => props.onShowProposal(id)}>Vorschlag {id} ({st}) ansehen</button>; })}
           </div>}
         </div>)}
         {props.running && props.job?.mode === "chat" && <div className="msg assistant working" data-testid="geisto-working">
@@ -285,10 +297,12 @@ function ChatWindow(props: { job: any; running: boolean; ctx: GeistoContext; pro
         {props.job?.state === "fehler" && props.job?.mode === "chat" && <Errors errors={props.job.errors ?? []} />}
         <div ref={end} />
       </div>
+      {props.job?.mode === "chat" && props.job.state !== "bereit" && <div className="chat-status muted" data-testid="geisto-job">Status: <b data-testid="geisto-state">{props.job.state}</b>
+        {props.job.state === "fehler" ? ` – ${(props.job.errors ?? []).map((e: any) => e.message).join("; ")}` : ""}</div>}
       <div className="chat-ctx muted" data-testid="geisto-context">{ctx.part ? <>Bezug: Teil <b>{ctx.part}</b>{ctx.feature ? `, Schritt ${ctx.feature}` : ""}{ctx.entity ? `, ${ctx.entity}` : ""}{ctx.extra ? ` + ${ctx.extra} weitere` : ""}</> : ctx.pin ? <>Bezug: Pin {ctx.pin}</> : "Kein Bezug gewählt"} · Leertaste über dem Modell fragt genau dort</div>
       <div className="chat-in">
-        <textarea rows={3} data-testid="geisto-prompt" placeholder={props.reachable ? "Nachricht an Geisto (Enter sendet, Umschalt+Enter neue Zeile)" : "Erst ein lokales Modell verbinden"}
-          value={props.prompt} disabled={props.running} onChange={(e) => props.setPrompt(e.target.value)}
+        <textarea rows={3} data-testid="geisto-prompt" aria-label="Nachricht an Geisto" placeholder={props.reachable ? "Nachricht an Geisto (Enter sendet, Umschalt+Enter neue Zeile)" : "Erst ein lokales Modell verbinden"}
+          value={props.prompt} readOnly={props.running} aria-busy={props.running} onChange={(e) => props.setPrompt(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); go(); } }} />
         <div className="chat-btns">
           <SpeechInput disabled={props.running} onAccept={(t) => props.setPrompt((props.prompt.trim() ? props.prompt.trimEnd() + " " : "") + t)} />

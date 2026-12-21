@@ -10,6 +10,7 @@ Regeln:
 """
 from __future__ import annotations
 
+import http.client
 import ipaddress
 import json
 import threading
@@ -24,7 +25,14 @@ from ..core.errors import CadError
 DEFAULT_ENDPOINT = "http://127.0.0.1:1234/v1"
 MAX_STEPS = 10
 TIME_LIMIT = 300.0
-_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))  # nie über Proxy
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Keine Umleitung folgen: ein lokaler Server darf die Anfrage nicht auf einen fremden Rechner lenken."""
+
+    def redirect_request(self, *a: Any, **k: Any) -> None:  # noqa: D102
+        return None
+
+
+_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect())  # nie über Proxy, nie umgeleitet
 
 SYSTEM = """Du bist Geisto, der lokale Konstruktionsassistent von KOMBA Factory (CAD für FDM-Druck).
 Arbeitsweise:
@@ -59,6 +67,10 @@ def check_endpoint(url: str) -> str:
     u = urllib.parse.urlparse(url)
     if u.scheme != "http" or not u.hostname:
         raise CadError("SCHEMA_INVALID", "Endpunkt muss http://127.0.0.1:<port>/v1 sein")
+    try:
+        _ = u.port
+    except ValueError:
+        raise CadError("SCHEMA_INVALID", "Endpunkt: Port ist keine Zahl", hint="z. B. http://127.0.0.1:1234/v1") from None
     host = u.hostname
     ok = host == "localhost"
     try:
@@ -80,7 +92,7 @@ def _http(url: str, body: Any = None, timeout: float = 10.0) -> Any:
     except urllib.error.HTTPError as e:
         raise CadError("SERVICE_UNAVAILABLE", f"Lokales Modell antwortet mit HTTP {e.code}",
                        hint=e.read().decode("utf-8", "replace")[:300]) from None
-    except (urllib.error.URLError, OSError, ValueError) as e:
+    except (urllib.error.URLError, OSError, ValueError, http.client.HTTPException) as e:
         raise CadError("SERVICE_UNAVAILABLE", f"Kein lokales Modell erreichbar ({e.__class__.__name__})",
                        hint="Modus Manuell bleibt verfügbar. Für Geisto z. B. LM Studio starten: lms server start") from None
 
@@ -233,6 +245,21 @@ def _commands_ref(schema_env: dict[str, Any]) -> dict[str, Any]:
             "conventions": d.get("conventions")} if out else {"schema": d}
 
 
+def pair_history(turns: list[dict[str, Any]], pairs: int = 6) -> list[dict[str, Any]]:
+    """Verlauf streng abwechselnd user/assistant: nur Fragen mit gültiger Antwort, höchstens die letzten `pairs` Paare."""
+    out: list[dict[str, Any]] = []
+    i = 0
+    while i + 1 < len(turns):
+        u, a = turns[i], turns[i + 1]
+        if (u.get("role") == "user" and a.get("role") == "assistant" and a.get("state") != "fehler"
+                and str(u.get("content") or "").strip() and str(a.get("content") or "").strip()):
+            out += [{"role": "user", "content": str(u["content"])[:4000]}, {"role": "assistant", "content": str(a["content"])[:4000]}]
+            i += 2
+        else:
+            i += 1
+    return out[-2 * pairs:]
+
+
 class Assistant:
     """Ein Lauf = eine Bitte des Menschen. Ergebnis sind Vorschläge, nie direkte Änderungen."""
 
@@ -240,8 +267,7 @@ class Assistant:
                  cancel: Callable[[], bool] | None = None, log: Callable[[dict[str, Any]], None] | None = None,
                  max_steps: int = MAX_STEPS, time_limit: float = TIME_LIMIT, auftrag: dict[str, Any] | None = None,
                  paused: Callable[[], bool] | None = None, session: str = "", history: list[dict[str, Any]] | None = None):
-        self.history = [{"role": h["role"], "content": str(h.get("content", ""))[:4000]} for h in (history or [])
-                        if h.get("role") in ("user", "assistant") and h.get("content")][-12:]
+        self.history = pair_history(history or [])
         self.b = backend
         self.endpoint = check_endpoint(endpoint)
         self.model = model
@@ -318,8 +344,13 @@ class Assistant:
                 items = env["data"].get("items") or []
                 if art == "materialien" and args.get("q"):
                     w = str(args["q"]).upper()
-                    items = [m for m in items if w in m["key"] or w in m["name"].upper()] or items
-                env["data"] = {"items": items[:20], "anzahl": len(items)}
+                    items = [m for m in items if w in m["key"] or w in m["name"].upper()]
+                keep = {"materialien": ("key", "name", "zug_mpa", "waerme_c", "dehnung_pct", "schwindung_pct", "duese_c", "bett_c", "kammer",
+                                        "abrasiv", "flexibel", "hinweis"),
+                        "drucker": ("hersteller", "modell", "bauraum", "duese_max_c", "bett_max_c", "gehaeuse", "kinematik"),
+                        "filamente": ("hersteller", "produkt", "material", "duese_c", "bett_c", "herkunft")}[art]
+                env["data"] = {"anzahl": len(items), "gezeigt": min(len(items), 15),
+                               "items": [{k: it[k] for k in keep if it.get(k) is not None} for it in items[:15]]}
             return env
         if self.auftrag is not None and name in ("arbeitskopie_pruefen", "variante_abschliessen", "auftrag"):
             return self._auto_tool(name, args)
@@ -433,6 +464,8 @@ class Assistant:
                     continue
                 break
             for c in calls:
+                if self.cancel():
+                    raise CadError("CANCELLED", "Assistent abgebrochen")
                 fn = c.get("function") or {}
                 name = str(fn.get("name", ""))
                 try:
@@ -470,6 +503,7 @@ class AssistantJobs:
         self._gen = 0
         self.status: dict[str, Any] = {"state": "bereit", "log": []}
         self._paused = False
+        self._thread: threading.Thread | None = None
         self.chat: list[dict[str, Any]] = []  # Verlauf des Chats (nur im Speicher dieses Dienstes, je Projekt)
 
     def chat_view(self) -> list[dict[str, Any]]:
@@ -533,7 +567,7 @@ class AssistantJobs:
             self.status = {"state": "läuft", "prompt": prompt[:500], "model": model, "endpoint": endpoint, "log": [],
                            "started": time.time(), "mode": "autonom" if auftrag is not None else ("chat" if chat else "assistiert"),
                            "session": session}
-            history = [{"role": t["role"], "content": t["content"]} for t in self.chat if t.get("state") != "fehler"] if chat else []
+            history = list(self.chat) if chat else []
             if chat:
                 self.chat.append({"role": "user", "content": prompt[:2000], "t": time.time()})
             if pre is not None:
@@ -571,5 +605,6 @@ class AssistantJobs:
                         self.status.update({"state": "fehler", "errors": [{"code": "INTERNAL", "path": "", "message": str(ex)}]})
                         if chat:
                             self.chat.append({"role": "assistant", "state": "fehler", "content": str(ex)[:300], "t": time.time()})
-        threading.Thread(target=run, name="geisto", daemon=True).start()
+        self._thread = threading.Thread(target=run, name="geisto", daemon=True)
+        self._thread.start()
         return self.view()

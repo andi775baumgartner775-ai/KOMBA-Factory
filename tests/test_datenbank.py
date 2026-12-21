@@ -88,3 +88,19 @@ def test_alle_hersteller_und_filament_ableiten_mit_echter_schichtberechnung(tmp_
         assert s["weight_g"] > 0 and (s.get("model_time_s") or s.get("total_time_s")), s
     finally:
         st.project.close() if st.project else None
+
+
+def test_durchsicht_materialerkennung_und_listen_ohne_seiteneffekt():
+    from cadwb.fab import datenbank as D
+    for typ, soll in {"Bambu PLA Palette": "PLA", "PPA-GF": "PPA-CF", "PC/ABS": "PC-ABS", "PC ABS": "PC-ABS", "PETG CF": "PETG-CF",
+                      "PA6": "PA", "Generic PA": "PA", "PP": "PP", "PC": "PC", "PA12-CF": "PA-CF"}.items():
+        assert D.material_key(typ, typ) == soll, typ
+    a = D.filament_liste(None)
+    a[0]["eignung"] = "x"
+    assert all("eignung" not in f for f in D.filament_liste(None)) and all("eignung" not in f for f in D.FILAMENTE)
+    pre = {"machine": [{"name": f"Bambu Lab A1 {n} nozzle", "vendor": "BBL", "nozzle": n} for n in ("0.2", "0.4", "0.6")]
+           + [{"name": "Fremd X 0.4 nozzle", "vendor": "BBL", "nozzle": "0.4"}]}
+    dl = D.drucker_liste(pre)
+    a1 = [d for d in dl if d["modell"] == "A1" and d["hersteller"] == "Bambu Lab"]
+    assert len(a1) == 1 and len(a1[0]["engine"]) == 3 and a1[0]["bauraum"]  # Düsenvarianten hängen am Tabelleneintrag
+    assert any(d["hersteller"] == "Bambu Lab" and d["modell"] == "Fremd X" for d in dl) and not any(d["hersteller"] == "BBL" for d in dl)

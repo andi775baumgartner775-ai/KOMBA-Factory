@@ -442,3 +442,34 @@ def test_chat_mit_verlauf_bauen_und_servererkennung(tmp_path, worker, fake_llm):
         assert c.post("/api/assistant/chat/clear").json()["data"]["chat"] == []
     finally:
         st.project.close()
+
+
+def test_endpunkt_haertung_umleitung_port_und_verlauf():
+    """Lokaler Server darf nicht auf fremde Rechner umleiten; kaputte Ports werden abgewiesen; Verlauf bleibt abwechselnd."""
+    class Redir(BaseHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+
+        def do_GET(self):
+            self.send_response(302)
+            self.send_header("Location", "http://192.0.2.1:9/v1/models")
+            self.end_headers()
+    srv = HTTPServer(("127.0.0.1", 0), Redir)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        t0 = time.time()
+        with pytest.raises(CadError) as e:
+            A.list_models(f"http://127.0.0.1:{srv.server_address[1]}/v1")
+        assert e.value.issues[0].code == "SERVICE_UNAVAILABLE" and time.time() - t0 < 2.5  # keine Anfrage an 192.0.2.1
+    finally:
+        srv.shutdown()
+    with pytest.raises(CadError) as e:
+        A.check_endpoint("http://127.0.0.1:abc/v1")
+    assert e.value.issues[0].code == "SCHEMA_INVALID"
+    h = A.pair_history([{"role": "user", "content": "a"}, {"role": "assistant", "state": "fehler", "content": "x"},
+                        {"role": "user", "content": "b"}, {"role": "user", "content": "c"}, {"role": "assistant", "content": "C"},
+                        {"role": "user", "content": "d"}])
+    assert h == [{"role": "user", "content": "c"}, {"role": "assistant", "content": "C"}]
+    many = [t for i in range(10) for t in ({"role": "user", "content": f"u{i}"}, {"role": "assistant", "content": f"a{i}"})]
+    h = A.pair_history(many)
+    assert len(h) == 12 and h[0]["role"] == "user" and h[-1]["content"] == "a9"

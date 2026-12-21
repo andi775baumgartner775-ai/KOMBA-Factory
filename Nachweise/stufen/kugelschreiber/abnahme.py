@@ -68,7 +68,7 @@ COMMANDS = [
     {"op": "baustein", "typ": "federsitz", "part": "spitze", "id": "federsitz", "feder_aussen": 4.5, "tiefe": 17.5, "at": [0, 0, 10]},
     # Drücker mit Querbohrung für den Mitnehmerstift (Presssitz)
     {"op": "add_part", "part": {"id": "druecker", "label": "Drücker", "features": [
-        {"id": "stange", "op": "cylinder", "diameter": 6, "height": 24, "at": [0, 0, 104]},
+        {"id": "stange", "op": "cylinder", "diameter": 6, "height": "16 + hub", "at": [0, 0, 104]},
         {"id": "kopf", "op": "add_cylinder", "diameter": 9, "height": 3, "at": [0, 0, "120 + hub"]}]}},
     {"op": "baustein", "typ": "passung", "part": "druecker", "id": "querbohrung", "art": "bohrung", "d": 3, "laenge": 3, "at": [0, 0, 106], "axis": "X", "sitz": "press"},
     {"op": "add_part", "part": {"id": "stift", "label": "Mitnehmerstift", "features": [

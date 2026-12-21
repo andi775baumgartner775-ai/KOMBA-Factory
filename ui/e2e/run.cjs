@@ -1491,7 +1491,9 @@ async function clickWorld(page, p, opts = {}) { const s = await screen(page, p);
           if (req.method === "GET") out = { data: [{ id: "ersatz-modell" }] };
           else {
             const b = JSON.parse(raw); seen.push(b);
-            const n = b.messages.filter((m) => m.role === "assistant").length;
+            // Chat mit Verlauf: nur die Schritte der aktuellen Runde zählen (nach der letzten Nutzernachricht)
+            const lastUser = b.messages.map((m) => m.role).lastIndexOf("user");
+            const n = b.messages.slice(lastUser + 1).filter((m) => m.role === "assistant").length;
             const auto = b.messages[0].content.includes("Modus Autonom");
             let msg;
             if (auto) {
@@ -1960,11 +1962,14 @@ async function clickWorld(page, p, opts = {}) { const s = await screen(page, p);
               const bg = getComputedStyle(document.body).backgroundColor.match(/\d+/g).map(Number);
               const over = [...document.querySelectorAll(".topbar, .statusbar, .right, .left")].filter((e) => e.scrollWidth > e.clientWidth + 2 && getComputedStyle(e).overflowX === "visible").map((e) => e.className);
               return { sw: document.documentElement.scrollWidth, iw: innerWidth, cw: Math.round(r.width), ch: Math.round(r.height),
-                top: Math.round(document.querySelector(".topbar").getBoundingClientRect().height), lum: (bg[0] + bg[1] + bg[2]) / 3, over };
+                top: Math.round(document.querySelector(".topbar").getBoundingClientRect().height), lum: (bg[0] + bg[1] + bg[2]) / 3, over,
+                cut: (() => { const r = document.querySelector(".right"); if (!r || !r.clientWidth) return 0; const b = r.getBoundingClientRect();
+                  return [...r.querySelectorAll(".tabsbar button")].filter((e) => { const x = e.getBoundingClientRect(); return x.left < b.left - 1 || x.right > b.right + 1; }).length + (r.scrollWidth > r.clientWidth + 2 ? 1 : 0); })() };
             });
             assert(m.sw <= m.iw + 1, `${tag} ${scene}: horizontaler Überlauf ${m.sw} > ${m.iw}`);
             assert(m.cw > w * 0.4 && m.ch > h * 0.45, `${tag} ${scene}: Ansicht zu klein ${m.cw}×${m.ch}`);
-            assert(scheme === "dark" ? m.lum < 80 : m.lum > 200, `${tag}: Hintergrund passt nicht zum Farbschema (${m.lum})`);
+            assert(m.cut === 0, `${tag} ${scene}: Seitenleiste abgeschnitten (${m.cut})`);
+            assert(m.lum < 80, `${tag}: Leitstand ist in jedem Systemschema dunkel (${m.lum})`);
             await pg.screenshot({ path: path.join(outDir, `${tag}_${scene}.png`) });
             rows.push({ tag, scene, ...m });
           };
@@ -2566,6 +2571,53 @@ async function clickWorld(page, p, opts = {}) { const s = await screen(page, p);
       assert(man.overrides.wall_loops === "4" && man.estimate.time_s > 0, JSON.stringify(man.estimate));
       await p.close();
       return { plan: fin.slice(0, 120), datei: files.find((f) => f.endsWith(".3mf")) };
+    });
+
+    await test("V051", "Prüfstand spielt Grundprüfungen ab, Vorschlag-Hinweis in der Kopfzeile führt zum Vergleich, Druckdatenbank ohne Doppelte, Export nennt offene Punkte lesbar", async () => {
+      const dir = init("V051 Gehäuse", "enclosure");
+      const p = await open(browser, await start(dir));
+      // Prüfstand: Projekt ohne eigene Prüfungen zeigt die Grundprüfungen des Berichts
+      await p.click("[data-testid=pruefstand-open]");
+      await p.waitForFunction(() => /bestanden/.test(document.querySelector("[data-testid=pruefstand-state]")?.textContent ?? "") && document.querySelectorAll("[data-testid^=ps-step-]").length >= 10
+        && !document.querySelector(".ps-list li.wait"), null, { timeout: 60000 });
+      const ps = await p.evaluate(() => ({ state: document.querySelector("[data-testid=pruefstand-state]").textContent, n: document.querySelectorAll("[data-testid^=ps-step-]").length,
+        pass: document.querySelectorAll(".ps-list li.st-pass").length, ring: document.querySelector(".ring-num").textContent }));
+      assert(ps.pass >= 10 && ps.ring.startsWith(`${ps.pass}/`) && !ps.state.includes("Keine"), JSON.stringify(ps));
+      await p.click("[data-testid=pruefstand-close]");
+      assert(await p.evaluate(() => !document.querySelector("[data-testid=pruefstand]")), "Prüfstand geschlossen");
+      // Vorschlag von außen: Hinweis in der Kopfzeile, Klick wählt ihn und holt den Vergleich ins Bild
+      assert(!(await p.$("[data-testid=prop-chip]")), "ohne Vorschlag kein Hinweis");
+      const ctx = cli(["context"], dir);
+      fs.writeFileSync(path.join(dir, "change.json"), JSON.stringify({ base_revision: ctx.revision, summary: "Breite 90", commands: [{ op: "set_parameter", id: "width", value: 90 }] }));
+      const pr = cli(["propose", "--file", "change.json"], dir);
+      assert(pr.ok, JSON.stringify(pr.errors));
+      await p.waitForSelector("[data-testid=prop-chip]", { timeout: 15000 });
+      assert((await p.textContent("[data-testid=prop-chip]")).includes("1 Vorschlag"), "Hinweistext");
+      await p.click("[data-testid=prop-chip]");
+      await p.waitForSelector("[data-testid=proposal-accept]:not([disabled])", { timeout: 30000 });
+      await p.waitForFunction(() => { const b = document.querySelector("[data-testid=proposal-accept]").getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight; }, null, { timeout: 5000 });
+      await p.click("[data-testid=proposal-reject]");
+      await p.waitForFunction(() => !document.querySelector("[data-testid=prop-chip]"), null, { timeout: 15000 });
+      // Druckdatenbank
+      await p.click("[data-testid=datenbank]");
+      await p.waitForSelector("[data-testid=db-stats]", { timeout: 60000 });
+      await p.click("[data-testid=db-tab-drucker]");
+      await p.waitForFunction(() => document.querySelectorAll("[data-testid^=db-dr-]").length > 20, null, { timeout: 60000 });
+      const dr = await p.evaluate(() => [...document.querySelectorAll("[data-testid^=db-dr-]")].map((r) => r.textContent));
+      assert(!dr.some((t) => t.startsWith("BBL")), "Herstellerordner statt Herstellername");
+      assert(dr.filter((t) => t.startsWith("Bambu Lab A1 mini")).length === 1 && dr.filter((t) => /^Bambu Lab A1\d/.test(t)).length === 1, "Bambu Lab A1 doppelt: " + dr.filter((t) => t.startsWith("Bambu Lab A1")).join(" | "));
+      await p.click("[data-testid=db-tab-materialien]");
+      await p.waitForSelector("[data-testid=db-mat-PETG]");
+      await p.click("[data-testid=db-mat-PETG]");
+      assert((await p.textContent("[data-testid=db-detail]")).includes("PETG"), "Materialdetail");
+      await p.keyboard.press("Escape");
+      // Export nennt offene Punkte lesbar (keine internen Kennungen)
+      await p.click("[data-testid=export]");
+      await p.waitForSelector("[data-testid=dlg-export]");
+      const un = await p.textContent("[data-testid=export-unknown]");
+      assert(un.includes("Noch ungeprüft") && !/bed\.|\.,/.test(un), un);
+      await p.close();
+      return { pruefstand: ps, export_hinweis: un.slice(0, 120) };
     });
 
     await test("START", "Startseite listet zuletzt geöffnete Projekte, Öffnen per Klick, Hinweis bei Cloud-Ordner", async () => {

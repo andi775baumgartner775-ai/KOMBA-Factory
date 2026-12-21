@@ -223,7 +223,7 @@ export class ViewerCore {
       const mat = po.mesh.material as THREE.MeshStandardMaterial;
       const h = this.halo.get(id);
       if (h != null) mat.emissive.set(h);
-      else if (!po.group.userData.kfFailed) mat.emissive.set(0x000000);
+      else mat.emissive.set(po.group.userData.kfFailed ? 0x400000 : 0x000000);
     }
     this.requestRender();
   }
@@ -231,7 +231,8 @@ export class ViewerCore {
   /** Scan-Ebene, die durch das Modell fährt (t 0…1 von unten nach oben); null blendet sie aus. */
   setScan(t: number | null, color = 0x5fd4ff) {
     if (t == null) {
-      if (this.scanMesh) { this.scene.remove(this.scanMesh, this.scanEdge!); this.scanMesh.geometry.dispose(); this.scanEdge!.geometry.dispose(); this.scanMesh = null; this.scanEdge = null; }
+      if (this.scanMesh) { this.scene.remove(this.scanMesh, this.scanEdge!); this.scanMesh.geometry.dispose(); this.scanEdge!.geometry.dispose();
+        (this.scanMesh.material as THREE.Material).dispose(); (this.scanEdge!.material as THREE.Material).dispose(); this.scanMesh = null; this.scanEdge = null; }
       this.requestRender();
       return;
     }

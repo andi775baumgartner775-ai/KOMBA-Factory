@@ -1,22 +1,27 @@
 [
  {
-  "id": "NAV",
-  "name": "Maus: Verschieben, Orbit, Zoom, Einpassen ohne Kernelaufruf",
+  "id": "STUFEN-UI",
+  "name": "Prüfungen anlegen und sehen, Agent baut mit Baustein + eigenen Prüfungen in einem Aufruf, Prüfungen übernehmen, Lastfall, Druckplan mit echter Schichtberechnung, übernehmen, 3MF ausgeben",
   "status": "pass",
-  "ms": 1102,
+  "ms": 30039,
   "detail": {
-   "fps_headless_swiftshader": 58,
-   "api_requests_during_navigation": 0
+   "plan": "Ganzer Auftrag mit Empfehlung: 40 min · 33,19 g · 125 Schichten · Stütze: keine (Engine (Bambu Studio Schätzung))",
+   "datei": "Stufen-druck.gcode.3mf"
   }
  },
  {
-  "id": "A-23-UI",
-  "name": "3D-Maus: Verbindung, Bewegung nur mit Fokus, Totzone, Invertierung, Einstellungen",
+  "id": "V051",
+  "name": "Prüfstand spielt Grundprüfungen ab, Vorschlag-Hinweis in der Kopfzeile führt zum Vergleich, Druckdatenbank ohne Doppelte, Export nennt offene Punkte lesbar",
   "status": "pass",
-  "ms": 11273,
+  "ms": 20441,
   "detail": {
-   "dot1": -69.32634876476773,
-   "dot2": 73.91072004818388
+   "pruefstand": {
+    "state": "12 bestanden, 3 noch offen",
+    "n": 15,
+    "pass": 12,
+    "ring": "12/15"
+   },
+   "export_hinweis": "Noch ungeprüft (3): Passung des Deckels nach Testdruck prüfen. Spiel ist ein Testwert · Kein Druckraum eingetragen: unge"
   }
  }
 ]

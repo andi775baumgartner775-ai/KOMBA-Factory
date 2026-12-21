@@ -1641,6 +1641,9 @@ def create_app(state: State) -> FastAPI:
                 tests = [t.model_dump(mode="json", exclude_defaults=True) | {"id": t.id, "label": t.label, "type": t.type}
                          for t in parse_tests(tests)]
             role = getattr(request.state, "role", None)
+            if b.get("proposal") and (raw_cmds or b.get("propose")):
+                raise CadError("SCHEMA_INVALID", "proposal (vorhandenen Vorschlag prüfen) nicht zusammen mit commands oder propose",
+                               hint="Entweder einen Vorschlag prüfen oder neue Befehle bauen")
             if b.get("proposal"):
                 new, _ = model_for(str(b["proposal"]))
             elif raw_cmds:
@@ -1833,10 +1836,11 @@ def create_app(state: State) -> FastAPI:
             items = D.suche(D.filament_liste(pre), q[:200], hersteller=hersteller or None, material=material or None)
             if drucker:
                 printer = D.drucker_fuer_maschine(drucker)
+                compat = {f["name"]: f.get("compatible_printers") or [] for f in (pre or {}).get("filament", [])}
                 for it in items:
                     it["eignung"] = D.pruefe_kombination(printer, it.get("material"))
                     if it["herkunft"] == "engine":
-                        it["profil"] = next((n for n in it["profile"] if n.endswith("@" + drucker) or drucker in n), None)
+                        it["profil"] = next((n for n in it["profile"] if drucker in compat.get(n, ())), None)
                         it["weg"] = "Engine-Profil" if it["profil"] else "nicht für diesen Drucker"
                     else:
                         it["weg"] = "ableiten" if D.basisprofil(pre, drucker, it["material"]) else "kein Basisprofil"

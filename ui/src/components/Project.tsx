@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { api, ApiFailure, type ApiError } from "../api";
 import { Dialog, NumField, Row } from "./Fields";
 import type { Commit } from "./Tools";
@@ -159,7 +159,7 @@ export function ExportDialog(props: { model: any; report: any; onClose: () => vo
           <label className="block"><input type="checkbox" data-testid="export-3mf" checked={mf} onChange={(e) => setMf(e.target.checked)} /> 3MF mit allen Druckteilen in Drucklage (für Bambu Studio)</label>
           <label className="block"><input type="checkbox" data-testid="export-bom" checked={bom} onChange={(e) => setBom(e.target.checked)} /> Stückliste (CSV; Druckteile und Referenzkörper, keine Bestellung)</label>
         </Row>
-        {unknown.length > 0 && <div className="small muted">Ungeprüft: {unknown.map((c: any) => c.label ?? c.id).join(", ")}</div>}
+        {unknown.length > 0 && <div className="small muted" data-testid="export-unknown">Noch ungeprüft ({unknown.length}): {Array.from(new Set(unknown.map((c: any) => String(c.label ?? c.message ?? c.id).replace(/[.\s]+$/, "")))).join(" · ")}</div>}
         <p className="muted small">Export erfolgt nach exports/&lt;revision&gt;/. Vorhandene Ausgaben werden nie ersetzt. Profil, Plattenanordnung, Support und Druckstart bleiben im Slicer.</p>
       </>}
       <Errors errors={errors} />
@@ -244,18 +244,23 @@ export function ProposalPanel(props: {
 }) {
   const open = props.proposals.filter((p) => p.status === "valid" || p.status === "invalid");
   const d = props.diff;
+  const diffBox = useRef<HTMLDivElement | null>(null);
+  // Vergleich und Übernehmen-Knopf liegen unter der Liste: nach der Auswahl in den sichtbaren Bereich holen
+  useEffect(() => { if (props.active && d?.proposal?.id === props.active) diffBox.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, [props.active, d?.proposal?.id]);
   return (
     <div className="proposals" data-testid="proposals">
       <div className="panel-h">Vorschläge <span className="badge">{open.length}</span></div>
       {open.length === 0 && <div className="muted small pad">Keine offenen Vorschläge. Agenten legen sie mit <code>cad-cli propose</code> an.</div>}
       {open.map((p) => (
-        <div key={p.id} className={"prop-item" + (props.active === p.id ? " sel" : "")} data-testid={`proposal-${p.id}`} onClick={() => props.setActive(props.active === p.id ? null : p.id)}>
+        <div key={p.id} className={"prop-item" + (props.active === p.id ? " sel" : "")} data-testid={`proposal-${p.id}`} role="button" tabIndex={0} aria-pressed={props.active === p.id}
+          onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); props.setActive(props.active === p.id ? null : p.id); } }}
+          onClick={() => props.setActive(props.active === p.id ? null : p.id)}>
           <div><b>{p.summary}</b></div>
           <div className="small muted">{p.id} · {p.status === "valid" ? "gültig" : "ungültig"}{p.stale ? " · veraltet" : ""}{p.tampered ? " · verändert!" : ""}</div>
         </div>
       ))}
       {props.active && d && d.proposal?.id === props.active && (
-        <div className="diff" data-testid="diff">
+        <div className="diff" data-testid="diff" ref={diffBox}>
           <div className="btnrow">
             <button data-testid="toggle-before" className={!props.showAfter ? "on" : ""} onClick={() => props.setShowAfter(false)}>Vorher</button>
             <button data-testid="toggle-after" className={props.showAfter ? "on" : ""} onClick={() => props.setShowAfter(true)}>Nachher</button>

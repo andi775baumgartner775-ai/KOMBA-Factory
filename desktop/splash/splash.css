@@ -1,43 +1,43 @@
-/* KOMBA Factory · Startseite des Rahmens. Farben wie die Arbeitsfläche (Klar + Geisterlicht-Orange). */
+/* KOMBA Factory · Startseite des Rahmens im Leitstand-Stil der Arbeitsfläche (Marineblau, Cyan = Maschine). */
 :root {
-  --bg: #ffffff; --sidebar: #f5f5f7; --card: #ffffff; --ink: #1d1d1f; --muted: #636368; --line: #e3e3e8;
-  --action: #c2410c; --action-ink: #ffffff; --bad: #b42318;
-  color-scheme: light dark;
-}
-@media (prefers-color-scheme: dark) {
-  :root { --bg: #1c1c1e; --sidebar: #161618; --card: #262628; --ink: #f5f5f7; --muted: #a1a1a8; --line: #3a3a3e;
-    --action: #f28a4a; --action-ink: #1a0d04; --bad: #ff8a80; }
+  --bg: #060b14; --panel: #0a1424; --ink: #dcecff; --muted: #7d97b6; --line: #173250;
+  --accent: #5fd4ff; --accent-ink: #031019; --bad: #ff5a72;
+  color-scheme: dark;
 }
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
-body { display: grid; place-items: center; background: var(--sidebar); color: var(--ink);
-  font: 14px/1.45 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
-.card { position: relative; width: min(520px, calc(100vw - 32px)); padding: 32px 32px 28px; background: var(--card);
-  border: 1px solid var(--line); border-radius: 14px; text-align: center; }
-/* Geisterstufe: eine gestufte Ecke oben rechts (KOMBA DESIGN-2.0), sparsam eingesetzt */
-.kf-step { --step: 10px; border-top-right-radius: 0; }
-.kf-step::after { content: ""; position: absolute; top: -1px; right: -1px; width: calc(2 * var(--step) + 1px);
-  height: calc(2 * var(--step) + 1px); pointer-events: none;
+body { display: grid; place-items: center; color: var(--ink);
   background:
-    linear-gradient(var(--line), var(--line)) left 0 top 0 / 1px calc(var(--step) + 1px) no-repeat,
-    linear-gradient(var(--line), var(--line)) left 0 top var(--step) / calc(var(--step) + 1px) 1px no-repeat,
-    linear-gradient(var(--line), var(--line)) left var(--step) top var(--step) / 1px calc(var(--step) + 1px) no-repeat,
-    linear-gradient(var(--line), var(--line)) left var(--step) top calc(2 * var(--step)) / calc(var(--step) + 1px) 1px no-repeat,
-    linear-gradient(var(--sidebar), var(--sidebar)) right 0 top 0 / calc(2 * var(--step)) var(--step) no-repeat,
-    linear-gradient(var(--sidebar), var(--sidebar)) right 0 top var(--step) / var(--step) var(--step) no-repeat; }
-.geisto { image-rendering: pixelated; display: block; margin: 0 auto 12px; }
-h1 { margin: 0 0 4px; font: 600 22px/1.2 Bahnschrift, "Segoe UI Variable Display", "Segoe UI", sans-serif; letter-spacing: .01em; }
-.title { margin: 8px 0 4px; font-weight: 600; font-size: 16px; }
+    radial-gradient(ellipse at 50% 42%, rgba(95,212,255,.10), transparent 60%),
+    linear-gradient(rgba(95,212,255,.045) 1px, transparent 1px) 0 0 / 100% 32px,
+    linear-gradient(90deg, rgba(95,212,255,.045) 1px, transparent 1px) 0 0 / 32px 100%,
+    var(--bg);
+  font: 14px/1.45 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
+.card { position: relative; width: min(520px, calc(100vw - 32px)); padding: 34px 32px 28px; background: rgba(10,20,36,.92);
+  border: 1px solid var(--line); border-radius: 3px; text-align: center;
+  box-shadow: 0 0 0 1px rgba(95,212,255,.14), 0 18px 60px rgba(0,0,0,.6); }
+/* Eckmarken wie im Arbeitsfenster */
+.card::before, .card::after { content: ""; position: absolute; width: 18px; height: 18px; pointer-events: none; }
+.card::before { left: -1px; top: -1px; border-left: 2px solid var(--accent); border-top: 2px solid var(--accent); }
+.card::after { right: -1px; bottom: -1px; border-right: 2px solid var(--accent); border-bottom: 2px solid var(--accent); }
+.geisto { image-rendering: pixelated; display: block; margin: 0 auto 12px; filter: drop-shadow(0 0 14px rgba(95,212,255,.35)); }
+h1 { margin: 0 0 4px; font: 600 22px/1.2 Bahnschrift, "Segoe UI Variable Display", "Segoe UI", sans-serif; letter-spacing: .04em; }
+.title { margin: 8px 0 4px; font-weight: 600; font-size: 16px; color: var(--accent); }
 .detail { margin: 0 auto; max-width: 44ch; color: var(--muted); overflow-wrap: anywhere; }
 body[data-zustand="fehler"] .title { color: var(--bad); }
 body[data-zustand="fehler"] .title::before { content: "⚠ "; }
+body[data-zustand="fehler"] .card::before, body[data-zustand="fehler"] .card::after { border-color: var(--bad); }
 .activity[hidden] { display: none; }
-.activity { display: inline-flex; gap: 6px; margin-top: 18px; }
-.activity span { width: 7px; height: 7px; border-radius: 2px; background: var(--action); opacity: .35; animation: kf-dot 1.2s ease-in-out infinite; }
-.activity span:nth-child(2) { animation-delay: .2s; } .activity span:nth-child(3) { animation-delay: .4s; }
-@keyframes kf-dot { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .activity span { animation: none; opacity: .8; } }
+/* Laufbalken: ein Lichtpunkt fährt die Linie ab, solange der Kern startet */
+.activity { display: block; position: relative; height: 2px; margin: 22px auto 0; width: 180px; background: var(--line); overflow: hidden; }
+.activity span { display: none; }
+.activity::after { content: ""; position: absolute; top: 0; bottom: 0; width: 56px; left: -56px;
+  background: linear-gradient(90deg, transparent, var(--accent), transparent); animation: kf-run 1.4s cubic-bezier(.4,0,.2,1) infinite; }
+@keyframes kf-run { to { left: 180px; } }
+@media (prefers-reduced-motion: reduce) { .activity::after { animation: none; left: 62px; } }
 .actions { margin: 20px 0 0; }
-.primary { display: inline-block; min-height: 36px; padding: 8px 18px; border-radius: 9px; background: var(--action); color: var(--action-ink);
-  font-weight: 600; text-decoration: none; }
-.primary:focus-visible { outline: 3px solid color-mix(in srgb, var(--action) 45%, transparent); outline-offset: 2px; }
+.primary { display: inline-block; min-height: 36px; padding: 8px 18px; border-radius: 2px; background: var(--accent); color: var(--accent-ink);
+  font-weight: 600; text-decoration: none; box-shadow: 0 0 14px rgba(95,212,255,.35); }
+.primary:hover { background: #8fe2ff; }
+.primary:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.primary[aria-disabled="true"] { opacity: .6; pointer-events: none; }

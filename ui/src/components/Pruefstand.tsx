@@ -12,7 +12,7 @@ const TYPE_TEXT: Record<string, string> = {
 };
 
 type Step = { id: string; label: string; type: string; status: string; value?: number | null; unit?: string; limit?: string; message?: string;
-  parts: string[]; sweep?: { joint: string; from: number; to: number; hit?: number | null }; collision?: any };
+  parts: string[]; sweep?: { joint: string; from: number; to: number; hit?: number | null }; collision?: any; basis?: boolean };
 type Phase = "aus" | "scan" | "pruefen" | "fertig";
 
 const reduced = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -69,7 +69,11 @@ export function Pruefstand(props: { model: any; viewer: Viewer | null; onAssembl
     return () => { ro.disconnect(); props.viewer?.setInset(0); };
   }, [props.open, props.viewer]);
 
-  const cleanup = () => { const v = props.viewer; v?.setScan(null); v?.setHalo(null); v?.setOverride(null); v?.setMarker(null); };
+  // laufende Prüfung in der Liste sichtbar halten
+  useEffect(() => { box.current?.querySelector(".ps-list li.now")?.scrollIntoView({ block: "nearest" }); }, [cur]);
+  const vref = useRef(props.viewer);
+  vref.current = props.viewer;
+  const cleanup = () => { const v = vref.current; v?.setScan(null); v?.setHalo(null); v?.setOverride(null); v?.setMarker(null); };
   useEffect(() => () => { run.current++; cleanup(); }, []);
   useEffect(() => { if (props.open) start(); else { run.current++; cleanup(); setPhase("aus"); } }, [props.open]);
 
@@ -81,6 +85,7 @@ export function Pruefstand(props: { model: any; viewer: Viewer | null; onAssembl
     const n = 28;
     const qs = Array.from({ length: n + 1 }, (_, i) => from + ((end - from) * i) / n);
     const frames = await Promise.all(qs.map((x) => api.post("/api/kinematics", { drive: { [joint]: x } }).catch(() => null)));
+    if (run.current !== gen) return;
     props.onAssemblyMode();
     for (let i = 0; i < frames.length; i++) {
       if (run.current !== gen) return;
@@ -92,9 +97,14 @@ export function Pruefstand(props: { model: any; viewer: Viewer | null; onAssembl
       await sleep(1700 / n);
     }
     if (st.sweep.hit != null) {
-      for (let k = 0; k < 3 && run.current === gen; k++) { v.setHalo(null); await sleep(120); v.setHalo(Object.fromEntries(st.parts.map((p) => [p, RED]))); await sleep(160); }
+      for (let k = 0; k < 3 && run.current === gen; k++) {
+        v.setHalo(null); await sleep(120);
+        if (run.current !== gen) return;
+        v.setHalo(Object.fromEntries(st.parts.map((p) => [p, RED]))); await sleep(160);
+      }
     }
     await sleep(250);
+    if (run.current !== gen) return;
     // Rückfahrt in die Ausgangslage
     const back = frames[0];
     if (back && run.current === gen) v.setOverride(back.matrices);
@@ -103,7 +113,7 @@ export function Pruefstand(props: { model: any; viewer: Viewer | null; onAssembl
   async function start() {
     const gen = ++run.current;
     const v = props.viewer;
-    setErr(""); setSummary(null); setCur(-1); setQ(null);
+    setErr(""); setSummary(null); setCur(-1); setQ(null); setSteps([]);
     setPhase("scan");
     cleanup();
     const repP = api.get("/api/report").catch((e) => { if (e instanceof ApiFailure) setErr(e.errors.map((x) => x.message).join("; ")); return null; });
@@ -114,12 +124,13 @@ export function Pruefstand(props: { model: any; viewer: Viewer | null; onAssembl
     repP.then((r) => { rep = r; done = true; });
     while (run.current === gen) {
       const k = ((performance.now() - t0) / 1300) % 1;
-      v?.setScan(k);
+      if (!reduced()) v?.setScan(k);
       await sleep(16);
       if (done && performance.now() - t0 > (reduced() ? 0 : 1300)) break;
     }
     v?.setScan(null);
-    if (run.current !== gen || !rep) { if (!rep) setPhase("fertig"); return; }
+    if (run.current !== gen) return;
+    if (!rep) { setPhase("fertig"); return; }
     props.onReport(rep);
     const res: Record<string, any> = {};
     for (const c of rep.checks ?? []) if (c.test) res[c.test] = c;
@@ -132,9 +143,19 @@ export function Pruefstand(props: { model: any; viewer: Viewer | null; onAssembl
       if (j && t.type === "hub" && j.min != null && j.max != null) st.sweep = { joint: j.id, from: j.min, to: j.max };
       if (j && t.type === "kollisionsfrei" && t.von != null && t.bis != null) st.sweep = { joint: j.id, from: t.von, to: t.bis };
       if (st.sweep && r.collision?.q != null) st.sweep.hit = r.collision.q;
+      if (st.sweep && !st.parts.length && j?.child) st.parts = [j.child];  // bewegtes Teil hervorheben
       if (r.collision) st.parts = [r.collision.a, r.collision.b];
       return st;
     });
+    // Grundprüfungen des Berichts (Körper, Anforderungen, Kollision, Wandstärken …) gehören mit auf den Prüfstand
+    const names: Record<string, string> = Object.fromEntries((props.model.parts ?? []).map((p: any) => [p.id, p.label || p.id]));
+    for (const c of rep.checks ?? []) {
+      if (c.test) continue;
+      const parts: string[] = c.parts ?? [];
+      const kurz = String(c.method ?? "Prüfung").split(" (")[0];
+      list.push({ id: c.id, label: c.label || (parts.length ? `${kurz}: ${parts.map((x) => names[x] ?? x).join(" ↔ ")}` : c.message || kurz), type: kurz,
+        status: c.status ?? "unknown", value: c.value, unit: String(c.unit ?? "").replace("mm3", "mm³").replace("mm2", "mm²"), limit: c.limit, message: c.message, parts, basis: true });
+    }
     setSteps(list);
     setSummary(rep.summary);
     setPhase("pruefen");
@@ -143,12 +164,12 @@ export function Pruefstand(props: { model: any; viewer: Viewer | null; onAssembl
       const st = list[i];
       setCur(i); setQ(null);
       v?.setHalo(Object.fromEntries(st.parts.map((p) => [p, CYAN])));
-      await sleep(260);
+      await sleep(st.basis ? 90 : 260);
       if (st.sweep) { try { await sweep(gen, st); } catch { /* Anzeige ist optional */ } }
-      else await sleep(650);
+      else await sleep(st.basis ? 230 : 650);
       if (run.current !== gen) return;
       v?.setHalo(Object.fromEntries(st.parts.map((p) => [p, st.status === "pass" ? GREEN : st.status === "fail" || st.status === "error" ? RED : CYAN])));
-      await sleep(420);
+      await sleep(st.basis ? 140 : 420);
     }
     v?.setHalo(null); v?.setOverride(null);
     setCur(list.length);
@@ -160,7 +181,10 @@ export function Pruefstand(props: { model: any; viewer: Viewer | null; onAssembl
   const pass = done.filter((s) => s.status === "pass").length;
   const fail = done.filter((s) => s.status === "fail" || s.status === "error").length;
   const active = phase === "pruefen" ? steps[cur] : null;
-  const overall = phase !== "fertig" ? "run" : fail ? "fail" : steps.length && pass === steps.length ? "pass" : "unknown";
+  const open = done.filter((s) => s.status === "unknown").length;
+  const warn = done.filter((s) => s.status === "warn").length;
+  // offene (manuelle/ungeprüfte) Punkte sind kein Fehler: grün, wenn nichts fehlschlägt und etwas bestanden ist
+  const overall = phase !== "fertig" ? "run" : fail ? "fail" : pass > 0 ? "pass" : "unknown";
   return (
     <div ref={box} className={`pruefstand ph-${phase}`} data-testid="pruefstand" role="region" aria-label="Prüfstand">
       <div className="ps-head">
@@ -170,9 +194,10 @@ export function Pruefstand(props: { model: any; viewer: Viewer | null; onAssembl
         </Ring>
         <div className="ps-title">
           <div className="ps-name">Prüfstand</div>
-          <div className="ps-state" data-testid="pruefstand-state">{phase === "scan" ? "Geometrie wird erfasst und geprüft" : phase === "pruefen" ? `Prüfung ${cur + 1} von ${steps.length}`
-            : steps.length === 0 ? "Keine ausführbaren Prüfungen angelegt" : fail ? `${fail} Prüfung${fail > 1 ? "en" : ""} nicht bestanden` : pass === steps.length ? "Alle Prüfungen bestanden" : "Teilweise offen"}</div>
-          {summary && <div className="ps-sum">Bericht: {summary.pass ?? 0} ok · {summary.warn ?? 0} Hinweis · {summary.fail ?? 0} Fehler · {summary.unknown ?? 0} offen</div>}
+          <div className="ps-state" data-testid="pruefstand-state" role="status" aria-live="polite">{phase === "scan" ? "Geometrie wird erfasst und geprüft" : phase === "pruefen" ? `Prüfung ${cur + 1} von ${steps.length}`
+            : steps.length === 0 ? "Keine Prüfungen vorhanden" : fail ? `${fail} Prüfung${fail > 1 ? "en" : ""} nicht bestanden` : pass === steps.length ? "Alle Prüfungen bestanden"
+            : `${pass} bestanden${warn ? `, ${warn} Hinweis${warn > 1 ? "e" : ""}` : ""}${open ? `, ${open} noch offen` : ""}`}</div>
+          {summary && phase === "fertig" && open > 0 && <div className="ps-sum">Offen heißt: nicht automatisch prüfbar oder Angabe fehlt (z. B. Druckraum).</div>}
         </div>
         <div className="ps-actions">
           <button className="mini" data-testid="pruefstand-again" disabled={phase === "scan" || phase === "pruefen"} onClick={start} title="Erneut abspielen" aria-label="Erneut abspielen">↻</button>
@@ -198,8 +223,8 @@ export function Pruefstand(props: { model: any; viewer: Viewer | null; onAssembl
             <span className="ps-dot" aria-hidden="true" />
             <span className="ps-l">{s.label}</span>
             <span className="ps-v">{shown ? (s.value != null ? `${fmt(s.value, 3)} ${s.unit ?? ""}` : s.status === "pass" ? "frei" : "") : ""}</span>
-            <span className="ps-s">{shown ? (s.status === "pass" ? "bestanden" : s.status === "fail" ? "nicht bestanden" : s.status === "error" ? "Fehler" : "offen") : i === cur ? "läuft" : ""}</span>
-            {shown && s.status !== "pass" && s.message && <span className="ps-m">{s.message}</span>}
+            <span className="ps-s">{shown ? (s.status === "pass" ? "bestanden" : s.status === "fail" ? "nicht bestanden" : s.status === "error" ? "Fehler" : s.status === "warn" ? "Hinweis" : "offen") : i === cur ? "läuft" : ""}</span>
+            {shown && s.status !== "pass" && s.message && !s.label.includes(s.message) && !s.message.includes(s.label) && <span className="ps-m">{s.message}</span>}
           </li>);
         })}
       </ol>

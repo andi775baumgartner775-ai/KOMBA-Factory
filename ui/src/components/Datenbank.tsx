@@ -22,7 +22,9 @@ export function DatenbankDialog(props: { onClose: () => void }) {
   const [hersteller, setHersteller] = useState("");
   const [material, setMaterial] = useState("");
   const [mats, setMats] = useState<any[]>([]);
-  const [items, setItems] = useState<any[] | null>(null);
+  const [loaded, setLoaded] = useState<{ tab: Tab; items: any[] } | null>(null);
+  // Liste gilt nur für den Reiter, für den sie geladen wurde (kein Aufblitzen fremder Zeilen beim Umschalten)
+  const items = loaded && loaded.tab === tab ? loaded.items : null;
   const [machine, setMachine] = useState<string>("");
   const [machines, setMachines] = useState<string[]>([]);
   const [sel, setSel] = useState<any>(null);
@@ -37,16 +39,18 @@ export function DatenbankDialog(props: { onClose: () => void }) {
   }, []);
   useEffect(() => {
     if (tab === "materialien") return;
-    setItems(null);
+    setLoaded(null);
+    setSel(null); setDone(null);
+    let alive = true;
     const t = window.setTimeout(async () => {
       const p = new URLSearchParams();
       if (q.trim()) p.set("q", q.trim());
       if (hersteller) p.set("hersteller", hersteller);
       if (tab === "filamente" && material) p.set("material", material);
       if (tab === "filamente" && machine) p.set("drucker", machine);
-      try { setItems((await api.get(`/api/datenbank/${tab}?${p}`)).items); } catch (e) { fail(e); setItems([]); }
+      try { const r = await api.get(`/api/datenbank/${tab}?${p}`); if (alive) setLoaded({ tab, items: r.items }); } catch (e) { if (alive) { fail(e); setLoaded({ tab, items: [] }); } }
     }, 160);
-    return () => window.clearTimeout(t);
+    return () => { alive = false; window.clearTimeout(t); };
   }, [tab, q, hersteller, material, machine]);
   const herst = useMemo(() => Array.from(new Set((items ?? []).map((x) => x.hersteller))).sort(), [items]);
   const matList = useMemo(() => mats.filter((m) => !q.trim() || (m.key + " " + m.name + " " + m.gruppe).toLowerCase().includes(q.trim().toLowerCase())), [mats, q]);
@@ -71,7 +75,7 @@ export function DatenbankDialog(props: { onClose: () => void }) {
           </>}
         </div>
         <div className="db-bar-top">
-          <span className="tabs">{(["filamente", "drucker", "materialien"] as Tab[]).map((t) => <button key={t} data-testid={`db-tab-${t}`} className={tab === t ? "on" : ""}
+          <span className="tabs" role="tablist" aria-label="Bereich">{(["filamente", "drucker", "materialien"] as Tab[]).map((t) => <button key={t} role="tab" aria-selected={tab === t} data-testid={`db-tab-${t}`} className={tab === t ? "on" : ""}
             onClick={() => { setTab(t); setSel(null); setHersteller(""); setDone(null); }}>{t === "filamente" ? "Filamente" : t === "drucker" ? "Drucker" : "Materialien"}</button>)}</span>
           <input data-testid="db-q" placeholder={tab === "materialien" ? "Material suchen: PETG, CF, TPU…" : tab === "drucker" ? "Drucker suchen: K1, MK4, Voron…" : "Filament suchen: Prusament, eSUN PLA+…"}
             value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
@@ -127,8 +131,10 @@ export function DatenbankDialog(props: { onClose: () => void }) {
                     : <span className="muted">Kein passendes Basisprofil der Engine für {sel.material} auf diesem Drucker.</span>}
                   <div className="muted small">Erbt das passende Generic-Profil der Engine und setzt die Herstellerwerte. Ein eigenes Profil, der Druck selbst startet nie automatisch.</div>
                 </div>}
-                {done && done.id === sel.id && <div className="okbox" data-testid="db-adopt-ok">Profil „{done.name}“ angelegt (Basis {done.basis}). Unter Drucken als Filament wählbar.</div>}
-                {errors.some((e) => e.code === "CONFLICT") && <button data-testid="db-adopt-update" onClick={() => adopt(sel, true)}>Vorhandenes Profil aktualisieren</button>}
+                {done && done.id === sel.id && (done.state === "übersprungen"
+                  ? <div className="warnbox" data-testid="db-adopt-skip">Ein Profil „{done.name}“ mit anderen Werten gibt es schon. Es wurde nichts geändert.
+                    <div><button data-testid="db-adopt-update" onClick={() => adopt(sel, true)}>Vorhandenes Profil ersetzen</button></div></div>
+                  : <div className="okbox" data-testid="db-adopt-ok">Profil „{done.name}“ {done.state === "unverändert" ? "ist schon vorhanden" : "angelegt"} (Basis {done.basis}). Unter Drucken als Filament wählbar.</div>)}
               </>}
               {mat && <div className="db-mat">
                 {tab !== "materialien" && <div className="db-sub">Material {mat.name}</div>}

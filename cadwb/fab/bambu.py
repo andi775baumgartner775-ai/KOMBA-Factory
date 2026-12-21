@@ -214,7 +214,7 @@ def resolve_profile(engine: Engine, kind: str, name: str) -> Profile:
         raw = p.read_bytes()
         h.update(raw)
         chain.append((cur, json.loads(raw.decode("utf-8"))))
-        cur = chain[-1][1].get("inherits") or None
+        cur = (chain[-1][1].get("inherits") or "").replace("/", " ") or None  # Dateinamen der Engine ersetzen "/" durch " "
         if len(chain) > 16:
             raise CadError("PROFILE_INVALID", f"Vererbung von „{name}“ zu tief oder zyklisch")
     merged: dict[str, Any] = {}
@@ -241,10 +241,12 @@ def list_presets(engine: Engine) -> dict[str, Any]:
     key = (str(engine.exe), engine.version,
            tuple((k, tuple(sorted((p.name, p.stat().st_mtime_ns) for p in user_profile_dir(k).glob("*.json"))))
                  for k in ("machine", "process", "filament")))
-    if key not in _PRESETS:
+    hit = _PRESETS.get(key)
+    if hit is None:
+        hit = _list_presets(engine)
         _PRESETS.clear()
-        _PRESETS[key] = _list_presets(engine)
-    return copy.deepcopy(_PRESETS[key])
+        _PRESETS[key] = hit
+    return copy.deepcopy(hit)
 
 
 def _list_presets(engine: Engine) -> dict[str, Any]:
@@ -260,7 +262,10 @@ def _list_presets(engine: Engine) -> dict[str, Any]:
             if d.get("instantiation") != "true" or p.stem in seen[kind]:
                 continue
             seen[kind].add(p.stem)
-            e: dict[str, Any] = {"name": d.get("name", p.stem), "vendor": vd.name}
+            # Name = Dateiname (so wird das Profil auch gefunden); der Anzeigename kann Zeichen wie "/" enthalten
+            e: dict[str, Any] = {"name": p.stem, "vendor": vd.name}
+            if d.get("name") and d["name"] != p.stem:
+                e["label"] = d["name"]
             if kind != "machine":
                 e["compatible_printers"] = d.get("compatible_printers", [])
             else:

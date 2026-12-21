@@ -177,7 +177,8 @@ def _run(t: Any, sc: _Scene, ctx: dict[str, Any]) -> dict[str, Any]:
                     "remedy": "Spiel vergrößern oder Anschlag vor die Kollision legen"}
         if typ == "hub":
             ok = _in(t, value)
-            return {"status": "pass" if ok else "fail", "value": round(value, 4), "unit": "mm/°", "limit": _limit(t, ""),
+            unit = "°" if j.type == "revolute" else "mm"
+            return {"status": "pass" if ok else "fail", "value": round(value, 4), "unit": unit, "limit": _limit(t, unit),
                     "message": f"Hub {t.gelenk}: {value:g}, kollisionsfrei über den ganzen Weg",
                     "remedy": "" if ok else "Anschläge des Gelenks anpassen"}
         return {"status": "pass", "message": "Keine Durchdringung" + ("" if t.gelenk is None else f" über {t.gelenk} = {t.von:g} … {t.bis:g}")}

@@ -395,7 +395,14 @@
           "id": "stange",
           "op": "cylinder",
           "diameter": 6,
-          "height": 24,
+          "height": {
+            "add": [
+              16,
+              {
+                "ref": "hub"
+              }
+            ]
+          },
           "at": [
             0,
             0,

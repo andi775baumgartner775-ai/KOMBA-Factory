@@ -125,14 +125,23 @@ def material_key(filament_type: str | None, name: str | None = None) -> str | No
     t = (filament_type or "").upper()
     n = (name or "").upper()
     toks = [x for x in re.split(r"[\s_/()]+", t) if x]
+    if "PC" in toks and "ABS" in toks:
+        return "PC-ABS"
+    for a, b, key in (("PETG", "CF", "PETG-CF"), ("PET", "CF", "PET-CF"), ("PLA", "CF", "PLA-CF"), ("ABS", "GF", "ABS-GF"),
+                      ("ASA", "CF", "ASA-CF"), ("PC", "CF", "PC-CF"), ("PPS", "CF", "PPS-CF"), ("PPA", "CF", "PPA-CF"),
+                      ("PPA", "GF", "PPA-CF"), ("PP", "GF", "PP-GF"), ("PA", "CF", "PA-CF"), ("PA", "GF", "PA-GF")):
+        if a in toks and b in toks:
+            return key
     for frag, key in _TYPE_ORDER:
         if any(x.startswith(frag) for x in toks):
             if key == "TPU" and re.search(r"\b8[05]A\b", n + " " + t):
                 return "TPU-85A"
             return key
     for x in toks:
+        if re.fullmatch(r"PPA(-.*)?", x):
+            return "PPA-CF"  # PPA wird praktisch nur faserverstärkt gedruckt; Richtwerte dieser Klasse
         for pre, key in (("PA", "PA"), ("PC", "PC"), ("PP", "PP"), ("PE", None)):
-            if x.startswith(pre) and not x.startswith(("PET", "PEEK", "PEI")):
+            if re.fullmatch(pre + r"(\d+)?(-.*)?", x):
                 return key
     if "PLA" in t:
         for frag, key in (("SILK", "PLA-SILK"), ("MATT", "PLA-MATT"), ("WOOD", "PLA-HOLZ"), ("HOLZ", "PLA-HOLZ"),
@@ -353,20 +362,27 @@ def _engine_filaments(presets: dict[str, Any]) -> list[dict[str, Any]]:
     return sorted(out, key=lambda x: (x["hersteller"], x["produkt"]))
 
 
+VENDOR_NAMEN = {"BBL": "Bambu Lab"}  # Herstellerordner der Engine -> Herstellername
+
+
 def drucker_liste(presets: dict[str, Any] | None) -> list[dict[str, Any]]:
     """Tabelle + jede Engine-Maschine; Tabelleneinträge werden mit vorhandenen Engine-Profilen verknüpft."""
     machines = {m["name"]: m for m in (presets or {}).get("machine", [])}
     out, linked = [], set()
+    strip = lambda n: re.sub(r"\s+\d\.\d nozzle$", "", n)  # noqa: E731
     for d in DRUCKER:
-        e = {**d, "engine": [n for n in d["engine"] if n in machines], "schichtberechnung": False}
-        e["schichtberechnung"] = bool(e["engine"])
-        linked.update(e["engine"])
+        bases = {strip(n) for n in d["engine"]}
+        # alle Düsenvarianten derselben Maschine gehören zum Tabelleneintrag (keine Doppelten ohne Daten)
+        eng = [n for n in sorted(machines) if n in d["engine"] or (strip(n) in bases and machines[n].get("origin") != "eigene")]
+        e = {**d, "engine": eng, "schichtberechnung": bool(eng)}
+        linked.update(eng)
         out.append(e)
     for name, m in sorted(machines.items()):
         if name in linked or m.get("origin") == "eigene":
             continue
         mod = re.sub(r"\s+\d\.\d nozzle$", "", name)
-        out.append({"id": "engine_" + re.sub(r"[^a-z0-9]+", "_", name.lower()).strip("_"), "hersteller": m.get("vendor", ""), "modell": mod,
+        out.append({"id": "engine_" + re.sub(r"[^a-z0-9]+", "_", name.lower()).strip("_"), "hersteller": VENDOR_NAMEN.get(m.get("vendor", ""), m.get("vendor", "")),
+                    "modell": mod[len(VENDOR_NAMEN.get(m.get("vendor", ""), "\0")):].strip() or mod,
                     "bauraum": None, "duese_max_c": None, "bett_max_c": None, "gehaeuse": None, "kammer_beheizt_c": None,
                     "kinematik": None, "engine": [name], "hinweis": f"Düse {m.get('nozzle')} mm", "schichtberechnung": True,
                     "quelle": "Profil der lokalen Engine (Bambu Studio)"})
@@ -386,7 +402,7 @@ def drucker_fuer_maschine(machine: str | None) -> dict[str, Any] | None:
 def filament_liste(presets: dict[str, Any] | None) -> list[dict[str, Any]]:
     eng = _engine_filaments(presets or {})
     have = {(e["hersteller"].lower(), e["produkt"].lower()) for e in eng}
-    tab = [f for f in FILAMENTE if (f["hersteller"].lower(), f["produkt"].lower()) not in have]
+    tab = [dict(f) for f in FILAMENTE if (f["hersteller"].lower(), f["produkt"].lower()) not in have]  # Kopien: Aufrufer ergänzen Felder
     return sorted(eng + tab, key=lambda x: (x["hersteller"].lower(), x["produkt"].lower()))
 
 

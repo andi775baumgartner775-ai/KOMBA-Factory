@@ -244,3 +244,12 @@ Diese Werkzeuge bekommt das Modell:
 Annehmen, Einstellungen, Sperren, Profile und Druckstart sind nicht darunter.
 
 **Prüfungen.** `label` ist jetzt optional. Fehlt sie, gilt die Kennung als Bezeichnung.
+
+## Version 0.5.1: Änderungen für Agenten
+
+- `POST /api/agent/build`: `proposal` (vorhandenen Vorschlag prüfen) geht nicht mehr zusammen mit `commands` oder `propose`. Antwort dann `SCHEMA_INVALID`.
+- `GET /api/context` antwortet auch bei kaputtem Modell (ohne `check_blocking`), statt mit einem Serverfehler.
+- Prüfung `hub`: Einheit ist jetzt `mm` (Schubgelenk) oder `°` (Drehgelenk) statt `mm/°`.
+- Werkzeug `datenbank` (Geisto): liefert höchstens 15 kompakte Einträge mit `anzahl` vorn. Eine Suche ohne Treffer liefert eine leere Liste.
+- Lokaler Endpunkt: Umleitungen werden nicht verfolgt, ein Port, der keine Zahl ist, wird abgewiesen.
+- Profilnamen der Engine sind die Dateinamen (z. B. `Bambu Support For PA PET @BBL A1`); der Anzeigename mit „/“ steht in `label`.

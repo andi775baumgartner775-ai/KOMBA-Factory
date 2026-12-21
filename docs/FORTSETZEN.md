@@ -137,3 +137,13 @@ Der Kugelschreiber verriegelt über Stift und Kerbe durch Drehen; geprüft ist d
 **Tests:** `tests/test_datenbank.py`, `tests/test_assistant.py::test_chat_mit_verlauf_bauen_und_servererkennung`.
 
 **Nachweise:** Bilder in `Nachweise/v05/`.
+
+## Version 0.5.1 (2026-12-21): was man wissen muss
+
+- **Installieren nur aus einem echten Terminal.** Aus den Werkzeugen der Claude-Desktop-App landet eine Installation nach `%LOCALAPPDATA%` in einem abgeschotteten Ordner. Die App startet dann mit „CAD-Kern nicht gefunden“. Richtig: `Start-Process -FilePath '<setup.exe>' -ArgumentList '/S' -Wait` im Terminal.
+- **Testprojekte für die installierte App** liegen unter `Nachweise/v051/projekte` (echter Ordner). Start mit Projekt: `komba-factory.exe "<Projektordner>"`.
+- **Abgebrochene e2e-Läufe** lassen `cad-workbench.exe` aus `.venv/Scripts` laufen. Danach scheitert `uv run` (Datei gesperrt) und der Lauf endet mit „0/0“. Diese Prozesse beenden, dann neu starten.
+- **Versionswechsel nicht während eines e2e-Laufs.** `uv run` baut das Paket dann neu und die Kommandozeile liefert kurz nichts.
+- **Neuer e2e-Test `V051`**: Prüfstand mit Grundprüfungen, Vorschlag-Hinweis, Druckdatenbank, Exporthinweis.
+- **Prüfstand** (`ui/src/components/Pruefstand.tsx`): eigene Prüfungen zuerst, danach die Einträge aus `/api/report` ohne `test` als kurze Schritte (`basis`).
+- **Vorladen der Profile**: `cadwb/service/launcher.py` (`warm`), nur im echten Dienst, nicht in Tests.

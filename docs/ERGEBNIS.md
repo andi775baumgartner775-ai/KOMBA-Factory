@@ -335,3 +335,46 @@ Ich habe die Oberfläche im Browser gegen den echten Dienst bedient. Die Bilder 
 - Installer: `desktop/src-tauri/target/release/bundle/nsis/KOMBA Factory_0.5.0_x64-setup.exe` (194,8 MiB).
 - SHA-256: `a913276dd112e07efb1a245017fc39f7e3c15d11954d75f7a75cfad281bc7460`.
 - Prüfung der gepackten Laufzeit: Version 0.5.0, 260 Bibliotheksteile, 38 Materialien, Chat-Werkzeuge vorhanden, Prüfstand im UI-Bundle.
+
+## Version 0.5.1 (2026-12-21): Durchsicht, Installation, Test mit vier Projekten
+
+### Was verbessert wurde
+
+- **Unabhängige Durchsicht** des gesamten Stands 0.5: 22 Befunde, alle behoben. Kein Befund betraf die Agentenrechte.
+- **Prüfstand** spielt auch die Grundprüfungen ab. Vorher stand bei Projekten ohne eigene Prüfungen „0/0“.
+- **Vorschlag in der Kopfzeile** („1 Vorschlag offen“), der Klick führt zum Vergleich.
+- **Druckdatenbank:** keine doppelten Drucker, richtige Herstellernamen, Engine-Filamente über die Freigabeliste zugeordnet, kein Aufblitzen fremder Zeilen beim Reiterwechsel, Profile werden beim Start vorgeladen.
+- **Chat:** kein Verfolgen von Umleitungen, Abbruch auch zwischen Werkzeugaufrufen, sauberer Verlauf, kompakte Datenbankantworten.
+- **Oberfläche:** Kopfzeile passt in eine Zeile, alle fünf Reiter der Seitenleiste bleiben sichtbar, Startseite im Leitstand-Stil, Exporthinweis in Klartext, Hub-Prüfung mit richtiger Einheit.
+
+### Mechanisch belegt
+
+- Python: 234 bestanden, 1 übersprungen (echter Modelltest läuft getrennt).
+- Oberfläche (e2e, Chrome): 43 von 44 bestanden, der übersprungene Test B-UI danach mit LM Studio (gemma-4-12b) bestanden. Neu: Test `V051`.
+- TypeScript, cargo fmt, clippy, cargo test: grün.
+
+### Real bestätigt (installierte App, bedient über das Fenster)
+
+Die App wurde echt installiert und mit vier Projekten aus `Nachweise/v051/projekte` geprüft:
+
+- **Gehäuse:** Start, Prüfstand, Druckdatenbank (38 Materialien, 160 Drucker, 202 Filamente), Bambu Studio erkannt. Ein Vorschlag „Breite 90“ von der Kommandozeile erschien ohne Neuladen, wurde verglichen und per Klick übernommen. Export mit STL, STEP und Manifest (90 × 50 × 25 mm).
+- **Kugelschreiber:** 27 Prüfungen bestanden, 0 Fehler. Prüfstand 12 von 12, der Drücker-Hub fuhr sichtbar.
+- **Platte:** Prüfstand zeigt 1 bestanden, 2 offen, mit Grund (kein Druckraum, kein Wandmaß).
+- **Druckprüfkörper:** Prüfstand zeigt 3 bestanden, 3 offen.
+- Die App schloss jedes Mal sauber. KOMBA 4.36.5 ist unverändert.
+
+### Gefundene und behobene Fehler aus dem Installationstest
+
+- Erste Installation lag nur im abgeschotteten Ordner der Claude-App („CAD-Kern nicht gefunden“). Echte Installation über das Terminal.
+- Prüfstand „0/0“ bei Projekten ohne eigene Prüfungen; erster Aufruf der Datenbank dauerte rund 30 s; Export zeigte interne Kennungen; Kopfzeile brach um; ein Hinweis stand doppelt; „mm3“ statt „mm³“.
+
+### Offen
+
+- Testdrucke der Profile fehlen weiterhin. Es wurde kein Druck gestartet.
+- Bambu P2S und X2D haben in den Daten keinen Bauraum. Die App zeigt dort „–“.
+- Eingaben per Tastatur in der installierten App wurden nicht von außen geprüft (Fernbedienung kann dort nur klicken). Das decken die e2e-Tests ab.
+
+### Build 0.5.1
+
+- Installer: `desktop/src-tauri/target/release/bundle/nsis/KOMBA Factory_0.5.1_x64-setup.exe` (194,8 MiB).
+- SHA-256: `759d148e67f5bf61e392b019a6fc41ac66e17079bfd928b4068fe85860b2ba4d`.

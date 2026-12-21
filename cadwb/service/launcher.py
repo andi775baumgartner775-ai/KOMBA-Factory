@@ -139,6 +139,18 @@ def main(argv: list[str] | None = None) -> int:
             webbrowser.open(url)
 
     threading.Thread(target=announce, daemon=True).start()
+
+    def warm() -> None:
+        """Profilliste der lokalen Engine vorab einlesen (tausende Dateien): Drucken und Datenbank öffnen dann ohne Wartezeit."""
+        try:
+            from ..fab import bambu
+            e = bambu.find_engine()
+            if e is not None:
+                bambu.list_presets(e)
+        except Exception:  # noqa: BLE001 - reine Beschleunigung, darf den Start nie stören
+            pass
+
+    threading.Thread(target=warm, name="profile-vorladen", daemon=True).start()
     try:
         server.run()
     finally:
