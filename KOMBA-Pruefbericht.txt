@@ -1,0 +1,272 @@
+﻿KOMBA FACTORY
+Prüfbericht zu Fehlern, Änderungen und offenen Prüfungen
+=======================================================
+
+Geprüfter Entwicklungsstand   ef312288b5a66a04ec122aff8fe8db5bfbb266bb
+Ausgangsstand                 6135306
+Branch                        claude/magical-ride-ezbc1c
+Umfang                        3 Entwicklungsschritte, 66 geänderte Dateien
+
+Grundlage sind die Git-Differenzen, die automatisierten Tests und die
+gespeicherten Protokolle der Entwicklung. Für diesen Bericht habe ich
+die Ergebnisse abgeglichen. Es gab keinen neuen vollständigen Testlauf.
+
+1. Kurzurteil
+-------------
+
+Ich konnte drei konkrete Fehler im ursprünglichen Stand reproduzieren.
+Sie betrafen den Änderungsverlauf, den STEP-Export und den Export ohne
+Druckteile. Alle drei wurden korrigiert und durch Tests abgesichert.
+
+Die App hat jetzt einen durchsuchbaren Katalog mit 861 Einträgen, eine
+interaktive 3D-Vorschau und zusätzliche Werkzeuge für KI-gestützte
+Konstruktion und Druckprüfung. Der wichtigste offene Punkt für dein Ziel
+ist die praktische Erprobung. Für die mitgelieferten Konstruktionen liegen
+keine eigenen physischen Druckberichte vor. Eine allgemeine Freigabe zur
+Fertigung lässt sich aus den Softwaretests nicht ableiten.
+
+2. Selbst gefundene und reproduzierte Fehler
+--------------------------------------------
+
+2.1 Speichern konnte Modell und Verlauf auseinanderbringen
+
+Befund
+Bei einem simulierten Schreibfehler der Verlaufsdatei index.json konnte
+die neue Modellversion bereits gespeichert sein. Nach erneutem Öffnen
+fehlte dann die passende Möglichkeit, die Änderung rückgängig zu machen.
+
+Korrektur
+Vor dem Modellwechsel wird der geplante Verlauf in pending.json gesichert.
+Beim Öffnen entscheidet die tatsächlich gespeicherte Modellrevision, ob
+der ausstehende Verlauf übernommen werden muss. Scheitert die automatische
+Wiederherstellung, öffnet die App das Projekt schreibgeschützt und nennt
+den Grund.
+
+Nachweis
+tests/test_regression.py prüft Schreibfehler, einen Abbruch zwischen
+Modell- und Verlaufsspeicherung sowie Fehler bei Undo und Redo.
+
+2.2 Einzelteil und Baugruppe konnten dieselbe STEP-Datei verwenden
+
+Befund
+Ein Bauteil mit der ID „assembly“ konnte mit dem Dateinamen der gesamten
+Baugruppe kollidieren. Wer das Einzelteil weitergab, riskierte, stattdessen
+die Baugruppe zu liefern.
+
+Korrektur
+Der Export reserviert den Baugruppennamen und zusätzlich problematische
+Windows-Dateinamen. Eine STEP-Einzeldatei muss nach dem Einlesen genau
+einen Volumenkörper enthalten.
+
+Nachweis
+test_part_named_assembly prüft verschiedene Dateinamen und die Anzahl
+der Volumenkörper in der Einzeldatei.
+
+2.3 Export ohne Druckteil konnte als Erfolg erscheinen
+
+Befund
+Ein leeres Projekt ließ sich ohne verwertbares Druckteil exportieren,
+ohne dass die erwartete Fehlermeldung erschien.
+
+Korrektur
+Die Exportfunktion verlangt mindestens ein ausgewähltes Druckteil und
+ein unterstütztes Format. Ungültige Exportprüfungen führen zu einem
+Fehler. Reine Kaufteilreferenzen zählen nicht als Druckteile.
+
+Nachweis
+test_empty_export sowie die Browserprüfungen für den Ausschluss von
+Referenzteilen. Das ursprüngliche Fehlerprotokoll enthält für die Punkte
+2.1 bis 2.3 drei fehlgeschlagene Tests. Die entsprechenden Regressionstests
+bestanden im späteren Python-Lauf.
+
+3. Verbesserungen für KI und Konstruktion
+-----------------------------------------
+
+Dein Ziel war, dass die KI möglichst viele Werkzeuge direkt vorfindet,
+schnell arbeiten und fehlende Konstruktionen selbst ergänzen kann.
+
+- Die Kommandozeile bietet eine gezielte Werkzeugsuche mit Detailausgabe,
+  kompakte Katalogabfragen, Modellkontext und ein abrufbares Datenschema.
+- Die KI kann vorhandene Vorlagen suchen, Parameter ändern und eigene
+  parametrische Rezepte zur Prüfung einreichen. Ein Rezept lässt sich
+  prüfen, ohne Projekt oder Bibliothek dauerhaft zu ändern.
+- Ein ID-Präfix trennt eingefügte Bauteile und Parameter. Der Montageversatz
+  legt die Position im Zielprojekt fest. Die Übernahme als Vorschlag erlaubt
+  eine Prüfung vor der Änderung und ein gemeinsames Rückgängigmachen.
+- Der Variantenvergleich untersucht 2 bis 12 Werte eines Parameters.
+  Weniger Warnungen haben Vorrang. Danach zählt das Druckvolumen.
+  Tragfähigkeit und Funktion fließen darin nicht als Messwerte ein.
+- Eingebaute Geometriewerkzeuge und Vorlagen wurden unter anderem um
+  polygonale Prismen, Zahnradgeometrien und gekoppelte Bewegungen ergänzt.
+- Die lokale SQLite-Bibliothek kann eigene Projekte und Versuchsergebnisse
+  nach Modellrevision speichern. Erfolgreich erprobte Vorlagen werden bei
+  der Auswahl bevorzugt. Fehlschläge bleiben sichtbar.
+
+Bewertung
+Der Ablauf Suchen, Konstruieren, Vergleichen, Prüfen und Übernehmen ist
+weitgehend automatisierbar. Eine KI, die selbstständig beliebige neue
+CAD-Kernfunktionen programmiert und deren Qualität nachweist, wurde damit
+nicht nachgewiesen. Auch für eine allgemeine quantitative Steigerung der
+Modellqualität fehlt ein vergleichender Praxistest.
+
+4. Bibliothek und mechanische Prüfung
+-------------------------------------
+
+   40 bewegliche Mechanismen
+      Schubkurbel, Viergelenk, Bajonettverschluss, Stirnräder, Zahnstange
+  125 Druckteile und statische Baugruppen
+      Lagerböcke, Motorplatten, Kabelkämme, Griffe, Mutternaufnahmen
+  696 Kaufteilvarianten als Referenzgeometrie
+      Lager, Schrauben, Muttern, Scheiben, Gewindeeinsätze, O-Ringe
+  ---
+  861 eingebaute Einträge einschließlich verschiedener Abmessungen
+
+Die 22 separat abrufbaren Prusa-Dateien sind in dieser Summe nicht enthalten.
+Für Kaufteile wurden sieben Maßtabellen aus bd_warehouse eingebunden.
+Die Quellen und Grenzen sind in cadwb/core/dimensions/README.md beschrieben.
+
+Die Suche kombiniert Typ, Gruppe und mehrere Suchwörter. Ein Lager kann
+beispielsweise zusammen mit einem passenden Lagerbock eingebaut werden.
+Beim Druckexport wird das als Referenz eingestufte Lager ausgelassen.
+
+Drei unterschiedliche Aussagen sind auseinanderzuhalten.
+
+V1   Der konkrete Einbau wurde digital aufgebaut und statisch geprüft.
+     Warnungen und offene Prüfungen sind weiterhin zu beachten.
+V2   Zusätzlich werden die Ausgangslage und acht weitere Stellungen auf
+     Kollisionen geprüft. Zwischen diesen Stellungen können Konflikte
+     unentdeckt bleiben. Nach Änderungen muss erneut geprüft werden.
+Praxisnachweis
+     Ein dokumentierter Druck- und Funktionstest gilt nur für die getestete
+     Modellrevision und die darin genannten Bedingungen. Die App prüft die
+     Echtheit hinterlegter Belege nicht automatisch.
+
+5. Druckqualität, Import und Export
+-----------------------------------
+
+- STEP- und STL-Import mit Auswahl der Rolle als Druckteil oder Referenz.
+- Wandstärkenprüfung an bis zu 256 Stichproben. Sehr schmale Schwachstellen
+  zwischen den Messpunkten können übersehen werden.
+- Vergleich von sechs Orientierungen anhand der Überhangflächen über 45°.
+  Die Drucklage wird dabei nicht ungefragt geändert.
+- 3MF-Ausgabe je Druckteil in Millimetern ohne Slicer-Profil. Das Netz wird
+  auf Gültigkeit, geschlossene Orientierung und Abmessungen geprüft.
+- Zusätzliche Kontrollen bei STEP und STL. Die Druckanalyse simuliert
+  weder Materialfestigkeit noch Brücken oder reale Stützstrukturen.
+
+6. Oberfläche und Animationen
+------------------------------
+
+- Neue Startseite mit animiertem Zahnradpaar, Vorlagenkarten und Zugriff
+  auf zuletzt geöffnete Projekte. Die Animation lässt sich pausieren.
+- Einheitliche Farben, lokal eingebundene Symbole, neu geordnete Befehle
+  und Fortschrittsanzeige im CAD-Arbeitsbereich.
+- Einklappbarer Modellbaum und Eigenschaftenbereich. In schmalen Fenstern
+  öffnet jeweils eine Seitenleiste, damit Platz für die Zeichnung bleibt.
+- Einblendbares Raster, angepasste Kameraeinpassung und weiche Übergänge
+  zwischen Standardansichten. Manuelle Navigation unterbricht den Übergang.
+- Dialoge mit Tastatursteuerung und Fokusführung. Bei reduzierter Bewegung
+  starten die Animationen pausiert und Ansichtswechsel erfolgen direkt.
+- Überarbeitete deutsche Beschriftungen. Die gespeicherten Bezeichnungen
+  der bestehenden Beispielvorlage blieben für stabile Revisionen erhalten.
+- Dreh- und zoombare 3D-Vorschau vor dem Einfügen. Geänderte Parameter
+  aktualisieren die Geometrie. Der Montageversatz wird bei der separaten
+  Prüfung im Zielprojekt berücksichtigt.
+- Die Vorschau verwendet 121 vorberechnete Stellungen und interpoliert
+  dazwischen im Browser. Wiedergabe, Pause und Positionsregler benötigen
+  keinen neuen CAD-Aufbau pro Bild. 121 Animationsstellungen bedeuten
+  weiterhin nur neun separat überprüfte Kollisionsstellungen.
+
+7. Testprotokoll und Messwerte
+-------------------------------
+
+Erster dokumentierter Standardlauf              58 Tests bestanden
+Zusatzprüfung am Ausgangsstand                   3 Fehler reproduziert
+Letzter vollständiger Python-Lauf            1.265 bestanden, 1 fehlgeschlagen
+Gezielter Nachtest                               4 von 4 bestanden
+Separater erweiterter Vorschautest               1 von 1 bestanden
+Browserprüfung mit Chromium                     11 von 11 bestanden
+TypeScript-Prüfung und Produktionsbuild          erfolgreich
+
+Korrektur zur Angabe „1.266 bestanden“ aus der vorherigen Zusammenfassung
+Der neue Test test_library_preview suchte „frames“ auf der obersten Ebene
+der API-Antwort. Die Nutzdaten liegen unter „data“. Ich korrigierte den
+Testzugriff. Der Nachtest bestand. Der erweiterte Einzeltest prüfte auch
+das statische Lager 608 und zwei unterschiedliche Scharnierspiele.
+Damit gibt es für alle 1.266 Testfälle einen erfolgreichen Lauf über die
+verschiedenen Durchgänge hinweg. Ein einzelner vollständig grüner Lauf
+aller 1.266 Tests auf dem endgültigen Stand ist nicht protokolliert.
+Die Nachtests zählen nicht als weitere unabhängige Testfälle.
+
+Die Browserprüfungen umfassten
+  01  Scharnier suchen, bewegen, prüfen, übernehmen und lokal speichern
+  02  Verschieben, Drehen, Zoomen und Einpassen ohne CAD-Dienstaufruf
+  03  Gehäusebreite ändern und abhängige Maße prüfen
+  04  20 aufeinanderfolgende Maßänderungen mit Zeitmessung
+  05  Ausfall des CAD-Arbeitsprozesses und schnelle weitere Änderungen
+  06  Übernahme eines Vorschlags aus der Kommandozeile
+  07  Markierung am Deckel und Verwerfen einer Passungsänderung
+  08  Versionskonflikt bei paralleler Änderung
+  09  Konstruktion ohne Vorlage, Messen und Export
+  10  Favoriten, Druckraum, Referenzen, Passungstest, Notiz und Variante
+  11  Startseite, zuletzt geöffnete Projekte und Cloud-Ordner-Warnung
+
+Ein zusätzlicher Bedienungstest bestätigte den Weg von der Startseite
+über die Bibliothek in ein bestehendes Projekt sowie den Wechsel der
+Seitenleisten bei 840 Pixel Fensterbreite.
+
+Leistung in der lokalen Testumgebung
+Bei 20 warmen Maßänderungen über die Oberfläche lag der Median bei 444 ms,
+das 95. Perzentil bei 526 ms und der höchste gemessene Wert bei 531 ms.
+Der Test enthielt Speichern, Modellaufbau, Netzberechnung, Anstoßen des
+Prüfberichts und Neuzeichnen. Chromium lief ohne Hardware-GPU.
+
+Im separaten Lasttest mit 1.000 Breitenänderungen ohne Browser betrug der
+Median rund 16 ms und das 95. Perzentil rund 60 ms. Für Prüfberichte mit
+20, 50 und 100 getrennten Platten wurden rund 0,19, 0,27 und 0,59 Sekunden
+gemessen. Die Messreihen haben unterschiedliche Aufgaben und lassen sich
+nicht direkt vergleichen. Sie sind keine garantierten Zeiten für andere
+Rechner oder komplexe Baugruppen.
+
+8. Was vor einer endgültigen Freigabe noch fehlt
+------------------------------------------------
+
+Priorität 1  Die vollständige Testsuite am endgültigen Commit in einem
+             Durchgang ausführen. Installation, Speichern, Wiederherstellung
+             und Export auf dem vorgesehenen Windows-Rechner prüfen.
+
+Priorität 2  Zuerst Scharnier, Schubkurbel, Zahnradpaar und Lageraufnahme
+             drucken. Soll- und Istmaße, Passung, Montage, Beweglichkeit
+             und Verschleiß protokollieren. Drucker, Profil, Material,
+             Düse, Schichthöhe, Revision und Belege festhalten. Auch
+             gescheiterte Versuche speichern.
+
+Priorität 3  Bei kritischen Mechanismen den ganzen Bewegungsweg untersuchen.
+             Reibung, Belastbarkeit, elastische Verformung und Lebensdauer
+             müssen anwendungsbezogen bewertet werden.
+
+Priorität 4  Für den KI-Vergleich dieselben Konstruktionsaufgaben mit dem
+             Ausgangsstand und der neuen Version lösen. Zeit, Korrekturen,
+             Maßabweichungen und Anteil erfolgreicher Erstdrucke vergleichen.
+
+9. Nachvollziehbarkeit
+----------------------
+
+ae4993c  Bibliothek, Varianten, Druckanalyse, Import, 3MF und Verlauf
+d4e26df  Erweiterung auf 861 Katalogeinträge und lokale Suche
+ef31228  Arbeitsbereich, Animationen und interaktive 3D-Vorschau
+
+Gesamter Codevergleich
+https://github.com/andi775baumgartner775-ai/KOMBA-Factory/compare/6135306...ef31228
+
+Wichtige Dateien im Repository
+  tests/test_regression.py      Verlauf und Exportfehler
+  tests/test_library.py         Vorlagen, Varianten, Import und Druckanalyse
+  tests/test_hardware.py        Kaufteile, Bewegungsbahnen und Kollisionen
+  tests/test_service.py         API und unveränderte Projektversion
+  ui/e2e/run.cjs                Bedienungsprüfungen im Browser
+  scripts/stress.py             Lasttest
+  docs/BIBLIOTHEK.md            Bedienung, Prüfgrenzen und Testbefehle
+
+Dieser Bericht dokumentiert die Softwareentwicklung und ihre Prüfgrenzen.
+Eine externe Zertifizierung oder mechanische Freigabe ist damit nicht verbunden.
