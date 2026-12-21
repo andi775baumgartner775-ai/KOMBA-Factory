@@ -1,0 +1,54 @@
+1 MENSCH wählt den Druckauftrag: Bambu Lab X2D 0.4 nozzle · 0.20mm Standard @BBL X2D · Bambu PLA Basic @BBL X2D 0.4 nozzle
+2 AGENT liest Regeln: Düse 0.4, Mindestwand 0.84, Spiel press/gleit/lose 0.1/0.2/0.3, Überhang bis 30.0°, Material PLA
+3 AGENT baut in EINEM Aufruf (18.6 s): 19 Befehle -> 22 Schritte, Aufbau ok=True, bereit=True
+   [pass ] Drücker-Hub 8 mm, über den ganzen Weg frei: Hub druck: 8, kollisionsfrei über den ganzen Weg
+   [pass ] Mine fährt 2 mm aus: mine ragt in -Z 2,000 mm über spitze
+   [pass ] Mine eingefahren mindestens 5 mm in der Spitze: mine ragt in -Z -6,000 mm über spitze
+   [pass ] Spiel Mine/Spitze 0,2 mm: Abstand mine–spitze: 0,200 mm
+   [pass ] Spiel Drücker/Schaft 0,2 mm: Abstand druecker–schaft: 0,200 mm
+   [pass ] Gewinde Spitze/Schaft greift mit Spiel: Abstand spitze–schaft: 0,000 mm
+   [pass ] Kopf liegt ausgefahren am Schaft an: Abstand druecker–schaft: 0,000 mm
+   [pass ] Stift sitzt im Drücker (Presssitz): Abstand stift–druecker: 0,100 mm
+   [pass ] Stift läuft im Schlitz mit Spiel: Abstand stift–schaft: 0,200 mm
+   [pass ] Riegelkerbe ist offen (Stift gedreht, ausgefahren): schaft bei [4.4, -3.3, 98.0]: frei
+   [pass ] Feder sitzt frei im Federsitz: Abstand feder–spitze: 0,000 mm
+   [warn ] Schaft liegt flach: Auflage mindestens 400 mm²: schaft: Auflage 61,5 mm² in Drucklage
+   Hinweis: spiel_gleit = 0.2 mm aus den Konstruktionsregeln des Druckauftrags (Richtwert, mit Passungstest bestätigen)
+   Hinweis: Gewinde gewinde: radiales Spiel 0.1 mm je Partner aus den Konstruktionsregeln (Richtwert)
+   Hinweis: Gewinde gewinde: radiales Spiel 0.1 mm je Partner aus den Konstruktionsregeln (Richtwert)
+   Hinweis: spiel_lose = 0.3 mm aus den Konstruktionsregeln des Druckauftrags (Richtwert, mit Passungstest bestätigen)
+   Hinweis: spiel_press = 0.1 mm aus den Konstruktionsregeln des Druckauftrags (Richtwert, mit Passungstest bestätigen)
+   Gegenprobe (Mine 4 mm zu kurz): nicht bereit, kein Vorschlag, rot: mine_aus
+4 MENSCH nimmt den Vorschlag an und legt die Prüfungen dauerhaft fest (Agent darf beides nicht: 403)
+   Prüfbericht: {'pass': 26, 'warn': 1, 'fail': 0, 'unknown': 5, 'error': 0} · 12 gespeicherte Prüfungen, keine rot
+   Agent versucht Hub 10: gesperrt durch gespeicherte Prüfung (kerbe)
+5 AGENT lässt den Druckplan rechnen (echte Schichtberechnung der besten Lagen)
+   fertig nach 17 s
+   Schaft: Linke Seite −X unten [0.0, -90.0, 0.0] – 15 min, 7.67 g, Stützanteil 4 % · Biegung entlang Z liegt in den Schichten (fest)
+      -> Linke Seite −X unten: 15 min, 7.67 g, Stütze 4 %
+         Fläche 635 mm² unten: 16 min, 7.73 g, Stütze 5 %
+         Fläche 635 mm² unten: 16 min, 7.77 g, Stütze 5 %
+   Spitze: Linke Seite −X unten [0.0, -90.0, 0.0] – 7 min, 1.54 g, Stützanteil 11 %
+         Aktuelle Drucklage: 9 min, 1.29 g, Stütze 0 %
+         Rechte Seite +X unten: 7 min, 1.55 g, Stütze 11 %
+      -> Linke Seite −X unten: 7 min, 1.54 g, Stütze 11 %
+   Drücker: Oberseite +Z unten [180.0, 0.0, 0.0] – 7 min, 0.85 g, Stützanteil 0 %
+      -> Oberseite +Z unten: 7 min, 0.85 g, Stütze 0 %
+         Aktuelle Drucklage: 10 min, 1.31 g, Stütze 37 %
+         Rechte Seite +X unten: 5 min, 0.96 g, Stütze 16 %
+   Mitnehmerstift: Aktuelle Drucklage [0.0, 0.0, 0.0] – 1 min, 0.14 g, Stützanteil 0 %
+         Rechte Seite +X unten: 1 min, 0.14 g, Stütze 0 %
+         Linke Seite −X unten: 1 min, 0.14 g, Stütze 0 %
+      -> Aktuelle Drucklage: 1 min, 0.14 g, Stütze 0 %
+   Einstellung Stützen erzeugen: 0 -> 1 (In der besten Drucklage bleiben Überhänge unter der Profilschwelle; schaft, spitze)
+   Einstellung Stützenart: tree(auto) -> tree(auto) (Baumstütze: wenig Kontaktfläche, löst sich sauber; schaft, spitze)
+   Einstellung Wandlinien: 2 -> 4 (Belastete Teile: Festigkeit kommt vor allem aus den Wandlinien; schaft)
+   Einstellung Fülldichte: 15% -> 25% (Belastete Teile: dichtere Füllung stützt die Wände; schaft)
+   Einstellung Füllmuster: grid -> gyroid (Gyroid trägt in allen Richtungen gleichmäßig; schaft)
+   Einstellung Rand (Brim): None -> outer_only (Schlanke Teile oder kleine Auflage: Rand hält das Teil auf dem Bett; spitze, druecker, stift)
+   Einstellung Randbreite: 5 -> 5 (5 mm Rand, nach dem Druck abziehbar; spitze, druecker, stift)
+   Ganzer Auftrag: 30 min, 11.45 g, 135 Schichten, Stütze ja
+6 MENSCH übernimmt Lagen und Einstellungen und gibt die Druckdatei aus (Agent darf beides nicht: 403)
+   Druckdatei: Kugelschreiber-druck.gcode.3mf (914 KiB, SHA-256 d5ed656d3db59f05…) – enthält Schichtdaten und Einstellungen: Drucker Bambu Lab X2D 0.4 nozzle, Filament ['Bambu PLA Basic @BBL X2D 0.4 nozzle'], Wandlinien 4, Füllung 25% gyroid, Stütze 1, Rand outer_only
+   Nach der Übernahme: schaft: Auflage 635,1 mm² in Drucklage -> weiche Prüfung jetzt grün; Prüfbericht {'pass': 27, 'warn': 0, 'fail': 0, 'unknown': 5, 'error': 0}
+7 Kein Druckstart: die Datei liegt im Projekt unter exports\druck-r00c9eb6cc277b279

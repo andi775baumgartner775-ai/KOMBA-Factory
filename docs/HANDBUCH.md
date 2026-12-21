@@ -1,4 +1,4 @@
-# KOMBA Factory 0.3 · Handbuch
+# KOMBA Factory 0.4 · Handbuch
 
 KOMBA Factory ist eine lokale CAD-Werkstatt für parametrische Einzelteile und FDM-Fertigung unter Windows.
 Sie braucht kein Konto, keine Cloud, keine Telemetrie und keinen API-Schlüssel. Nach der Installation läuft
@@ -84,6 +84,14 @@ Eine Skizze ist ein 2D-Profil auf einer Ebene. Aus ihr entsteht ein Körper durc
   der Hüllkörper erscheint halbtransparent im Modell, die engste Stelle ist markiert. Prüfungen lassen sich
   im Projekt speichern und jederzeit neu rechnen.
 
+## Prüfungen (Reiter „Prüfungen“)
+
+Eine Prüfung hält fest, was das Teil können muss: „Schieber läuft über den ganzen Weg frei“, „Spiel mindestens 0,2 mm“,
+„Mine ragt ausgefahren 2 mm heraus“. Prüfungen laufen nach jeder Änderung, bei jedem Vorschlag und vor dem Export.
+Harte Prüfungen sperren bei Rot, weiche warnen. Anlegen: „Neue Prüfung“ → Art, Kennung, Teile, Grenzwerte.
+Hat ein Agent einen Vorschlag mit eigenen Prüfungen gerechnet, stehen sie am Vorschlag und lassen sich mit einem Klick
+dauerhaft übernehmen. Agenten können gespeicherte Prüfungen nicht ändern.
+
 ## Import und Rekonstruktion (oben „Import“)
 
 - STEP, STL, 3MF werden vor dem Import geprüft (lesbar, geschlossen, Größe, Einheitenhinweis); DXF wird
@@ -125,6 +133,20 @@ Dünne Wände, Inseln und Brücken stehen ausdrücklich als „ungeprüft“ da.
 Schichtberechnung.
 
 Das Overlay im 3D-Bild hat eine Legende und lässt sich je Kategorie ein- und ausschalten.
+
+### Druckplan (beste Lage, Einstellungen, Druckdatei)
+
+1. Oben im Reiter Maschine, Prozess und Filament wählen. Das ist der Druckauftrag; aus ihm folgen die
+   **Konstruktionsregeln** (aufklappbar): Mindestwand, Spiel, Überhangwinkel, Bauraum.
+2. Bei belasteten Teilen unter „Eigenschaften“ → Teil → **Lastfälle** eintragen (zum Beispiel Biegung entlang Z).
+3. **Druckplan berechnen.** Für jedes Druckteil werden Lagen aus seinen ebenen Flächen bewertet und die besten drei
+   wirklich geschnitten. Gewählt wird zuerst nach Festigkeit (Last in den Schichten), dann nach gemessener Zeit,
+   Stützanteil und Standsicherheit. Darunter stehen die empfohlenen Einstellungen mit Grund und auslösendem Teil.
+4. **Lagen und Einstellungen übernehmen** setzt die Drucklagen (ein Undo-Schritt) und die Überschreibungen.
+5. **Druckdatei (3MF) ausgeben** legt die geschnittene Datei mit `manifest.json` unter `exports/druck-<Revision>/` ab.
+   Sie gilt nur für genau diesen Stand; nach jeder Änderung neu rechnen. Gedruckt wird nie aus der App.
+
+Die Einstellungen gelten für die ganze Platte. Festigkeit ist eine Regel (Schichtrichtung gegen Lastfall), keine Simulation.
 
 ### Schichten berechnen
 

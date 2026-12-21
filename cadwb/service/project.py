@@ -47,6 +47,27 @@ cad-cli check --proposal <id> --json
 cad-cli context --proposal <id> --json
 ```
 
+## Schneller Weg: ein Aufruf
+
+```powershell
+cad-cli druckregeln --json
+cad-cli bausteine --json
+cad-cli bauen -f bau.json --bild bild.png --json
+cad-cli bauen -f bau.json --vorschlag --json
+cad-cli drucklage <teil-id> --json
+cad-cli druckplan --json
+```
+
+`bau.json` enthält `commands`, optional `tests` und `summary`. `bauen` speichert nichts: es wendet die Befehle auf den
+aktuellen Stand an und liefert Aufbau je Teil, Prüfbericht, eigene Prüfungen, Druck-Schnellprüfung und ein Bild.
+Wiederhole, bis `ready` wahr ist, dann `--vorschlag`. Lies vorher `druckregeln` (Mindestwand, Spiel, Überhang aus dem
+gewählten Drucker und Filament) und nutze `bausteine` (`{"op":"baustein","typ":"schnapphaken",…}`) statt Einzelschritten.
+Prüfungen (`tests`) beschreiben, was das Teil können muss: `abstand`, `kollisionsfrei` (auch über den Weg eines Gelenks),
+`ueberstand`, `mass`, `punkt`, `hub`, `druck`. Gespeicherte Prüfungen des Menschen laufen immer mit und sperren bei Rot.
+Belastung eines Teils erklärst du mit `update_part` und `loads` (`zug`, `biegung`, `schub`, `druck` entlang X, Y oder Z);
+daraus wählt `drucklage` die Lage, in der die Last in den Schichten liegt. `druckplan` schneidet die besten Lagen echt
+und empfiehlt Einstellungen. Übernehmen, Druckdatei ausgeben und Drucken macht nur der Mensch.
+
 ## Sehen und messen
 
 ```powershell

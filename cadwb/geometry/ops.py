@@ -4,6 +4,7 @@ Eingaben sind reine Daten (Modell-JSON), Ausgaben sind JSON-fähige Dicts.
 """
 from __future__ import annotations
 
+import copy
 import math
 import json
 from pathlib import Path
@@ -91,10 +92,22 @@ def op_build(model_data: dict[str, Any], quality: str = "normal", mesh: bool = T
 
 def op_report(model_data: dict[str, Any], tests: list[dict[str, Any]] | None = None) -> dict[str, Any]:
     """Prüfbericht; 'tests' sind zusätzliche Ad-hoc-Prüfungen eines Agenten (nicht gespeichert)."""
-    from .geotests import parse_tests
+    import json as _json
+
+    from .geotests import parse_tests, print_context
     model, mb = _get(model_data)
     extra = parse_tests(tests) if tests else None
-    return full_report(model, mb, extra)
+    ctx = print_context()
+    # gleicher Stand, gleiche Prüfungen, gleicher Druckauftrag -> gleiches Ergebnis (bauen + Vorschlag rechnen nur einmal)
+    key = (mb.revision, _json.dumps(tests or [], sort_keys=True), _json.dumps(ctx, sort_keys=True, default=str))
+    if key not in _REPORTS:
+        _REPORTS[key] = full_report(model, mb, extra, ctx)
+        while len(_REPORTS) > 12:
+            _REPORTS.pop(next(iter(_REPORTS)))
+    return copy.deepcopy(_REPORTS[key])
+
+
+_REPORTS: dict[Any, dict[str, Any]] = {}
 
 
 def op_metrics(model_data: dict[str, Any]) -> dict[str, Any]:

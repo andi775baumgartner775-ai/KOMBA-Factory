@@ -2486,6 +2486,88 @@ async function clickWorld(page, p, opts = {}) { const s = await screen(page, p);
       return { answer: (await pg.textContent("[data-testid=geisto-answer]")).slice(0, 160) };
     });
 
+    await test("STUFEN-UI", "Prüfungen anlegen und sehen, Agent baut mit Baustein + eigenen Prüfungen in einem Aufruf, Prüfungen übernehmen, Lastfall, Druckplan mit echter Schichtberechnung, übernehmen, 3MF ausgeben", async () => {
+      const dir = init("Stufen", "enclosure");
+      const p = await open(browser, await start(dir));
+      // Stufe 2: Prüfung von Hand anlegen
+      await p.click("[data-testid=tab-tests]");
+      await p.waitForSelector("[data-testid=tests-empty]");
+      await p.click("[data-testid=test-add] summary");
+      await p.selectOption("[data-testid=test-type]", "mass");
+      await p.fill("[data-testid=test-id]", "breite");
+      await p.fill("[data-testid=test-label]", "Gehäuse höchstens 85 breit");
+      await p.selectOption("[data-testid=test-teil]", "case");
+      await p.fill("[data-testid=test-max]", "85");
+      let old = await rev(p);
+      await p.click("[data-testid=test-save]");
+      await waitRevChange(p, old);
+      await p.waitForFunction(() => document.querySelector("[data-testid=test-status-breite]")?.textContent === "pass", null, { timeout: 30000 });
+      // Agent: Maß 90 verletzt die harte Prüfung -> kein Vorschlag
+      fs.writeFileSync(path.join(dir, "zu-breit.json"), JSON.stringify({ summary: "Breite 90", commands: [{ op: "set_parameter", id: "width", value: 90 }] }));
+      const bad = cli(["bauen", "-f", "zu-breit.json", "--vorschlag"], dir);
+      assert(bad.ok && bad.data.ready === false && !bad.data.proposal && bad.data.tests.some((t) => t.test === "breite" && t.status === "fail"), JSON.stringify(bad.data?.tests ?? bad.errors));
+      // Agent: Baustein + eigene Prüfung in einem Aufruf -> gültiger Vorschlag mit Bild
+      fs.writeFileSync(path.join(dir, "rast.json"), JSON.stringify({ summary: "Rastnase am Deckel", commands: [
+        { op: "baustein", typ: "rastnase", part: "lid", id: "rast", at: [40, 30, 0], nase: "-Z", gleit: "X", hoehe: 0.6, laenge: 3, breite: 6 }],
+        tests: [{ id: "deckel_hoch", label: "Deckel mit Rastnase 0,6 höher", type: "mass", teil: "lid", was: "z", min: 0.1 }] }));
+      const good = cli(["bauen", "-f", "rast.json", "--bild", "rast.png", "--vorschlag"], dir);
+      assert(good.ok && good.data.build_ok && good.data.proposal?.status === "valid", JSON.stringify(good.data?.report ?? good.errors));
+      assert(fs.statSync(path.join(dir, "rast.png")).size > 3000, "Bild fehlt");
+      await p.waitForSelector(`[data-testid=proposal-${good.data.proposal.id}]`, { timeout: 15000 });
+      await p.click(`[data-testid=proposal-${good.data.proposal.id}]`);
+      await p.waitForSelector("[data-testid=proposal-test-deckel_hoch]");
+      old = await rev(p);
+      await p.click("[data-testid=proposal-tests-adopt]");
+      await waitRevChange(p, old);
+      await p.click("[data-testid=tab-tests]");
+      await p.waitForSelector("[data-testid=test-row-deckel_hoch]");
+      await p.screenshot({ path: path.join(__dirname, "stufen-pruefungen.png") });
+      // Lastfall am Teil
+      await p.click("[data-testid=tab-props]");
+      await p.click("[data-testid=tree-lid]");
+      await p.waitForSelector("[data-testid=loads]");
+      await p.selectOption("[data-testid=load-axis]", "X");
+      old = await rev(p);
+      await p.click("[data-testid=load-add]");
+      await waitRevChange(p, old);
+      await p.waitForSelector("[data-testid=load-0]");
+      // Stufe 3: Druckplan
+      await p.click("[data-testid=tab-print]");
+      await p.waitForSelector("[data-testid=print-panel]");
+      if (await p.$("[data-testid=engine-missing]")) return { skipped: "keine Engine (keine Profile)" };
+      await p.selectOption("[data-testid=sel-machine]", "Bambu Lab X2D 0.4 nozzle");
+      await p.waitForFunction(() => !document.querySelector("[data-testid=sel-process]")?.hasAttribute("disabled"));
+      await p.selectOption("[data-testid=sel-process]", "0.20mm Standard @BBL X2D");
+      await p.waitForTimeout(300);
+      await p.selectOption("[data-testid=sel-filament]", "Bambu PLA Basic @BBL X2D 0.4 nozzle");
+      await p.waitForSelector("[data-testid=plan-rules]", { timeout: 20000 });
+      const regeln = cli(["druckregeln"], dir);
+      assert(regeln.ok && regeln.data.ready && regeln.data.values.spiel_gleit === 0.2, JSON.stringify(regeln.data?.values ?? regeln.errors));
+      await p.waitForFunction(() => !document.querySelector("[data-testid=plan-start]")?.hasAttribute("disabled"));
+      const revVor = await rev(p);
+      await p.click("[data-testid=plan-start]");
+      await p.waitForSelector("[data-testid=plan-result]", { timeout: 300000 });
+      assert((await rev(p)) === revVor, "Druckplan darf nichts ändern");
+      const settings = await p.textContent("[data-testid=plan-settings]");
+      assert(settings.includes("Wandlinien") && settings.includes("Belastete Teile"), settings);
+      const fin = await p.textContent("[data-testid=plan-final]");
+      assert(/min|s\b/.test(fin) && fin.includes("g"), fin);
+      assert(await p.$eval("[data-testid=plan-export]", (b) => b.disabled), "Ausgabe erst nach Übernahme");
+      await p.screenshot({ path: path.join(__dirname, "stufen-druckplan.png"), fullPage: false });
+      await p.click("[data-testid=plan-apply]");
+      await p.waitForFunction(() => document.querySelector("[data-testid=plan-apply]")?.textContent === "Übernommen", null, { timeout: 60000 });
+      await p.click("[data-testid=plan-export]");
+      await p.waitForSelector("[data-testid=plan-exported]", { timeout: 60000 });
+      const exp = fs.readdirSync(path.join(dir, "exports")).filter((d) => d.startsWith("druck-"));
+      assert(exp.length === 1, exp.join(","));
+      const files = fs.readdirSync(path.join(dir, "exports", exp[0]));
+      assert(files.includes("manifest.json") && files.some((f) => f.endsWith(".gcode.3mf")), files.join(","));
+      const man = JSON.parse(fs.readFileSync(path.join(dir, "exports", exp[0], "manifest.json"), "utf8"));
+      assert(man.overrides.wall_loops === "4" && man.estimate.time_s > 0, JSON.stringify(man.estimate));
+      await p.close();
+      return { plan: fin.slice(0, 120), datei: files.find((f) => f.endsWith(".3mf")) };
+    });
+
     await test("START", "Startseite listet zuletzt geöffnete Projekte, Öffnen per Klick, Hinweis bei Cloud-Ordner", async () => {
       fs.mkdirSync(path.join(TMP, "OneDrive - Firma"), { recursive: true });
       const dirF = init(path.join("OneDrive - Firma", "Halter"), "plate");

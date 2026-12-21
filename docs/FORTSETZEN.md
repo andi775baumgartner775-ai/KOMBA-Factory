@@ -80,6 +80,26 @@ Prüfungen, die echte Hardware, einen zweiten Rechner oder den Nutzer brauchen:
    Ideen: Bildvergleich vorher/nachher in einem Bild, Beschriftung von Flächen-IDs im Bild für gezieltes
    `messen`, Schichtvorschau als Bild.
 
+## Drei Stufen (2026-12-21): wo was liegt
+
+| Thema | Dateien |
+|---|---|
+| Ein Aufruf `bauen` | `cadwb/service/app.py` (`/api/agent/build`), MCP `bauen`, CLI `bauen` |
+| Ausführbare Prüfungen | `cadwb/core/model.py` (`GeoTest`, `Model.tests`), `cadwb/geometry/geotests.py`, im Prüfbericht als `test.<id>` |
+| Bausteine | `cadwb/core/bausteine.py` (Auflösung zu gewöhnlichen Befehlen), `/api/bausteine` |
+| Gewinde | `ThreadFeature` in `model.py`, `_thread` in `cadwb/geometry/build.py` (mit Volumen-Selbstprüfung) |
+| Konstruktionsregeln | `cadwb/fab/rules.py`, `/api/print/rules` |
+| Drucklage mit Festigkeit | `cadwb/geometry/orient.py`, `Part.loads`, `/api/print/orient` |
+| Druckplan und 3MF | `cadwb/service/druckplan.py`, `/api/print/plan` (+ `/apply`, `/export` nur Mensch) |
+| Oberfläche | `ui/src/components/Druckplan.tsx` (Prüfungen, Lastfälle, Druckplan) – bewusst schlicht, Gestaltung folgt |
+| Abnahme | `Nachweise/stufen/kugelschreiber/abnahme.py`, `tests/test_stufen_beispiele.py`, e2e `STUFEN-UI` |
+
+Grenzen, ehrlich: Festigkeit ist eine Regel (Schichtrichtung gegen erklärten Lastfall), keine Simulation.
+Einstellungen gelten je Platte, nicht je Teil. Drucklagen-Kandidaten kommen aus ebenen Flächen und den sechs
+Grundlagen; rein runde Teile ohne ebene Fläche bekommen nur die Grundlagen. Skizzenbasierte Bausteine
+(Schnapphaken, Rastnase) rechnen ihre Maße beim Einsetzen aus und sind danach nicht mehr an Parameter gebunden.
+Der Kugelschreiber verriegelt über Stift und Kerbe durch Drehen; geprüft ist der gerade Hub, die Kerbe nur als freier Raum.
+
 ## Bekannte Eigenheiten
 
 - 3D-Maus: Bei fast leerem Akku sendet der SpaceMouse-Wireless-Empfänger Werte weit außerhalb ±350. Die App

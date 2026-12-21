@@ -16,6 +16,7 @@ import { AssemblyPanel } from "./components/Motion";
 import { MirrorDialog, PatternDialog, ShellDialog, SweepLoftDialog } from "./components/Features";
 import { GeistoPanel } from "./components/Geisto";
 import { CHECK_COLORS, FEATURE_COLORS, PrintPanel, type PrintViewState } from "./components/Print";
+import { TestsPanel } from "./components/Druckplan";
 
 type DialogState =
   | null | { t: "project"; mode: "open" | "new"; template?: string } | { t: "primitive"; kind: "box" | "cylinder" }
@@ -73,7 +74,7 @@ export default function App() {
   const [propErrors, setPropErrors] = useState<ApiError[]>([]);
   const [ctx, setCtx] = useState<null | { x: number; y: number; pick: Pick | null }>(null);
   const [hover, setHover] = useState<Pick | null>(null);
-  const [rightTab, setRightTab] = useState<"props" | "print" | "geisto" | "asm">("props");
+  const [rightTab, setRightTab] = useState<"props" | "print" | "geisto" | "asm" | "tests">("props");
   const [printView, setPrintView] = useState<PrintViewState | null>(null);
   const viewerEl = useRef<HTMLDivElement>(null);
   const [tasks, setTasks] = useState<any>(null);
@@ -651,6 +652,7 @@ export default function App() {
           {model && <Tree model={model} build={build} sel={sel} setSel={setSel} hidden={hidden} toggleHidden={toggleHidden} isolate={isolate} isolated={!!isolatePrev} />}
           {model && <ParamList model={model} build={shown} favorites={favorites} setFavorites={(f) => updateAnn({ action: "set_favorites", favorites: f })} sel={sel} setSel={setSel} commit={commit} preview={preview} onAdd={() => setDialog({ t: "param" })} />}
           {srv && <ProposalPanel proposals={srv.proposals ?? []} active={activeProp} setActive={setActiveProp} diff={diff} showAfter={showAfter} setShowAfter={setShowAfter} errors={propErrors}
+            adoptTests={srv?.project?.read_only ? undefined : (tests) => { commit(tests.map((t: any) => ({ op: "set_test", test: t })), `${tests.length} Prüfungen übernommen`); }}
             accept={async (id, hash) => { try { await api.post(`/api/proposals/${id}/accept`, { content_hash: hash }); setActiveProp(null); await refresh(); setInfo("Vorschlag übernommen (ein Undo-Schritt)"); } catch (e) { if (e instanceof ApiFailure) setPropErrors(e.errors); } }}
             rebuild={async (id) => { try { const n = await api.post(`/api/proposals/${id}/rebuild`); setPropErrors([]); setActiveProp(n.id); await refresh(); } catch (e) { if (e instanceof ApiFailure) setPropErrors(e.errors); } }}
             reject={async (id) => { try { await api.post(`/api/proposals/${id}/reject`); setActiveProp(null); await refresh(); } catch (e) { if (e instanceof ApiFailure) setPropErrors(e.errors); } }} />}
@@ -748,6 +750,7 @@ export default function App() {
             <button data-testid="tab-props" className={rightTab === "props" ? "on" : ""} onClick={() => setRightTab("props")}>Eigenschaften</button>
             <button data-testid="tab-print" className={rightTab === "print" ? "on" : ""} onClick={() => { setRightTab("print"); setMode("print"); }}>Drucken</button>
             <button data-testid="tab-asm" className={rightTab === "asm" ? "on" : ""} onClick={() => { setRightTab("asm"); setMode("assembly"); }}>Bewegung</button>
+            <button data-testid="tab-tests" className={rightTab === "tests" ? "on" : ""} title="Ausführbare Prüfungen: Anforderungen, die nach jeder Änderung laufen" onClick={() => { setRightTab("tests"); if (reportStale) loadReport(); }}>Prüfungen</button>
             <button data-testid="tab-geisto" className={rightTab === "geisto" ? "on" : ""} onClick={() => setRightTab("geisto")}>Geisto</button>
           </span></div>
           {model && rightTab === "asm" && <AssemblyPanel model={model} build={shown} commit={commit} viewer={viewer.current} onAssemblyMode={() => setMode("assembly")}
@@ -755,6 +758,8 @@ export default function App() {
           {model && rightTab === "geisto" && <GeistoPanel model={model} mode={geistoMode} setMode={setGeistoMode} quick={quick}
             context={{ part: sel.part, feature: sel.feature, entity: sel.entity ? `${sel.entity.kind === "face" ? "Fläche" : sel.entity.kind === "edge" ? "Kante" : "Ecke"} #${sel.entity.index}` : undefined, extra: sel.extra?.length ?? 0, pin: sel.pin }}
             onShowProposal={(id) => { setActiveProp(id); setShowAfter(true); refresh(); }} />}
+          {model && rightTab === "tests" && <>{reportStale && <div className="pad small muted" data-testid="tests-stale">Ergebnisse veraltet <button className="mini" onClick={loadReport}>Prüfen</button></div>}
+            <TestsPanel model={model} report={report} commit={commit} readOnly={!!srv?.project?.read_only} /></>}
           {model && rightTab === "print" && <PrintPanel revision={revision} readOnly={!!srv?.project?.read_only} active onView={setPrintView} commit={commit} findingActions={findingActions} />}
           {model && rightTab === "props" && <Properties model={model} build={shown} sel={sel} setSel={setSel} commit={commit} preview={preview} actions={actions}
             annotations={srv.annotations} pinStatus={pinStatus} updatePin={updateAnn} copyTask={copyTask} />}

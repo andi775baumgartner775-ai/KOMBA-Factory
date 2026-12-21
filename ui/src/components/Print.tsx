@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiFailure, type ApiError } from "../api";
 import { fmt } from "../util";
 import { Errors } from "./Project";
+import { PrintPlan } from "./Druckplan";
 import type { LayerData, PrintOverlay } from "../viewer/core";
 
 export const CHECK_COLORS: Record<string, number> = { auflage: 0x2e9d5a, ueberhang: 0xd93025, grenzwertig: 0xf0a020, bruecke: 0x2f6fd6, zu_duenn: 0x8e24aa, duenn: 0xc77dd8 };
@@ -286,6 +287,8 @@ export function PrintPanel(props: { revision: string | null; readOnly: boolean; 
         readOnly={props.readOnly} commit={props.commit} revision={props.revision} focus={orientFocus} />}
       {check && <Findings revision={props.revision} profile={fert?.settings?.process ?? null} profileKey={`${fert?.profile_state}:${fert?.fingerprint ?? ""}`} actions={props.findingActions} sliceKey={slice?.result?.key ?? null}
         onOrient={(part) => setOrientFocus({ part, n: (orientFocus?.n ?? 0) + 1 })} />}
+
+      <PrintPlan revision={props.revision} readOnly={props.readOnly} ready={!!eng && fert?.profile_state === "aktuell"} profileKey={`${fert?.profile_state}:${fert?.fingerprint ?? ""}`} onApplied={loadFert} />
 
       <div className="panel-h">Schichten <span className="muted small">echte Engine-Berechnung</span></div>
       <div className="pad small" data-testid="slice-section">

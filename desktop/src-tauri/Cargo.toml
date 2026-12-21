@@ -1,6 +1,6 @@
 [package]
 name = "komba-factory"
-version = "0.3.0"
+version = "0.4.0"
 description = "KOMBA Factory – lokale CAD-Werkstatt für parametrische Teile, Baugruppen und FDM-Fertigung"
 edition = "2021"
 rust-version = "1.92"

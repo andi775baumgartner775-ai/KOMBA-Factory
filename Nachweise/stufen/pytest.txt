@@ -1,0 +1,4 @@
+.............                                                            [100%]
+227 passed, 2 skipped in 194.51s (0:03:14)
+**** ERR StepFile : Undefined Parsing: Line 2: Incorrect syntax: unexpected TYPE, expecting HEADER    ****
+

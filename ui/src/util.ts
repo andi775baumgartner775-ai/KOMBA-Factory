@@ -86,7 +86,7 @@ export function newId(base: string, existing: Iterable<string>): string {
 
 export const OP_LABEL: Record<string, string> = {
   box: "Quader", cylinder: "Zylinder", add_box: "+ Quader", add_cylinder: "+ Zylinder", cut_box: "− Quader",
-  cut_cylinder: "− Zylinder", hole: "Bohrung", fillet: "Rundung", chamfer: "Fase",
+  cut_cylinder: "− Zylinder", thread: "Gewindebolzen", add_thread: "+ Außengewinde", cut_thread: "− Innengewinde", hole: "Bohrung", fillet: "Rundung", chamfer: "Fase",
   extrude: "Skizze · Extrusion", add_extrude: "+ Skizze · Extrusion", cut_extrude: "− Skizze · Extrusion",
   revolve: "Skizze · Rotation", add_revolve: "+ Skizze · Rotation", cut_revolve: "− Skizze · Rotation",
   shell: "Wandung", mirror: "Spiegeln", pattern: "Muster",

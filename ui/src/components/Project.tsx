@@ -240,7 +240,7 @@ function PrintCompare(props: { proposal: string }) {
 
 export function ProposalPanel(props: {
   proposals: any[]; active: string | null; setActive: (id: string | null) => void; diff: any; showAfter: boolean; setShowAfter: (b: boolean) => void;
-  accept: (id: string, hash: string) => void; reject: (id: string) => void; errors: ApiError[]; rebuild?: (id: string) => void;
+  accept: (id: string, hash: string) => void; reject: (id: string) => void; errors: ApiError[]; rebuild?: (id: string) => void; adoptTests?: (tests: any[]) => void;
 }) {
   const open = props.proposals.filter((p) => p.status === "valid" || p.status === "invalid");
   const d = props.diff;
@@ -280,6 +280,10 @@ export function ProposalPanel(props: {
           <div className="small">{d.locks_unchanged && d.requirements_unchanged && d.settings_unchanged ? "Sperren, Anforderungen und Einstellungen unverändert" : <span className="bad">Sperren/Anforderungen verändert!</span>}{d.locked_parameters.length ? ` (gesperrt: ${d.locked_parameters.join(", ")})` : ""}</div>
           {d.new_warnings.length > 0 && <div className="warnbox">{d.new_warnings.map((w: any) => <div key={w.id}>{w.status}: {w.message || w.id}</div>)}</div>}
           {d.proposal.errors?.length > 0 && <Errors errors={d.proposal.errors} />}
+          {d.proposal.test_results?.length > 0 && <div className="small" data-testid="proposal-tests"><b>Prüfungen des Agenten</b> <span className="muted">(mit dem Vorschlag gerechnet)</span>
+            <table><tbody>{d.proposal.test_results.map((t: any) => <tr key={t.test} data-testid={`proposal-test-${t.test}`}><td><span className={`st ${t.status}`}>{t.status}</span></td><td>{t.label}</td>
+              <td>{t.value != null ? `${fmt(t.value, 3)} ${t.unit ?? ""}` : ""}</td><td className="muted">{t.limit ?? ""}</td></tr>)}</tbody></table>
+            {props.adoptTests && <button className="mini" data-testid="proposal-tests-adopt" title="Legt diese Prüfungen dauerhaft im Projekt an; sie laufen dann nach jeder Änderung" onClick={() => props.adoptTests!(d.proposal.tests)}>Prüfungen dauerhaft ins Projekt übernehmen</button>}</div>}
           <PrintCompare key={d.proposal.id} proposal={d.proposal.id} />
           <details className="small"><summary>Befehle</summary><pre>{JSON.stringify(d.commands, null, 1)}</pre></details>
           <div className="btnrow">

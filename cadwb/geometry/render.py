@@ -59,6 +59,19 @@ def _tris(solid: Any, tol: float) -> np.ndarray:
     return V[np.array(t, int)]
 
 
+def plate_layout(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Druckansicht: nur Druckteile, in Drucklage nebeneinander auf z = 0 (lesbares Bild; die echte Anordnung macht die Engine)."""
+    from build123d import Pos
+    out, x = [], 0.0
+    for it in items:
+        if it["role"] != "print":
+            continue
+        bb = it["solid"].bounding_box()
+        out.append({**it, "solid": Pos(x - bb.min.X, -(bb.min.Y + bb.max.Y) / 2, -bb.min.Z) * it["solid"]})
+        x += bb.size.X + 8.0
+    return out
+
+
 def scene(model: Any, mb: Any, mode: str = "assembly", parts: list[str] | None = None) -> list[dict[str, Any]]:
     """Körper in Weltlage: Teile (ohne Instanzen-Vorlagen doppelt) und Instanzen der Baugruppe."""
     items: list[dict[str, Any]] = []
@@ -222,6 +235,8 @@ def render(model: Any, mb: Any, views: list[str] | None = None, width: int = 900
     if mode not in ("assembly", "print"):
         raise CadError("SCHEMA_INVALID", "mode: assembly oder print", path="mode")
     items = scene(model, mb, mode, parts)
+    if mode == "print":
+        items = plate_layout(items)
     if not items:
         raise CadError("NOT_FOUND", "Keine darstellbaren Körper (Aufbaufehler oder leere Auswahl)")
     if highlight:

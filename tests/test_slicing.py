@@ -256,7 +256,7 @@ def test_profile_values_editable_checked_and_reach_engine(tmp_path, worker):
         base = {"machine": M, "process": P, "filament": F}
         f0 = c.post("/api/fertigung", json=base).json()["data"]
         vals = {v["key"]: v for v in f0["values"]}
-        assert {v["group"] for v in f0["values"]} == {"Schicht", "Wände", "Füllung", "Material", "Kühlung", "Brücken", "Support"}
+        assert {v["group"] for v in f0["values"]} == {"Schicht", "Wände", "Füllung", "Material", "Kühlung", "Brücken", "Support", "Haftung"}
         assert vals["layer_height"]["effective"] == "0.2" and vals["nozzle_temperature"]["profile"] == "220"
         assert f0["machine_values"]["Düse"] == "0.4" and f0["machine_values"]["Bauraum"]["height"] == 261.0
         # ungültig: zu dick für die Düse, außerhalb Bereich, nicht überschreibbar (Maschine), Unsinn

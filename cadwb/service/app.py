@@ -392,6 +392,8 @@ def create_app(state: State) -> FastAPI:
             d = insight.diff(base, new, bo, bn, ro, rn)
             d["proposal"] = {k: prop.get(k) for k in ("id", "summary", "status", "stale", "tampered", "base_revision",
                                                       "result_revision", "content_hash", "errors", "origin", "created")}
+            if prop.get("tests"):
+                d["proposal"]["tests"], d["proposal"]["test_results"] = prop["tests"], prop.get("test_results") or []
             d["commands"] = prop["commands"]
             return d
         return handle(request, fn)

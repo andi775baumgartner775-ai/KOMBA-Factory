@@ -110,6 +110,7 @@ input.invalid { border-color: var(--bad); background: var(--bad-soft); }
 .err-inline { color: var(--bad); font-size: 11px; }
 .btnrow { display: flex; gap: 5px; flex-wrap: wrap; padding: 6px 8px; }
 .errbox { background: var(--bad-soft); border: 1px solid var(--bad-line); color: var(--bad-ink); padding: 6px 8px; margin: 6px 8px; border-radius: var(--radius-s); }
+.okbox { background: var(--ok-soft); border: 1px solid var(--ok-line); color: var(--ok); padding: 6px 8px; margin: 6px 0; border-radius: var(--radius-s); }
 .warnbox { background: var(--warn-soft); border: 1px solid var(--warn-line); color: var(--warn-ink); padding: 6px 8px; margin: 6px 0; border-radius: var(--radius-s); }
 .entity { margin: 6px 8px; padding: 6px; background: var(--accent-soft); border: 1px solid var(--accent-line); border-radius: var(--radius-s); }
 .timeline { display: flex; gap: 4px; align-items: center; padding: 4px 8px; background: var(--panel); border-top: 1px solid var(--line); overflow-x: auto; white-space: nowrap; }

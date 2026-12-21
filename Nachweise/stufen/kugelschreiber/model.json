@@ -1,0 +1,685 @@
+{
+  "schema_version": 1,
+  "units": "mm",
+  "parameters": {
+    "hub": {
+      "value": 8,
+      "min": 4,
+      "max": 12,
+      "label": "Hub des Drückers"
+    },
+    "spiel_gleit": {
+      "value": 0.2,
+      "min": 0,
+      "max": 2,
+      "kind": "clearance",
+      "label": "Spiel gleit (je Seite)"
+    },
+    "spiel_lose": {
+      "value": 0.3,
+      "min": 0,
+      "max": 2,
+      "kind": "clearance",
+      "label": "Spiel lose (je Seite)"
+    },
+    "spiel_press": {
+      "value": 0.1,
+      "min": 0,
+      "max": 2,
+      "kind": "clearance",
+      "label": "Spiel press (je Seite)"
+    }
+  },
+  "parts": [
+    {
+      "id": "schaft",
+      "label": "Schaft",
+      "print_pose": {
+        "rotation": [
+          0,
+          -90,
+          0
+        ]
+      },
+      "features": [
+        {
+          "id": "sechskant",
+          "op": "extrude",
+          "sketch": {
+            "plane": {
+              "offset": 20
+            },
+            "entities": [
+              {
+                "id": "s1",
+                "type": "line",
+                "p1": [
+                  5.5,
+                  3.1754
+                ],
+                "p2": [
+                  0,
+                  6.3509
+                ]
+              },
+              {
+                "id": "s2",
+                "type": "line",
+                "p1": [
+                  0,
+                  6.3509
+                ],
+                "p2": [
+                  -5.5,
+                  3.1754
+                ]
+              },
+              {
+                "id": "s3",
+                "type": "line",
+                "p1": [
+                  -5.5,
+                  3.1754
+                ],
+                "p2": [
+                  -5.5,
+                  -3.1754
+                ]
+              },
+              {
+                "id": "s4",
+                "type": "line",
+                "p1": [
+                  -5.5,
+                  -3.1754
+                ],
+                "p2": [
+                  0,
+                  -6.3509
+                ]
+              },
+              {
+                "id": "s5",
+                "type": "line",
+                "p1": [
+                  0,
+                  -6.3509
+                ],
+                "p2": [
+                  5.5,
+                  -3.1754
+                ]
+              },
+              {
+                "id": "s6",
+                "type": "line",
+                "p1": [
+                  5.5,
+                  -3.1754
+                ],
+                "p2": [
+                  5.5,
+                  3.1754
+                ]
+              }
+            ],
+            "constraints": []
+          },
+          "distance": 100
+        },
+        {
+          "id": "bohrung",
+          "label": "Passung gleit (bohrung)",
+          "op": "cut_cylinder",
+          "diameter": {
+            "add": [
+              6,
+              {
+                "mul": [
+                  2,
+                  {
+                    "ref": "spiel_gleit"
+                  }
+                ]
+              }
+            ]
+          },
+          "height": 100,
+          "at": [
+            0,
+            0,
+            20
+          ]
+        },
+        {
+          "id": "gewinde",
+          "label": "Gewinde M8 (innen)",
+          "op": "cut_thread",
+          "diameter": 8,
+          "pitch": 1.25,
+          "length": 8.75,
+          "at": [
+            0,
+            0,
+            20
+          ],
+          "clearance": 0.1
+        },
+        {
+          "id": "schlitz",
+          "label": "Führungsschlitz",
+          "op": "cut_box",
+          "size": [
+            4,
+            3.4,
+            {
+              "add": [
+                {
+                  "ref": "hub"
+                },
+                3.4
+              ]
+            }
+          ],
+          "at": [
+            2.5,
+            -1.7,
+            {
+              "sub": [
+                104.3,
+                {
+                  "ref": "hub"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "kerbe",
+          "label": "Riegelkerbe (ausgefahren verriegeln)",
+          "op": "cut_box",
+          "size": [
+            4,
+            3.2,
+            3.4
+          ],
+          "at": [
+            2.5,
+            -4.9,
+            {
+              "sub": [
+                104.3,
+                {
+                  "ref": "hub"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "loads": [
+        {
+          "axis": "Z",
+          "note": "Schreibdruck biegt den Schaft"
+        }
+      ]
+    },
+    {
+      "id": "spitze",
+      "label": "Spitze",
+      "print_pose": {
+        "rotation": [
+          0,
+          -90,
+          0
+        ]
+      },
+      "features": [
+        {
+          "id": "kegel",
+          "op": "revolve",
+          "sketch": {
+            "plane": {
+              "base": "XZ"
+            },
+            "entities": [
+              {
+                "id": "achse",
+                "construction": true,
+                "type": "line",
+                "p1": [
+                  0,
+                  0
+                ],
+                "p2": [
+                  0,
+                  20
+                ]
+              },
+              {
+                "id": "a",
+                "type": "line",
+                "p1": [
+                  0,
+                  0
+                ],
+                "p2": [
+                  2.4,
+                  0
+                ]
+              },
+              {
+                "id": "b",
+                "type": "line",
+                "p1": [
+                  2.4,
+                  0
+                ],
+                "p2": [
+                  5.5,
+                  14
+                ]
+              },
+              {
+                "id": "c",
+                "type": "line",
+                "p1": [
+                  5.5,
+                  14
+                ],
+                "p2": [
+                  5.5,
+                  20
+                ]
+              },
+              {
+                "id": "d",
+                "type": "line",
+                "p1": [
+                  5.5,
+                  20
+                ],
+                "p2": [
+                  0,
+                  20
+                ]
+              },
+              {
+                "id": "e",
+                "type": "line",
+                "p1": [
+                  0,
+                  20
+                ],
+                "p2": [
+                  0,
+                  0
+                ]
+              }
+            ],
+            "constraints": []
+          },
+          "axis": "achse"
+        },
+        {
+          "id": "gewinde",
+          "label": "Gewinde M8 (aussen)",
+          "op": "add_thread",
+          "diameter": 8,
+          "pitch": 1.25,
+          "length": 7.5,
+          "at": [
+            0,
+            0,
+            20
+          ],
+          "clearance": 0.1
+        },
+        {
+          "id": "fuehrung",
+          "label": "Passung gleit (bohrung)",
+          "op": "cut_cylinder",
+          "diameter": {
+            "add": [
+              3,
+              {
+                "mul": [
+                  2,
+                  {
+                    "ref": "spiel_gleit"
+                  }
+                ]
+              }
+            ]
+          },
+          "height": 27.5
+        },
+        {
+          "id": "federsitz",
+          "label": "Federsitz",
+          "op": "cut_cylinder",
+          "diameter": {
+            "add": [
+              4.5,
+              {
+                "mul": [
+                  2,
+                  {
+                    "ref": "spiel_lose"
+                  }
+                ]
+              }
+            ]
+          },
+          "height": 17.5,
+          "at": [
+            0,
+            0,
+            10
+          ]
+        }
+      ]
+    },
+    {
+      "id": "druecker",
+      "label": "Drücker",
+      "print_pose": {
+        "rotation": [
+          180,
+          0,
+          0
+        ]
+      },
+      "features": [
+        {
+          "id": "stange",
+          "op": "cylinder",
+          "diameter": 6,
+          "height": 24,
+          "at": [
+            0,
+            0,
+            104
+          ]
+        },
+        {
+          "id": "kopf",
+          "op": "add_cylinder",
+          "diameter": 9,
+          "height": 3,
+          "at": [
+            0,
+            0,
+            {
+              "add": [
+                120,
+                {
+                  "ref": "hub"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "querbohrung",
+          "label": "Passung press (bohrung)",
+          "op": "cut_cylinder",
+          "diameter": {
+            "add": [
+              3,
+              {
+                "mul": [
+                  2,
+                  {
+                    "ref": "spiel_press"
+                  }
+                ]
+              }
+            ]
+          },
+          "height": 3,
+          "at": [
+            0,
+            0,
+            106
+          ],
+          "axis": "X"
+        }
+      ]
+    },
+    {
+      "id": "stift",
+      "label": "Mitnehmerstift",
+      "features": [
+        {
+          "id": "k",
+          "op": "cylinder",
+          "diameter": 3,
+          "height": 6.2,
+          "at": [
+            0.1,
+            0,
+            106
+          ],
+          "axis": "X"
+        }
+      ]
+    },
+    {
+      "id": "mine",
+      "label": "Mine (Kaufteil Ø3 × 98)",
+      "role": "reference",
+      "features": [
+        {
+          "id": "rohr",
+          "op": "cylinder",
+          "diameter": 3,
+          "height": 98,
+          "at": [
+            0,
+            0,
+            6
+          ]
+        },
+        {
+          "id": "bund",
+          "op": "add_cylinder",
+          "diameter": 4.4,
+          "height": 1,
+          "at": [
+            0,
+            0,
+            26
+          ]
+        }
+      ]
+    },
+    {
+      "id": "feder",
+      "label": "Druckfeder (Kaufteil 4,5 × 0,4)",
+      "role": "reference",
+      "features": [
+        {
+          "id": "k",
+          "op": "cylinder",
+          "diameter": 4.5,
+          "height": 8,
+          "at": [
+            0,
+            0,
+            10
+          ]
+        },
+        {
+          "id": "innen",
+          "op": "cut_cylinder",
+          "diameter": 3.6,
+          "height": 8,
+          "at": [
+            0,
+            0,
+            10
+          ]
+        }
+      ]
+    }
+  ],
+  "assembly": {
+    "joints": [
+      {
+        "id": "druck",
+        "label": "Drücker",
+        "type": "prismatic",
+        "parent": "schaft",
+        "child": "druecker",
+        "axis": "-Z",
+        "min": 0,
+        "max": 8,
+        "spring": {
+          "k": 0.25,
+          "free": -4,
+          "source": "Annahme für Feder 4,5 × 0,4 × 20"
+        }
+      },
+      {
+        "id": "mine_mit",
+        "type": "prismatic",
+        "parent": "schaft",
+        "child": "mine",
+        "axis": "-Z",
+        "coupled": {
+          "joint": "druck"
+        }
+      },
+      {
+        "id": "stift_mit",
+        "type": "prismatic",
+        "parent": "schaft",
+        "child": "stift",
+        "axis": "-Z",
+        "coupled": {
+          "joint": "druck"
+        }
+      }
+    ]
+  },
+  "tests": [
+    {
+      "id": "hub",
+      "label": "Drücker-Hub 8 mm, über den ganzen Weg frei",
+      "type": "hub",
+      "gelenk": "druck",
+      "schritte": 16,
+      "min": 8,
+      "max": 8
+    },
+    {
+      "id": "mine_aus",
+      "label": "Mine fährt 2 mm aus",
+      "type": "ueberstand",
+      "a": "mine",
+      "b": "spitze",
+      "bei": {
+        "druck": 8
+      },
+      "achse": "-Z",
+      "min": 1.9,
+      "max": 2.1
+    },
+    {
+      "id": "mine_ein",
+      "label": "Mine eingefahren mindestens 5 mm in der Spitze",
+      "type": "ueberstand",
+      "a": "mine",
+      "b": "spitze",
+      "achse": "-Z",
+      "max": -5
+    },
+    {
+      "id": "spiel_mine",
+      "label": "Spiel Mine/Spitze 0,2 mm",
+      "type": "abstand",
+      "a": "mine",
+      "b": "spitze",
+      "min": 0.19,
+      "max": 0.21
+    },
+    {
+      "id": "spiel_druecker",
+      "label": "Spiel Drücker/Schaft 0,2 mm",
+      "type": "abstand",
+      "a": "druecker",
+      "b": "schaft",
+      "min": 0.19,
+      "max": 0.21
+    },
+    {
+      "id": "gewinde",
+      "label": "Gewinde Spitze/Schaft greift mit Spiel",
+      "type": "abstand",
+      "a": "spitze",
+      "b": "schaft",
+      "min": 0,
+      "max": 0.25
+    },
+    {
+      "id": "anschlag",
+      "label": "Kopf liegt ausgefahren am Schaft an",
+      "type": "abstand",
+      "a": "druecker",
+      "b": "schaft",
+      "bei": {
+        "druck": 8
+      },
+      "max": 0.01
+    },
+    {
+      "id": "stift_fest",
+      "label": "Stift sitzt im Drücker (Presssitz)",
+      "type": "abstand",
+      "a": "stift",
+      "b": "druecker",
+      "min": 0.05,
+      "max": 0.15
+    },
+    {
+      "id": "stift_schlitz",
+      "label": "Stift läuft im Schlitz mit Spiel",
+      "type": "abstand",
+      "a": "stift",
+      "b": "schaft",
+      "min": 0.15,
+      "max": 0.25
+    },
+    {
+      "id": "kerbe",
+      "label": "Riegelkerbe ist offen (Stift gedreht, ausgefahren)",
+      "type": "punkt",
+      "teil": "schaft",
+      "punkt": [
+        4.4,
+        -3.3,
+        98
+      ],
+      "material": false
+    },
+    {
+      "id": "feder_frei",
+      "label": "Feder sitzt frei im Federsitz",
+      "type": "abstand",
+      "a": "feder",
+      "b": "spitze",
+      "min": 0,
+      "max": 0.35
+    },
+    {
+      "id": "schaft_auflage",
+      "label": "Schaft liegt flach: Auflage mindestens 400 mm²",
+      "type": "druck",
+      "teil": "schaft",
+      "was": "auflage",
+      "min": 400,
+      "hard": false
+    }
+  ]
+}

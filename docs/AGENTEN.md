@@ -90,6 +90,53 @@ Protokolle 2025-06-18, 2025-03-26 und 2024-11-05. Jede Antwort enthält einen ku
 | **`skizze_loesen`** | Skizze lösen ohne zu speichern: Bestimmtheit, Konflikte, geschlossene Profile mit Fläche |
 | **`zugang_pruefen`**, **`referenz_kandidaten`** | Werkzeugzugang prüfen; Ersatzbezüge für verlorene Kanten/Flächen |
 
+### Schneller Weg: `bauen`, Bausteine, Prüfungen, Druckplan
+
+Der kürzeste Weg von der Idee zum geprüften Vorschlag ist **ein** Aufruf:
+
+| Werkzeug (MCP / CLI) | Zweck |
+|---|---|
+| `bauen` / `cad-cli bauen -f bau.json [--bild b.png] [--vorschlag]` | Befehle auf den aktuellen Stand anwenden (nichts wird gespeichert) und in einer Antwort: Aufbau je Teil mit fehlgeschlagenem Schritt, Prüfbericht, eigene Prüfungen, Druck-Schnellprüfung, Bild, `ready`, `next`. Mit `propose`/`--vorschlag` wird bei Grün gleich der Vorschlag angelegt. |
+| `druckregeln` | Konstruktionsregeln aus dem gewählten Druckauftrag: Düse, Linienbreite, Mindestwand, Spiel je Sitz, Bohrungszugabe, Überhangwinkel, Brücke, Bauraum, Materialhinweise. Quelle je Wert: Profil oder Richtwert. |
+| `bausteine` | Liste der Konstruktionsbausteine mit Feldern. |
+| `drucklage <teil>` | Kandidaten aus den ebenen Flächen des Teils, bewertet nach Stütze, Festigkeit, Standsicherheit, Höhe. |
+| `druckplan` | Beste Lagen echt schneiden, Lage wählen, Einstellungen begründet empfehlen, ganzen Auftrag als 3MF berechnen. Ändert nichts. |
+
+**Bausteine** stehen als Befehl in `commands` und werden vor der Prüfung zu gewöhnlichen Schritten aufgelöst
+(der Mensch sieht im Vorschlag echte Features):
+
+```json
+{"op": "baustein", "typ": "schnapphaken", "part": "deckel", "id": "haken", "at": [20, 4, 30],
+ "richtung": "+Z", "nase": "+Y", "laenge": 16, "dicke": 1.6, "breite": 6, "hinterschnitt": 1.2}
+```
+
+`passung` (Bohrung/Zapfen mit Spiel als Parameter), `federsitz`, `clip`, `schnapphaken` (mit Dehnungsnachweis gegen den
+Materialrichtwert und Lastfall am Teil), `rastnase`, `gewinde` (ISO-Regelgewinde als echte Schraubenfläche, Schritte
+`add_thread`/`cut_thread`). Spiel kommt aus `druckregeln` oder ausdrücklich aus `spiel`; ohne beides wird nichts angenommen.
+
+**Prüfungen** (`tests`) sagen, was das Teil können muss, und laufen im Kernel:
+
+| Typ | Prüft | Felder |
+|---|---|---|
+| `abstand` | Mindestabstand zweier Teile (Durchdringung = rot) | `a`, `b`, `min`/`max`, optional `bei` |
+| `kollisionsfrei` | keine Durchdringung, in Montagelage oder über den Weg eines Gelenks | optional `gelenk`, `von`, `bis`, `schritte`, `a`, `b` |
+| `ueberstand` | wie weit `a` über `b` entlang einer Achse hinausragt | `a`, `b`, `achse`, `min`/`max`, `bei` |
+| `mass` | Größe X/Y/Z oder Volumen | `teil`, `was`, `min`/`max` |
+| `punkt` | an einem Punkt Material oder frei | `teil`, `punkt`, `material` |
+| `hub` | Weg zwischen den Anschlägen eines Gelenks, über den ganzen Weg frei | `gelenk`, `min`/`max` |
+| `druck` | Auflage oder Überhang in Drucklage | `teil`, `was`, `min`/`max` |
+
+`bei` setzt Gelenkwerte für diese Prüfung (`{"druck": 8}`), ohne das Modell zu ändern. `hard: false` macht aus Rot eine Warnung.
+Prüfungen eines Agenten gelten nur für den Aufruf und hängen als Beleg am Vorschlag; dauerhaft legt sie nur der Mensch
+fest (Reiter „Prüfungen“ oder „Prüfungen dauerhaft ins Projekt übernehmen“ am Vorschlag). Gespeicherte Prüfungen laufen
+bei jedem `bauen`, jedem Vorschlag und vor jedem Export mit; harte sperren bei Rot.
+
+**Lastfälle** (`update_part` mit `loads`: `zug`, `biegung`, `schub`, `druck` entlang X, Y oder Z) erklären die Belastung.
+Die Drucklage wird so gewählt, dass Zug und Biegung in den Schichten liegen. Das ist eine Regel, keine Simulation.
+
+**Rechte:** Agenten lesen Regeln, bauen, lassen rechnen. Profil, Überschreibungen, gespeicherte Prüfungen, Annahme,
+„Druckplan übernehmen“ und „Druckdatei ausgeben“ sind dem Menschen vorbehalten (403 für Agenten).
+
 ### Formeln in Befehlen
 
 Statt Ausdrucksbäumen dürfen Befehle Formeltext enthalten: `"size": ["breite", "breite/2", 4]`,

@@ -217,8 +217,8 @@ class PlanJobs:
 
                 def cost(c: dict[str, Any]) -> tuple[int, float]:
                     s = c["sliced"]
-                    # Festigkeit geht vor; dann gemessene Zeit, Stützanteil (Material, Nacharbeit, Oberfläche) und Standsicherheit
-                    return worst(c), (s["time_s"] or 1e9) / tmin + 2.0 * s["support_share"] + 0.05 * min(c["schlankheit"], 10)
+                    # Festigkeit geht vor; dann gemessene Zeit, Stützanteil (zählt vierfach: Nacharbeit, Oberfläche, Passflächen) und Standsicherheit
+                    return worst(c), (s["time_s"] or 1e9) / tmin + 4.0 * s["support_share"] + 0.05 * min(c["schlankheit"], 10)
                 best = min(ok, key=cost)
                 for c in cands:
                     c["chosen"] = c is best

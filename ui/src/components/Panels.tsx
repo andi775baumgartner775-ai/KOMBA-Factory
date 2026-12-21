@@ -3,6 +3,7 @@ import { ExprField, NumField, Row } from "./Fields";
 import type { Commit } from "./Tools";
 import { affectedParts, derivedOf, exprText, fmt, KIND_UNIT, OP_LABEL } from "../util";
 import type { BuildData } from "../viewer/core";
+import { LoadsEditor } from "./Druckplan";
 
 export interface Selection {
   part?: string; feature?: string; param?: string; pin?: string;
@@ -165,6 +166,8 @@ export function Properties(props: {
         {["box", "add_box", "cut_box"].includes(f.op) && <>{vec("size")}{vec("at")}</>}
         {["cylinder", "add_cylinder", "cut_cylinder"].includes(f.op) && <>{scalar("diameter", "Durchmesser")}{scalar("height", "Höhe")}{vec("at")}
           <Row label="Achse"><select value={f.axis ?? "Z"} onChange={(e) => set("axis", e.target.value)}><option>X</option><option>Y</option><option>Z</option></select></Row></>}
+        {["thread", "add_thread", "cut_thread"].includes(f.op) && <>{scalar("diameter", "Nenndurchmesser")}{scalar("pitch", "Steigung")}{scalar("length", "Länge")}{scalar("clearance", "Spiel radial")}{vec("at")}
+          <Row label="Achse"><select value={f.axis ?? "Z"} onChange={(e) => set("axis", e.target.value)}><option>X</option><option>Y</option><option>Z</option></select></Row></>}
         {f.op === "hole" && <>{scalar("diameter", "Durchmesser")}{vec("at")}
           <Row label="Richtung"><select value={f.direction ?? "-Z"} onChange={(e) => set("direction", e.target.value)}>{["+X", "-X", "+Y", "-Y", "+Z", "-Z"].map((x) => <option key={x}>{x}</option>)}</select></Row>
           <Row label="Durchgehend"><input type="checkbox" checked={!!f.through} onChange={(e) => props.commit([{ op: "update_feature", part: part.id, id: f.id, set: e.target.checked ? { through: true, depth: null } : { through: null, depth: 5 } }], "Bohrungsart")} /></Row>
@@ -253,6 +256,7 @@ export function Properties(props: {
       <Row label="Bezeichnung"><input data-testid="part-label" defaultValue={part.label} key={part.label} onBlur={(e) => e.target.value && e.target.value !== part.label && props.commit([{ op: "update_part", id: part.id, label: e.target.value }], "Bezeichnung")} /></Row>
       <Row label="Rolle"><select data-testid="part-role" value={part.role ?? "print"} onChange={(e) => props.commit([{ op: "update_part", id: part.id, role: e.target.value }], `Rolle ${part.id}`)}><option value="print">Druckteil</option><option value="reference">Referenzkörper (nicht exportiert)</option></select></Row>
       <Row label="Farbe"><input type="color" value={part.color ?? "#8899aa"} onChange={(e) => props.commit([{ op: "update_part", id: part.id, color: e.target.value }], "Farbe")} /></Row>
+      {(part.role ?? "print") === "print" && <Row label="Lastfälle" hint="Wie das Teil belastet wird. Daraus folgt, wie es für den Druck liegen soll: Zug und Biegung gehören in die Schichten, nicht quer dazu."><LoadsEditor part={part} commit={props.commit} /></Row>}
       <Row label="Material"><input defaultValue={part.material_label ?? ""} onBlur={(e) => e.target.value !== (part.material_label ?? "") && props.commit([{ op: "update_part", id: part.id, material_label: e.target.value }], "Material")} /></Row>
       {(part.fit_faces ?? []).length > 0 && <Row label="Passflächen"><span data-testid="part-fitfaces">{part.fit_faces.map((x: any, i: number) => <span key={i} className="chip">{x.normal} bei {typeof x.at === "number" ? fmt(x.at, 2) : x.at}
         <button className="mini" title="Schutz entfernen" onClick={() => props.commit([{ op: "update_part", id: part.id, fit_faces: part.fit_faces.filter((_: any, j: number) => j !== i) }], "Passfläche entfernt")}>×</button></span>)}</span></Row>}

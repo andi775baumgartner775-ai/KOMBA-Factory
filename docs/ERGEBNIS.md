@@ -1,4 +1,4 @@
-# Ergebnis KOMBA Factory · Stand 2026-12-20, Version 0.3.0
+# Ergebnis KOMBA Factory · Stand 2026-12-21, Version 0.4.0
 
 **Kurz:** Alle Funktionsblöcke des Masterprompts (A Konstruktion, B Agenten, C Bibliothek/Import,
 D Baugruppen/Bewegung, E Drucken, F Lernen/Export) sind gebaut und automatisch geprüft. Dazu gehören Design,
@@ -19,6 +19,29 @@ Die Abnahmematrix zählt 155 Prüfpunkte:
 
 Details: `KOMBA Factory Entwicklung/docs/ABNAHME.md`.
 
+## Neu in 0.4.0: drei Stufen für schnelleres, mechanisch geprüftes und druckfertiges Konstruieren
+
+| Stufe | Was es gibt | Beleg |
+|---|---|---|
+| 1 · Schneller bauen | **`bauen`**: ein Aufruf wendet Befehle an und liefert Aufbau, Prüfbericht, eigene Prüfungen, Druck-Schnellprüfung, Bild und auf Wunsch gleich den Vorschlag. **Bausteine**: Passung mit Spiel, Federsitz, Clip, Schnapphaken (mit Dehnungsnachweis), Rastnase, Gewinde (echte Schraubenfläche, ISO-Steigung). Fehler nennen den Schritt und einen Behebungshinweis. | `tests/test_bausteine.py`, `tests/test_features.py` |
+| 2 · Mechanik prüfen | **Ausführbare Prüfungen**: Abstand, kollisionsfrei über den Weg, Überstand, Maß, Punkt, Hub, Druck. Sie laufen bei jeder Änderung; harte sperren bei Rot. Agenten bringen eigene Prüfungen als Beleg mit, dauerhaft legt sie nur der Mensch fest. Kaufteile als Referenzteile. | `tests/test_geotests.py` |
+| 3 · Druckfertig | **Konstruktionsregeln** aus dem gewählten Drucker/Prozess/Filament. **Drucklage** aus den Flächen des Teils, bewertet nach Stütze, Festigkeit (Lastfall gegen Schichtrichtung), Stand, Höhe. **Druckplan**: beste drei Lagen je Teil echt geschnitten, Einstellungen mit Begründung, ganzer Auftrag als Bambu-3MF. Übernehmen und Ausgeben nur durch den Menschen; gedruckt wird nie aus der App. | `tests/test_druckplan.py` |
+
+**Abnahme Kugelschreiber** (`Nachweise/stufen/kugelschreiber/`, wiederholbar mit `abnahme.py`): Sechskantschaft,
+Spitze mit Gewinde und Federsitz, Drücker mit Mitnehmerstift, Mine und Feder als Kaufteile, Schiebegelenk mit Hub 8 mm.
+19 Befehle in einem Aufruf, 12 Prüfungen (Hub, Mine fährt 2 mm aus, Spiele 0,2 mm, Gewinde, Anschlag, Presssitz, Kerbe).
+Gegenprobe mit zu kurzer Mine wird abgelehnt; ein Agent, der den Hub ändert, scheitert an der gespeicherten Prüfung.
+Druckplan in 17 s: Schaft liegend (Biegung in den Schichten, Auflage 635 mm² statt 61 mm²), 4 Wandlinien,
+25 % Gyroid, Rand für schlanke Teile. Druckdatei: 30 min, 11,45 g, 135 Schichten.
+
+**Nicht nur der Stift:** `tests/test_stufen_beispiele.py` baut mit denselben Werkzeugen eine Schraubdose mit Deckel
+(Gewinde M30, sechs Prüfungen) und einen Kabelhalter mit Clip und Schnapphaken (Lastfälle aus den Bausteinen,
+Drucklage wechselt von „schwach“ auf „fest“). In der Oberfläche belegt e2e `STUFEN-UI` den ganzen Weg bis zur 3MF.
+
+**Grenzen:** Festigkeit ist eine Regel, keine Simulation. Einstellungen gelten je Platte. Die Verriegelung des Stifts
+(Stift in Kerbe drehen) ist nur als freier Raum geprüft, nicht als Bewegung. Die Gestaltung der neuen Bereiche ist
+bewusst schlicht und folgt später.
+
 ## Wo alles liegt
 
 | Was | Ort |
@@ -26,6 +49,7 @@ Details: `KOMBA Factory Entwicklung/docs/ABNAHME.md`.
 | Entwicklung | `KOMBA Factory Entwicklung/` (Git, Zweig `komba-factory`, GitHub `andi775baumgartner775-ai/KOMBA-Factory`) |
 | Installer | `KOMBA Factory Entwicklung/desktop/src-tauri/target/release/bundle/nsis/KOMBA Factory_0.3.0_x64-setup.exe` (194,6 MiB, SHA-256 `2dffcc92b05baf913aa62bc30d50b99901525eb58bd79aa8b576121f54777041`, nicht im Git, mit `npm run paket` reproduzierbar) |
 | Nachweise | `KOMBA Factory Entwicklung/Nachweise/` (je Etappe, `gestaltung/`, `geisto/`, `abschluss/`) |
+| Stufen-Nachweise | `KOMBA Factory Entwicklung/Nachweise/stufen/` (Kugelschreiber mit 3MF, Bildern, Protokoll; e2e-Volllauf; pytest) |
 | Dokumente | `docs/HANDBUCH.md`, `BEDIENUNG.md`, `AGENTEN.md`, `LIZENZEN.md`, `WIEDERHERSTELLUNG.md`, `FORTSETZEN.md`, `ABNAHME.md` |
 | Ausgangssicherung | `Sicherung KOMBA Factory Ausgang/` |
 
@@ -169,8 +193,9 @@ Die Agentenrechte bleiben gleich: Agenten lesen und schlagen nur vor. Nachweis: 
 
 | Ebene | Ergebnis |
 |---|---|
-| Python | 212 bestanden, 2 übersprungen (Symlink-Recht; Echtmodell-Test bei beendetem LM Studio) · `Nachweise/abschluss/pytest.txt` |
-| Browser-e2e | 41 bestanden, 0 fehlgeschlagen, mit echtem lokalem Modell · `Nachweise/abschluss/e2e-volllauf.txt` |
+| Python | 227 bestanden, 2 übersprungen (Symlink-Recht; Echtmodell-Test bei beendetem LM Studio) · `Nachweise/stufen/pytest.txt` (Stand 0.4.0) |
+| Browser-e2e 0.4.0 | `STUFEN-UI` bestanden (Prüfungen, Lastfall, Druckplan, 3MF in der Oberfläche). Der Volllauf wurde für 0.4.0 auf Wunsch des Nutzers zurückgestellt, die Oberfläche wird noch gestaltet. |
+| Browser-e2e 0.3.0 | 41 bestanden, 0 fehlgeschlagen, mit echtem lokalem Modell · `Nachweise/abschluss/e2e-volllauf.txt` |
 | Desktopfenster | Klicktest bestanden (installiertes 0.3.0) · `Nachweise/abschluss/desktop-test.txt` |
 | Rust | 12 Tests bestanden, clippy ohne Warnungen, rustfmt sauber |
 
