@@ -38,6 +38,8 @@ Druckplan in 17 s: Schaft liegend (Biegung in den Schichten, Auflage 635 mm² st
 (Gewinde M30, sechs Prüfungen) und einen Kabelhalter mit Clip und Schnapphaken (Lastfälle aus den Bausteinen,
 Drucklage wechselt von „schwach“ auf „fest“). In der Oberfläche belegt e2e `STUFEN-UI` den ganzen Weg bis zur 3MF.
 
+**EXE und Installer 0.4.0** sind neu gebaut (Fenster-App mit Geisto-Constructor-Symbol, kein Browser nötig). Die paketierte Laufzeit rechnet die Kugelschreiber-Abnahme vollständig bis zur 3MF. Installiert habe ich 0.4.0 nicht; das Desktopfenster ist für diesen Stand nicht neu durchgeklickt.
+
 **Grenzen:** Festigkeit ist eine Regel, keine Simulation. Einstellungen gelten je Platte. Die Verriegelung des Stifts
 (Stift in Kerbe drehen) ist nur als freier Raum geprüft, nicht als Bewegung. Die Gestaltung der neuen Bereiche ist
 bewusst schlicht und folgt später.
@@ -47,7 +49,7 @@ bewusst schlicht und folgt später.
 | Was | Ort |
 |---|---|
 | Entwicklung | `KOMBA Factory Entwicklung/` (Git, Zweig `komba-factory`, GitHub `andi775baumgartner775-ai/KOMBA-Factory`) |
-| Installer | `KOMBA Factory Entwicklung/desktop/src-tauri/target/release/bundle/nsis/KOMBA Factory_0.3.0_x64-setup.exe` (194,6 MiB, SHA-256 `2dffcc92b05baf913aa62bc30d50b99901525eb58bd79aa8b576121f54777041`, nicht im Git, mit `npm run paket` reproduzierbar) |
+| Installer | `KOMBA Factory Entwicklung/desktop/src-tauri/target/release/bundle/nsis/KOMBA Factory_0.4.0_x64-setup.exe` (194,7 MiB, SHA-256 `e90790fd821f386e291c840ad471ba97b6c2cf1c286570f130ccb732d8aa50c7`, nicht im Git, mit `npm run paket` reproduzierbar) |
 | Nachweise | `KOMBA Factory Entwicklung/Nachweise/` (je Etappe, `gestaltung/`, `geisto/`, `abschluss/`) |
 | Stufen-Nachweise | `KOMBA Factory Entwicklung/Nachweise/stufen/` (Kugelschreiber mit 3MF, Bildern, Protokoll; e2e-Volllauf; pytest) |
 | Dokumente | `docs/HANDBUCH.md`, `BEDIENUNG.md`, `AGENTEN.md`, `LIZENZEN.md`, `WIEDERHERSTELLUNG.md`, `FORTSETZEN.md`, `ABNAHME.md` |
