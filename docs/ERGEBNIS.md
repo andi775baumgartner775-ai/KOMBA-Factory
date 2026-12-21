@@ -326,7 +326,7 @@ Ich habe die Oberfläche im Browser gegen den echten Dienst bedient. Die Bilder 
 
 ### Offen
 
-- Die Gestaltung muss noch von dir subjektiv abgenommen werden (DES).
+- ~~Gestaltung subjektiv abnehmen (DES)~~ – erledigt: Gestaltung 0.5 am 2026-12-21 vom Nutzer angenommen.
 - Der volle UI-e2e-Lauf wurde auf deinen Wunsch nicht gefahren. Selektoren wie `geisto-model` sind jetzt ein Eingabefeld statt einer Auswahl.
 - Die Testdrucke der neuen Profile fehlen noch.
 
